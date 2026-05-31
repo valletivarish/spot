@@ -356,6 +356,25 @@ async function main() {
   });
   await d.collection("recaps").insertMany(recaps as any);
 
+  // ---- Businesses (long-vision "marketing" layer — exists, surfaced only when flagged) ----
+  const bizDefs = [
+    { name: "Cult.fit HSR", category: "gym", nb: "HSR Layout", tier: "pro" },
+    { name: "Third Wave Coffee, HSR", category: "cafe", nb: "HSR Layout", tier: "premium" },
+    { name: "Play Arena", category: "box-cricket", nb: "HSR Layout", tier: "pro" },
+    { name: "Smaaash Gaming, Koramangala", category: "gaming", nb: "Koramangala", tier: "free" },
+    { name: "Padukone–Dravid Centre", category: "badminton", nb: "Koramangala", tier: "pro" },
+    { name: "Roast Coffee House", category: "cafe", nb: "Indiranagar", tier: "free" },
+    { name: "Iron Paradise Gym", category: "gym", nb: "HSR Layout", tier: "free" },
+    { name: "Turf XI Bellandur", category: "football", nb: "Bellandur", tier: "pro" },
+  ];
+  const businesses = bizDefs.map((b) => ({
+    _id: new ObjectId(),
+    name: b.name, category: b.category, neighborhood: b.nb, city: CITY,
+    ownerId: undefined, verified: b.tier !== "free", photoSeed: slug(b.name),
+    subscriptionTier: b.tier, createdAt: ago(rand(40000)),
+  }));
+  await d.collection("businesses").insertMany(businesses as any);
+
   // ---- Flags (control plane) ----
   const flagDocs = FLAG_DEFS.map((f) => ({
     _id: new ObjectId(),
@@ -381,7 +400,7 @@ async function main() {
   console.log("✅ Seed complete:");
   console.log(`   ${allUsers.length} users (login: phone 9000000001, OTP 123456 → founder)`);
   console.log(`   ${venues.length} venues, ${activities.length} activities, ${groups.length} groups`);
-  console.log(`   ${posts.length} posts, ${vibes.length} vibes, ${recaps.length} recaps, ${flagDocs.length} flags`);
+  console.log(`   ${posts.length} posts, ${vibes.length} vibes, ${recaps.length} recaps, ${businesses.length} businesses, ${flagDocs.length} flags`);
   process.exit(0);
 }
 
