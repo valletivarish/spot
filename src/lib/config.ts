@@ -68,22 +68,9 @@ export const CONFIG_SCHEMAS: Record<ConfigNamespace, z.ZodTypeAny> = {
   copy: z.object({}).passthrough(),
 };
 
-/**
- * Server-side: read live config from DB, falling back to JSON defaults.
- * Avoids importing the DB layer on the client (keeps this module isomorphic
- * for the default path — client imports DEFAULTS directly).
- */
-export async function getConfig<T = unknown>(ns: ConfigNamespace): Promise<T> {
-  try {
-    const { db } = await import("./collections");
-    const cols = await db();
-    const doc = await cols.config.findOne({ namespace: ns }, { sort: { version: -1 } });
-    if (doc?.data !== undefined && doc.data !== null) return doc.data as T;
-  } catch {
-    // DB unavailable — fall back to defaults below.
-  }
-  return DEFAULTS[ns] as T;
-}
+// NOTE: This module is client-safe (no DB imports). The DB-backed live config
+// reader lives in ./config-server.ts (getConfig) to keep the MongoDB driver
+// out of client bundles.
 
 export function getDefault<T = unknown>(ns: ConfigNamespace): T {
   return DEFAULTS[ns] as T;

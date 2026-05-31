@@ -72,23 +72,26 @@ export function relativeTime(iso: string | Date): string {
   return (typeof iso === "string" ? new Date(iso) : iso).toLocaleDateString();
 }
 
+// Fixed locale + timezone so server (Node) and client (browser) render
+// identical strings — avoids React hydration mismatches. App is India-first.
+const TZ = "Asia/Kolkata";
+const timeFmt = new Intl.DateTimeFormat("en-US", { hour: "numeric", minute: "2-digit", timeZone: TZ });
+const dowFmt = new Intl.DateTimeFormat("en-US", { weekday: "short", timeZone: TZ });
+const monFmt = new Intl.DateTimeFormat("en-US", { month: "short", timeZone: TZ });
+const dayFmt = new Intl.DateTimeFormat("en-US", { day: "numeric", timeZone: TZ });
+
 export function formatTimeRange(startISO: string | Date, durationMins: number): string {
   const start = typeof startISO === "string" ? new Date(startISO) : startISO;
   const end = new Date(start.getTime() + durationMins * 60000);
-  const t = (d: Date) =>
-    d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
-  return `${t(start)} – ${t(end)}`;
+  return `${timeFmt.format(start)} – ${timeFmt.format(end)}`;
 }
 
 export function formatDay(startISO: string | Date): { dow: string; day: string; mon: string } {
   const d = typeof startISO === "string" ? new Date(startISO) : startISO;
-  return {
-    dow: d.toLocaleDateString([], { weekday: "short" }),
-    day: d.getDate().toString(),
-    mon: d.toLocaleDateString([], { month: "short" }),
-  };
+  return { dow: dowFmt.format(d), day: dayFmt.format(d), mon: monFmt.format(d) };
 }
 
 export function spotsLeft(capacity: number, going: number): number {
   return Math.max(0, capacity - going);
 }
+
