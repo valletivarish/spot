@@ -1,0 +1,89 @@
+"use client";
+
+import { useState } from "react";
+import Link from "next/link";
+import useSWR from "swr";
+import { ChevronRight } from "lucide-react";
+import { fetcher } from "@/lib/client";
+import { useApp } from "@/components/app/AppContext";
+import { DEFAULT_CATEGORIES, COPY } from "@/lib/config";
+import type { ActivityDTO, VibeDTO, PostDTO } from "@/lib/dto";
+import { AppHeader } from "@/components/app/AppHeader";
+import { ActivityCard } from "@/components/ActivityCard";
+import { PostCard } from "@/components/PostCard";
+import { VibeRail } from "@/components/VibeRail";
+import { SegmentedControl } from "@/components/ui/SegmentedControl";
+import { EmptyState } from "@/components/ui/EmptyState";
+import { Skeleton } from "@/components/ui/Skeleton";
+import { Button } from "@/components/ui/Button";
+
+const catOf = (id: string) => DEFAULT_CATEGORIES.find((c) => c.id === id);
+const greeting = () => {
+  const h = new Date().getHours();
+  return h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening";
+};
+
+export default function Home() {
+  const { user } = useApp();
+  const [scope, setScope] = useState<"nearby" | "following" | "latest">("nearby");
+
+  const { data: actData } = useSWR<{ activities: ActivityDTO[] }>("/api/activities?time=week&sort=soonest", fetcher);
+  const { data: vibeData } = useSWR<{ vibes: VibeDTO[] }>("/api/vibes", fetcher);
+  const { data: postData } = useSWR<{ posts: PostDTO[] }>(`/api/posts?scope=${scope}`, fetcher);
+
+  const activities = actData?.activities?.slice(0, 4);
+  const vibes = vibeData?.vibes?.slice(0, 8) ?? [];
+  const posts = postData?.posts;
+
+  return (
+    <div>
+      <AppHeader />
+
+      <div className="px-4 pt-4">
+        <h1 className="font-display text-2xl font-extrabold leading-tight text-ink">
+          {greeting()}, {user?.name?.split(" ")[0] ?? "there"} 👋
+        </h1>
+        <p className="text-sm text-ink-soft">Here&apos;s what&apos;s happening in {user?.neighborhood ?? "your area"}.</p>
+      </div>
+
+      <VibeRail vibes={vibes} />
+
+      <section className="px-4 pt-3">
+        <div className="mb-2 flex items-center justify-between">
+          <h2 className="font-display text-base font-bold text-ink">This week near you</h2>
+          <Link href="/spots" className="flex items-center text-sm font-semibold text-coral">
+            See all <ChevronRight size={16} />
+          </Link>
+        </div>
+        {!actData ? (
+          <div className="space-y-3">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-28 w-full" />)}</div>
+        ) : activities && activities.length ? (
+          <div className="space-y-3">
+            {activities.map((a) => <ActivityCard key={a.id} activity={a} category={catOf(a.category)} />)}
+          </div>
+        ) : (
+          <EmptyState title="Quiet around here… for now" hint={COPY.empty.spots}
+            action={<Link href="/create/spot"><Button>Create a Spot</Button></Link>} />
+        )}
+      </section>
+
+      <section className="mt-4 border-t border-line pt-3">
+        <div className="px-4">
+          <SegmentedControl
+            options={[{ id: "nearby", label: "Nearby" }, { id: "following", label: "Following" }, { id: "latest", label: "Latest" }]}
+            value={scope} onChange={setScope}
+          />
+        </div>
+        <div className="mt-2">
+          {!postData ? (
+            <div className="space-y-4 px-4 py-3">{[0, 1].map((i) => <Skeleton key={i} className="h-32 w-full" />)}</div>
+          ) : posts && posts.length ? (
+            posts.map((p) => <PostCard key={p.id} post={p} />)
+          ) : (
+            <EmptyState title="No posts yet" hint={COPY.empty.homeNearby} />
+          )}
+        </div>
+      </section>
+    </div>
+  );
+}
