@@ -15,12 +15,12 @@ export async function POST(req: Request) {
 
   const cols = await db();
   const report = {
-    reporterId: user._id,
+    reporterId: user._id!,
     targetType,
     targetId: new ObjectId(targetId),
     reason,
-    note: note || null,
-    status: "open",
+    note: note || undefined,
+    status: "open" as const,
     createdAt: new Date(),
   };
 

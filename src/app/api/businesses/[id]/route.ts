@@ -32,6 +32,6 @@ export async function POST(req: Request, ctx: RouteContext<"/api/businesses/[id]
   const { id } = await ctx.params;
   if (!ObjectId.isValid(id)) return fail("Not found", 404);
   const cols = await db();
-  await cols.businesses.updateOne({ _id: new ObjectId(id) }, { $set: { ownerId: user._id, verified: true } });
+  await cols.businesses.updateOne({ _id: new ObjectId(id) }, { $set: { ownerId: user._id!, verified: true } });
   return json({ ok: true, claimed: true });
 }

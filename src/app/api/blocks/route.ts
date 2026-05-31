@@ -15,7 +15,7 @@ export async function POST(req: Request) {
 
   const cols = await db();
   const block = {
-    userId: user._id,
+    userId: user._id!,
     blockedId: new ObjectId(blockedId),
     createdAt: new Date(),
   };

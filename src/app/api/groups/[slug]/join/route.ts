@@ -23,7 +23,7 @@ export async function POST(
     // Remove from group
     await cols.groups.updateOne(
       { _id: group._id },
-      { $pull: { members: { userId: viewer._id } } }
+      { $pull: { members: { userId: viewer._id! } } }
     );
     return json({ joined: false });
   } else {
@@ -33,8 +33,8 @@ export async function POST(
       {
         $push: {
           members: {
-            userId: viewer._id,
-            role: "member",
+            userId: viewer._id!,
+            role: "member" as const,
             joinedAt: new Date(),
             attendance: 0,
           },

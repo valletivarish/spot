@@ -348,7 +348,7 @@ async function main() {
     const author = pick(allUsers);
     return {
       _id: new ObjectId(),
-      authorId: author._id, activityId: a._id, groupId: a.groupId,
+      authorId: author._id, activityId: a._id, groupId: (a as { groupId?: ObjectId }).groupId,
       caption: pick(["What a session 🔥", "Same time next week?", "New crew, instant friends.", "Sweaty but worth it 💪"]),
       photoSeed: slug(a.title) + "-recap", neighborhood: a.neighborhood, city: CITY,
       likes: sample(allUsers, rand(25)).map((u) => u._id), createdAt: ago(rand(3000)),
