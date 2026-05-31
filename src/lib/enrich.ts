@@ -81,6 +81,8 @@ export function activityDTO(a: Activity, um: UserMap, viewer?: User | null): Act
     going,
     spotsLeft: Math.max(0, a.capacity - going),
     distanceKm: distance,
+    lng: a.location?.coordinates[0],
+    lat: a.location?.coordinates[1],
     myStatus,
     attendees,
   };

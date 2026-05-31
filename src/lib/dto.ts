@@ -61,6 +61,8 @@ export interface ActivityDTO {
   going: number;
   spotsLeft: number;
   distanceKm?: number;
+  lng?: number;
+  lat?: number;
   myStatus?: "in" | "waitlist" | "out" | null;
   attendees?: UserDTO[];
 }
