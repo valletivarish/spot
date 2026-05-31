@@ -17,8 +17,8 @@ export function SpotsLeft({
   const full = left === 0;
   const almost = !full && left <= Math.max(1, Math.ceil(capacity * 0.25));
 
-  // Dots for small capacities; a bar for large ones.
-  const showDots = capacity <= 14;
+  // Dots for small capacities; a compact bar for larger ones.
+  const showDots = capacity <= 10;
 
   return (
     <div className={cn("flex items-center gap-2", className)}>
@@ -44,7 +44,7 @@ export function SpotsLeft({
       )}
       <span
         className={cn(
-          "text-xs font-bold tabular-nums",
+          "whitespace-nowrap text-xs font-bold tabular-nums",
           full ? "text-ink-faint" : almost ? "text-coral-ink" : "text-ink-soft"
         )}
       >
