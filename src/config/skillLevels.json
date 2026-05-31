@@ -1,0 +1,15 @@
+{
+  "sport": [
+    { "id": "casual", "label": "Casual", "hint": "Just for fun" },
+    { "id": "intermediate", "label": "Intermediate", "hint": "Played a fair bit" },
+    { "id": "competitive", "label": "Competitive", "hint": "Play to win" }
+  ],
+  "study": [
+    { "id": "beginner", "label": "Beginner", "hint": "Starting out" },
+    { "id": "intermediate", "label": "Intermediate", "hint": "Some grounding" },
+    { "id": "advanced", "label": "Advanced", "hint": "Deep prep" }
+  ],
+  "generic": [
+    { "id": "all-levels", "label": "All levels", "hint": "Everyone welcome" }
+  ]
+}

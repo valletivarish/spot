@@ -1,0 +1,21 @@
+{
+  "bottomNav": [
+    { "id": "home", "label": "Home", "icon": "home", "href": "/" },
+    { "id": "spots", "label": "Spots", "icon": "map-pin", "href": "/spots" },
+    { "id": "create", "label": "Create", "icon": "plus", "href": "/create" },
+    { "id": "groups", "label": "Groups", "icon": "users", "href": "/groups" },
+    { "id": "chats", "label": "Chats", "icon": "message-circle", "href": "/chats" }
+  ],
+  "homeTabs": [
+    { "id": "nearby", "label": "Nearby" },
+    { "id": "following", "label": "Following" },
+    { "id": "latest", "label": "Latest" }
+  ],
+  "createMenu": [
+    { "id": "spot", "label": "Spot", "hint": "Plan a real-world activity", "icon": "map-pin", "href": "/create/spot" },
+    { "id": "post", "label": "Post", "hint": "Share something local", "icon": "pen-line", "href": "/create/post" },
+    { "id": "vibe", "label": "Vibe", "hint": "Start a live room", "icon": "flame", "href": "/create/vibe" },
+    { "id": "group", "label": "Group", "hint": "Build a community", "icon": "users", "href": "/create/group" },
+    { "id": "recap", "label": "Recap", "hint": "Share a moment", "icon": "camera", "href": "/create/recap" }
+  ]
+}

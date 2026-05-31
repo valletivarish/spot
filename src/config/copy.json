@@ -1,0 +1,21 @@
+{
+  "appName": "Spot",
+  "tagline": "Plans, not posts.",
+  "subtagline": "Find your people. Show up. Be a regular.",
+  "onboarding": {
+    "welcome": "What's happening around you",
+    "welcomeSub": "Real plans with real people nearby — not another feed to scroll."
+  },
+  "empty": {
+    "homeNearby": "Quiet around here… for now. Be the one who starts something.",
+    "spots": "No spots nearby yet. Create the first one — we'll help you fill it.",
+    "groups": "No groups yet. Start a crew that meets every week.",
+    "chats": "No conversations yet. Join a spot and the chat starts here.",
+    "vibes": "No live rooms right now. Start one and see who drops in."
+  },
+  "cta": {
+    "rsvpIn": "I'm in",
+    "rsvpFull": "Join waitlist",
+    "create": "Create a Spot"
+  }
+}
