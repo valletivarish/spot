@@ -24,6 +24,9 @@ export interface UserDTO {
   streak: number;
   roles: string[];
   profileComplete: number;
+  following?: number;
+  followers?: number;
+  isFollowing?: boolean;
 }
 
 export interface VenueDTO {

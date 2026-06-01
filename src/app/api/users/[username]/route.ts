@@ -12,6 +12,7 @@ export async function GET(req: Request, ctx: { params: Promise<{ username: strin
   if (!user) return fail("User not found", 404);
 
   const viewer = await getCurrentUser();
+  const followers = await cols.users.countDocuments({ following: user._id });
 
   // Fetch user's upcoming organized activities
   const activities = await cols.activities
@@ -42,7 +43,7 @@ export async function GET(req: Request, ctx: { params: Promise<{ username: strin
   const um = await userMapFor(userIds);
 
   return json({
-    user: userDTO(user),
+    user: userDTO(user, viewer, followers),
     activities: activities.map((a) => activityDTO(a, um, viewer)),
     groups: groups.map((g) => groupDTO(g, um, viewer?._id?.toString())),
   });

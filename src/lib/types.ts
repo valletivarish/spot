@@ -52,6 +52,7 @@ export interface User {
   streak: number; // consecutive weeks active
   cohorts: string[]; // arbitrary cohort tags for flag targeting
   roles: string[]; // ["founder","city_captain","neighborhood_lead"]
+  following?: Id[]; // user ids this user follows (lightweight social graph)
   createdAt: Date;
   profileComplete: number; // 0-100
 }

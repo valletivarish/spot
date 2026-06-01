@@ -14,7 +14,7 @@ export async function userMapFor(ids: (ObjectId | undefined)[]): Promise<UserMap
   return new Map(users.map((u) => [u._id!.toString(), u]));
 }
 
-export function userDTO(u: User): UserDTO {
+export function userDTO(u: User, viewer?: User | null, followers?: number): UserDTO {
   return {
     id: u._id!.toString(),
     name: u.name,
@@ -36,6 +36,9 @@ export function userDTO(u: User): UserDTO {
     streak: u.streak ?? 0,
     roles: u.roles ?? [],
     profileComplete: u.profileComplete ?? 0,
+    following: u.following?.length ?? 0,
+    followers,
+    isFollowing: viewer?.following?.some((id) => id.toString() === u._id?.toString()) ?? false,
   };
 }
 
