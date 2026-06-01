@@ -7,7 +7,7 @@ export const contentType = "image/png";
 
 export default async function Image(props: { params: Promise<{ slug: string }> }) {
   const { slug } = await props.params;
-  let name = "Join a community", nb = "Near you", members = 0, color = "#0E9E6E", emoji = "👥", days = "";
+  let name = "Join a community", nb = "Near you", members = 0, color = "#0E9E6E", emoji = "", days = "";
   try {
     const cols = await db();
     const g = await cols.groups.findOne({ slug });
@@ -22,10 +22,9 @@ export default async function Image(props: { params: Promise<{ slug: string }> }
   return new ImageResponse(
     (
       <div style={{ width: "100%", height: "100%", display: "flex", flexDirection: "column", justifyContent: "space-between", background: color, color: "#fff", padding: 72, fontFamily: "sans-serif" }}>
-        <div style={{ display: "flex", alignItems: "center", fontSize: 38, fontWeight: 800 }}>📍 Spot · Community</div>
+        <div style={{ display: "flex", alignItems: "center", fontSize: 38, fontWeight: 800 }}>Spot · Community</div>
         <div style={{ display: "flex", flexDirection: "column" }}>
-          <div style={{ fontSize: 130, lineHeight: 1 }}>{emoji}</div>
-          <div style={{ fontSize: 76, fontWeight: 800, lineHeight: 1.05, marginTop: 16 }}>{name}</div>
+            <div style={{ fontSize: 76, fontWeight: 800, lineHeight: 1.05, marginTop: 16 }}>{name}</div>
           <div style={{ fontSize: 38, marginTop: 14, opacity: 0.92 }}>{nb}{days ? ` · ${days}` : ""}</div>
         </div>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: 40, fontWeight: 700 }}>

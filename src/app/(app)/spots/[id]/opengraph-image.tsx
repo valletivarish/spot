@@ -8,7 +8,7 @@ export const contentType = "image/png";
 
 export default async function Image(props: { params: Promise<{ id: string }> }) {
   const { id } = await props.params;
-  let title = "Join a Spot", venue = "Near you", left = 0, color = "#FF5A3C", emoji = "📍";
+  let title = "Join a Spot", venue = "Near you", left = 0, color = "#FF5A3C", emoji = "";
   try {
     if (ObjectId.isValid(id)) {
       const cols = await db();
@@ -27,10 +27,9 @@ export default async function Image(props: { params: Promise<{ id: string }> }) 
   return new ImageResponse(
     (
       <div style={{ width: "100%", height: "100%", display: "flex", flexDirection: "column", justifyContent: "space-between", background: color, color: "#fff", padding: 72, fontFamily: "sans-serif" }}>
-        <div style={{ display: "flex", alignItems: "center", fontSize: 38, fontWeight: 800 }}>📍 Spot</div>
+        <div style={{ display: "flex", alignItems: "center", fontSize: 38, fontWeight: 800 }}>Spot</div>
         <div style={{ display: "flex", flexDirection: "column" }}>
-          <div style={{ fontSize: 130, lineHeight: 1 }}>{emoji}</div>
-          <div style={{ fontSize: 78, fontWeight: 800, lineHeight: 1.05, marginTop: 16 }}>{title}</div>
+            <div style={{ fontSize: 78, fontWeight: 800, lineHeight: 1.05, marginTop: 16 }}>{title}</div>
           <div style={{ fontSize: 38, marginTop: 16, opacity: 0.92 }}>{venue}</div>
         </div>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: 40, fontWeight: 700 }}>

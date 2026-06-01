@@ -4,7 +4,7 @@ import { useRef, useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import useSWR from "swr";
-import { ArrowLeft, Send } from "lucide-react";
+import { ArrowLeft, Send, Radio } from "lucide-react";
 import { fetcher, apiPost } from "@/lib/client";
 import { useApp } from "@/components/app/AppContext";
 import { Avatar } from "@/components/ui/Avatar";
@@ -107,7 +107,7 @@ export default function VibeRoomPage() {
           </Link>
           <div className="flex-1">
             <div className="flex items-center gap-2">
-              <span className="text-2xl">{vibe.emoji || "🔥"}</span>
+              <Radio size={22} className="text-coral" />
               <h1 className="font-semibold text-ink line-clamp-1">{vibe.title}</h1>
             </div>
             <p className="text-xs text-ink-soft">{vibe.participantCount} vibing</p>

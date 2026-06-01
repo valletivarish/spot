@@ -110,16 +110,16 @@ const GROUP_TEMPLATES = [
   { name: "Sunrise Runners", cat: "running", days: ["sun", "wed"], time: "06:00" },
 ];
 const POST_TEXTS = [
-  "Just moved here for a new job. Anyone up for badminton this week? 🏸",
-  "Knee acting up after football — good physio nearby? 🙏",
-  "Starting a small study circle. DM if you're prepping! 📚",
+  "Just moved here for a new job. Anyone up for badminton this week?",
+  "Knee acting up after football — good physio nearby?",
+  "Starting a small study circle. DM if you're prepping!",
   "New in the city and don't know anyone yet. Where do people hang out on weekends?",
-  "Cafe hopping crew assemble ☕✨",
+  "Cafe hopping crew assemble — who's in?",
 ];
 const VIBE_DEFS = [
-  { title: "Newcomers 👋", topic: "Just moved here", emoji: "👋" },
-  { title: "Tonight's cricket plans 🏏", topic: "box-cricket", emoji: "🏏" },
-  { title: "Weekend trek ideas 🥾", topic: "hiking", emoji: "🥾" },
+  { title: "Newcomers", topic: "Just moved here" },
+  { title: "Tonight's cricket plans", topic: "box-cricket" },
+  { title: "Weekend trek ideas", topic: "hiking" },
 ];
 
 async function main() {
@@ -207,11 +207,11 @@ async function main() {
     }));
     allVibes.push(...VIBE_DEFS.map((v) => {
       const host = pick(cityUsers);
-      return { _id: new ObjectId(), title: `${v.title}`, topic: v.topic, hostId: host._id, neighborhood: host.neighborhood, city: cd.city, access: "public", participants: sample(cityUsers, 4 + rand(40)).map((u) => u._id), emoji: v.emoji, active: true, createdAt: ago(rand(180)) };
+      return { _id: new ObjectId(), title: `${v.title}`, topic: v.topic, hostId: host._id, neighborhood: host.neighborhood, city: cd.city, access: "public", participants: sample(cityUsers, 4 + rand(40)).map((u) => u._id), active: true, createdAt: ago(rand(180)) };
     }));
     allRecaps.push(...sample(activities, 3).map((a) => {
       const author = pick(cityUsers);
-      return { _id: new ObjectId(), authorId: author._id, activityId: a._id, groupId: (a as { groupId?: ObjectId }).groupId, caption: pick(["What a session 🔥", "Same time next week?", "New crew, instant friends.", "Sweaty but worth it 💪"]), photoSeed: slug(a.title) + "-recap" + ci, neighborhood: a.neighborhood, city: cd.city, likes: sample(cityUsers, rand(25)).map((u) => u._id), createdAt: ago(rand(3000)) };
+      return { _id: new ObjectId(), authorId: author._id, activityId: a._id, groupId: (a as { groupId?: ObjectId }).groupId, caption: pick(["What a session.", "Same time next week?", "New crew, instant friends.", "Sweaty but worth it."]), photoSeed: slug(a.title) + "-recap" + ci, neighborhood: a.neighborhood, city: cd.city, likes: sample(cityUsers, rand(25)).map((u) => u._id), createdAt: ago(rand(3000)) };
     }));
   });
 
@@ -261,7 +261,7 @@ async function main() {
   await d.collection("flags").createIndex({ key: 1 }, { unique: true });
   await d.collection("config").createIndex({ namespace: 1, version: -1 });
 
-  console.log("✅ Seed complete (Bengaluru + Hyderabad):");
+  console.log("Seed complete (Bengaluru + Hyderabad):");
   console.log(`   ${allUsers.length} users (login: 9000000001 / 123456 → founder, Bengaluru)`);
   console.log(`   ${allVenues.length} venues, ${allActivities.length} activities, ${allGroups.length} groups`);
   console.log(`   ${allPosts.length} posts, ${allVibes.length} vibes, ${allRecaps.length} recaps, ${businesses.length} businesses, ${FLAG_DEFS.length} flags`);

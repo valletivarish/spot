@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { motion } from "framer-motion";
 import { Home, MapPin, Plus, Users, MessageCircle } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -30,9 +31,13 @@ export function BottomNav() {
           if (item.id === "create") {
             return (
               <Link key={item.id} href={item.href} className="flex items-center justify-center">
-                <span className="grid size-12 -translate-y-3 place-items-center rounded-2xl bg-coral text-white shadow-[var(--shadow-md)]">
+                <motion.span
+                  whileTap={{ scale: 0.9 }}
+                  transition={{ type: "spring", stiffness: 500, damping: 22 }}
+                  className="grid size-12 -translate-y-3 place-items-center rounded-2xl bg-coral text-white shadow-[var(--shadow-md)]"
+                >
                   <Icon size={24} strokeWidth={2.5} />
-                </span>
+                </motion.span>
               </Link>
             );
           }
@@ -41,12 +46,15 @@ export function BottomNav() {
               key={item.id}
               href={item.href}
               className={cn(
-                "flex flex-col items-center gap-0.5 py-1.5 text-[11px] font-semibold transition-colors",
+                "relative flex flex-col items-center gap-0.5 py-1.5 text-[11px] font-semibold transition-colors",
                 active ? "text-coral" : "text-ink-faint"
               )}
             >
-              <Icon size={22} strokeWidth={active ? 2.5 : 2} />
+              <motion.span animate={{ scale: active ? 1.12 : 1, y: active ? -1 : 0 }} transition={{ type: "spring", stiffness: 500, damping: 24 }}>
+                <Icon size={22} strokeWidth={active ? 2.5 : 2} />
+              </motion.span>
               {item.label}
+              {active && <motion.span layoutId="navdot" className="absolute -bottom-0.5 h-1 w-1.5 rounded-full bg-coral" />}
             </Link>
           );
         })}

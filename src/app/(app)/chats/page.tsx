@@ -8,6 +8,7 @@ import { AppHeader } from "@/components/app/AppHeader";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { Button } from "@/components/ui/Button";
+import { Users, MapPin } from "lucide-react";
 import { avatarGradient, relativeTime, cn } from "@/lib/utils";
 
 type Chat = { id: string; kind: string; title: string; subtitle?: string; seed?: string; lastMessage?: string; lastMessageAt?: string };
@@ -35,7 +36,7 @@ export default function ChatsPage() {
           {chats.map((c) => (
             <Link key={c.id} href={`/chats/${c.id}`} className="flex items-center gap-3 border-b border-line px-4 py-3">
               <span className="grid size-12 shrink-0 place-items-center rounded-2xl text-lg font-bold text-white" style={{ background: avatarGradient(c.seed ?? c.title).css }}>
-                {c.kind === "group" ? "👥" : "📍"}
+                {c.kind === "group" ? <Users size={20} /> : <MapPin size={20} />}
               </span>
               <div className="min-w-0 flex-1">
                 <div className="flex items-center justify-between gap-2">

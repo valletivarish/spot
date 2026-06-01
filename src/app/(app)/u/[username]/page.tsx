@@ -1,7 +1,7 @@
 "use client";
 
 import { useParams } from "next/navigation";
-import { MapPin, MoreVertical, Flag, Ban } from "lucide-react";
+import { MapPin, MoreVertical, Flag, Ban, Star } from "lucide-react";
 import { useApp } from "@/components/app/AppContext";
 import { AppHeader } from "@/components/app/AppHeader";
 import { Avatar } from "@/components/ui/Avatar";
@@ -130,7 +130,7 @@ export default function UserProfilePage() {
                   <div className="text-xs text-ink-soft">Hosted</div>
                 </div>
                 <div className="text-center">
-                  <div className="text-sm font-bold text-ink">{user.hostRating}★</div>
+                  <div className="text-sm font-bold text-ink"><Star size={13} className="mb-0.5 inline text-amber" fill="currentColor" /> {user.hostRating}</div>
                   <div className="text-xs text-ink-soft">Rating</div>
                 </div>
                 <div className="text-center">

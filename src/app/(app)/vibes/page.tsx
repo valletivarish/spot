@@ -43,7 +43,7 @@ export default function VibesPage() {
                 className="flex flex-col gap-2 rounded-2xl border border-line bg-surface p-3 shadow-[var(--shadow-sm)] transition-all hover:shadow-[var(--shadow-md)]"
               >
                 <div className="flex items-center justify-between">
-                  <span className="text-3xl">{v.emoji || "🔥"}</span>
+                  <Radio size={28} className="text-coral" />
                   <span className="flex items-center gap-1 text-[11px] font-bold text-coral">
                     <span className="size-1.5 animate-pulse rounded-full bg-coral" /> live
                   </span>

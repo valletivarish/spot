@@ -48,7 +48,7 @@ export default function Home() {
 
       <div className="px-4 pt-4">
         <h1 className="font-display text-2xl font-extrabold leading-tight text-ink">
-          {greeting()}, {user?.name?.split(" ")[0] ?? "there"} 👋
+          {greeting()}, {user?.name?.split(" ")[0] ?? "there"}
         </h1>
         <p className="text-sm text-ink-soft">Here&apos;s what&apos;s happening in {loc?.area || loc?.city || user?.neighborhood || "your area"}.</p>
         {!!user?.streak && user.streak > 1 && (
@@ -70,7 +70,7 @@ export default function Home() {
             <span className="text-xs text-ink-soft">— your groups meet soon</span>
           </div>
           <div className="space-y-3">
-            {usual.map((a) => <ActivityCard key={a.id} activity={a} category={catOf(a.category)} />)}
+            {usual.map((a, i) => <ActivityCard key={a.id} activity={a} category={catOf(a.category)} index={i} />)}
           </div>
         </section>
       )}
@@ -86,7 +86,7 @@ export default function Home() {
           <div className="space-y-3">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-28 w-full" />)}</div>
         ) : activities && activities.length ? (
           <div className="space-y-3">
-            {activities.map((a) => <ActivityCard key={a.id} activity={a} category={catOf(a.category)} />)}
+            {activities.map((a, i) => <ActivityCard key={a.id} activity={a} category={catOf(a.category)} index={i} />)}
           </div>
         ) : (
           <EmptyState title="Quiet around here… for now" hint={COPY.empty.spots}

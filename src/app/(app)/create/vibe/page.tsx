@@ -7,12 +7,9 @@ import { Button } from "@/components/ui/Button";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { apiPost } from "@/lib/client";
 
-const EMOJIS = ["🔥", "👋", "🏏", "☕", "🎮", "🥾", "🎸", "📚", "🏃", "🎲", "✨", "💬"];
-
 export default function StartVibePage() {
   const router = useRouter();
   const [title, setTitle] = useState("");
-  const [selectedEmoji, setSelectedEmoji] = useState("🔥");
   const [topic, setTopic] = useState("");
   const [access, setAccess] = useState<"public" | "private">("public");
   const [loading, setLoading] = useState(false);
@@ -25,7 +22,6 @@ export default function StartVibePage() {
     try {
       const res = await apiPost<{ vibe: { id: string } }>("/api/vibes", {
         title,
-        emoji: selectedEmoji,
         topic: topic || undefined,
         access,
       });
@@ -48,23 +44,6 @@ export default function StartVibePage() {
             onChange={(e) => setTitle(e.target.value)}
             className="w-full rounded-2xl border border-line-strong bg-surface px-4 py-3 text-ink outline-none focus:border-coral"
           />
-        </div>
-
-        <div>
-          <label className="mb-2 block text-sm font-semibold text-ink">Pick a vibe</label>
-          <div className="flex flex-wrap gap-2">
-            {EMOJIS.map((emoji) => (
-              <button
-                key={emoji}
-                onClick={() => setSelectedEmoji(emoji)}
-                className={`text-2xl transition-transform ${
-                  selectedEmoji === emoji ? "scale-125 ring-2 ring-coral rounded-lg" : ""
-                }`}
-              >
-                {emoji}
-              </button>
-            ))}
-          </div>
         </div>
 
         <div>

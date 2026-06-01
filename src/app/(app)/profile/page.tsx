@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { MapPin, Moon, Sun, LogOut, Settings, Sparkles, ChevronRight } from "lucide-react";
+import { MapPin, Moon, Sun, LogOut, Settings, Sparkles, ChevronRight, Star } from "lucide-react";
 import { useApp } from "@/components/app/AppContext";
 import { AppHeader } from "@/components/app/AppHeader";
 import { Avatar } from "@/components/ui/Avatar";
@@ -93,7 +93,7 @@ export default function ProfilePage() {
                 <div className="text-xs text-ink-soft">Hosted</div>
               </div>
               <div className="text-center">
-                <div className="text-sm font-bold text-ink">{user.hostRating}★</div>
+                <div className="text-sm font-bold text-ink"><Star size={13} className="mb-0.5 inline text-amber" fill="currentColor" /> {user.hostRating}</div>
                 <div className="text-xs text-ink-soft">Rating</div>
               </div>
               <div className="text-center">

@@ -73,7 +73,7 @@ export default function GroupDetailPage() {
   }
 
   const color = category?.color ?? "#0E9E6E";
-  const emoji = category?.emoji ?? "👥";
+  const emoji = category?.emoji ?? "";
   const days = group.recurringDays?.length
     ? group.recurringDays.map((d) => d[0].toUpperCase() + d.slice(1)).join(" · ")
     : null;
@@ -137,7 +137,7 @@ export default function GroupDetailPage() {
 
         {group.isMember && meFounding && (
           <div className="mt-3 flex items-center gap-2 rounded-2xl bg-amber-soft px-4 py-2.5 text-sm font-bold text-[#9a5a16] dark:text-amber">
-            <Award size={16} /> You&apos;re a founding member 🎖
+            <Award size={16} /> You&apos;re a founding member
           </div>
         )}
       </div>
@@ -223,7 +223,7 @@ export default function GroupDetailPage() {
         open={shareOpen}
         onClose={() => setShareOpen(false)}
         title={group.name}
-        message={`Join "${group.name}" on Spot — ${group.neighborhood}${days ? `, ${days}` : ""}. ${group.memberCount} members already in 👟`}
+        message={`Join "${group.name}" on Spot — ${group.neighborhood}${days ? `, ${days}` : ""}. ${group.memberCount} members already in`}
         url={typeof window !== "undefined" ? window.location.href : ""}
       />
 

@@ -123,7 +123,7 @@ export default function SpotsPage() {
                   <ActivityCard activity={{ ...activities[0], sponsoredBy: "demo" }} category={catOf(activities[0].category)} />
                 </div>
               )}
-              {activities.map((a) => <ActivityCard key={a.id} activity={a} category={catOf(a.category)} />)}
+              {activities.map((a, i) => <ActivityCard key={a.id} activity={a} category={catOf(a.category)} index={i} />)}
             </>
           ) : (
             <EmptyState title="Nothing here yet" hint="Try a wider time window — or be the one who starts something."

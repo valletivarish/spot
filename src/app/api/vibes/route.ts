@@ -27,7 +27,7 @@ export async function POST(req: Request) {
     city: viewer.city ?? "Bengaluru",
     access: b.access ?? "public",
     participants: [viewer._id!],
-    emoji: b.emoji ?? "🔥",
+    emoji: b.emoji ?? undefined,
     active: true,
     createdAt: new Date(),
   };

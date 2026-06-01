@@ -6,7 +6,7 @@ import useSWR from "swr";
 import { useState } from "react";
 import {
   ArrowLeft, MapPin, Clock, CalendarDays, Repeat, Venus, Users, Loader2,
-  ChevronRight, Share2, Navigation, MessageCircle, Hourglass, Plus, Minus, CalendarPlus,
+  ChevronRight, Share2, Navigation, MessageCircle, Hourglass, Plus, Minus, CalendarPlus, Star,
 } from "lucide-react";
 import { fetcher, apiPost } from "@/lib/client";
 import { DEFAULT_CATEGORIES } from "@/lib/config";
@@ -69,7 +69,7 @@ export default function SpotDetail() {
   return (
     <div className="pb-10">
       <div className="relative">
-        <CategoryCover color={cat?.color ?? "#FF5A3C"} emoji={cat?.emoji ?? "📍"} id={a.category} className="h-44 w-full" rounded="rounded-none" />
+        <CategoryCover color={cat?.color ?? "#FF5A3C"} emoji={cat?.emoji ?? ""} id={a.category} className="h-44 w-full" rounded="rounded-none" />
         <button onClick={() => router.back()} className="absolute left-3 top-3 grid size-10 place-items-center rounded-full bg-paper/80 text-ink backdrop-blur">
           <ArrowLeft size={20} />
         </button>
@@ -91,7 +91,7 @@ export default function SpotDetail() {
             <Avatar name={a.organizer.name} seed={a.organizer.avatarSeed} size={40} verified={a.organizer.verification !== "none"} />
             <div className="flex-1">
               <p className="text-sm font-bold text-ink">Hosted by {a.organizer.name}</p>
-              <p className="text-xs text-ink-soft">★ {a.organizer.hostRating || "new"} · {a.organizer.organized} hosted · {a.organizer.attended ? Math.round((a.organizer.attended / (a.organizer.attended + (a.organizer.noShows ?? 0))) * 100) : 100}% show-up</p>
+              <p className="text-xs text-ink-soft"><Star size={11} className="mb-px inline text-amber" fill="currentColor" /> {a.organizer.hostRating || "new"} · {a.organizer.organized} hosted · {a.organizer.attended ? Math.round((a.organizer.attended / (a.organizer.attended + (a.organizer.noShows ?? 0))) * 100) : 100}% show-up</p>
             </div>
             <ChevronRight size={18} className="text-ink-faint" />
           </Link>
@@ -152,7 +152,7 @@ export default function SpotDetail() {
         <div className="mt-6 flex gap-2">
           {status === "in" ? (
             <Button variant="green" block size="lg" disabled={busy} onClick={() => rsvp("out")}>
-              {busy ? <Loader2 className="animate-spin" size={20} /> : "You're in ✓"}
+              {busy ? <Loader2 className="animate-spin" size={20} /> : "You're in"}
             </Button>
           ) : status === "waitlist" ? (
             <Button variant="secondary" block size="lg" disabled={busy} onClick={() => rsvp("out")}>
@@ -194,7 +194,7 @@ export default function SpotDetail() {
           open={shareOpen}
           onClose={() => setShareOpen(false)}
           title={a.title}
-          message={`${a.title} — ${day.dow} ${day.day} ${day.mon}, ${formatTimeRange(a.startAt, a.durationMins)} @ ${a.venueName ?? a.neighborhood}. ${a.spotsLeft > 0 ? `${a.spotsLeft} spots left` : "join the waitlist"}. Come with me on Spot 👟`}
+          message={`${a.title} — ${day.dow} ${day.day} ${day.mon}, ${formatTimeRange(a.startAt, a.durationMins)} @ ${a.venueName ?? a.neighborhood}. ${a.spotsLeft > 0 ? `${a.spotsLeft} spots left` : "join the waitlist"}. Come with me on Spot`}
           url={typeof window !== "undefined" ? window.location.href : ""}
         />
 

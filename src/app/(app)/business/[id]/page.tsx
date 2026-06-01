@@ -32,7 +32,7 @@ export default function BusinessProfile() {
   return (
     <div className="pb-10">
       <div className="relative">
-        <CategoryCover color={c?.color ?? "#FF5A3C"} emoji={c?.emoji ?? "🏬"} id={b.category} className="h-40 w-full" rounded="rounded-none" />
+        <CategoryCover color={c?.color ?? "#FF5A3C"} emoji={c?.emoji ?? ""} id={b.category} className="h-40 w-full" rounded="rounded-none" />
         <button onClick={() => router.back()} className="absolute left-3 top-3 grid size-10 place-items-center rounded-full bg-paper/80 text-ink backdrop-blur"><ArrowLeft size={20} /></button>
       </div>
       <div className="px-4 pt-4">
@@ -51,7 +51,7 @@ export default function BusinessProfile() {
             {busy ? <Loader2 className="animate-spin" size={20} /> : "Claim this listing"}
           </Button>
         ) : (
-          <div className="mt-5 rounded-2xl border border-green/30 bg-green-soft p-3 text-sm font-semibold text-green-ink">✓ Claimed</div>
+          <div className="mt-5 rounded-2xl border border-green/30 bg-green-soft p-3 text-sm font-semibold text-green-ink">Claimed</div>
         )}
 
         <div className="mt-5 space-y-2">
