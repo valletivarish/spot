@@ -77,7 +77,7 @@ export default function PeoplePage() {
                   </div>
                 )}
               </div>
-              <FollowButton username={u.username} initial={u.isFollowing} size="sm" />
+              <FollowButton userId={u.id} username={u.username} initial={u.isFollowing} size="sm" />
             </Link>
           ))
         ) : (

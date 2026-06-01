@@ -1,16 +1,21 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { Heart, MessageCircle, Share2, MapPin, Camera } from "lucide-react";
 import type { PostDTO } from "@/lib/dto";
 import { Avatar } from "./ui/Avatar";
 import { Tag } from "./ui/Tag";
 import { avatarGradient, relativeTime, cn } from "@/lib/utils";
 import { apiPost } from "@/lib/client";
+import { useApp } from "./app/AppContext";
+import { FollowButton } from "./FollowButton";
 import { ShareSheet } from "./ShareSheet";
 import { CommentsSheet } from "./CommentsSheet";
 
 export function PostCard({ post }: { post: PostDTO }) {
+  const { user } = useApp();
+  const canFollow = !!post.author?.username && post.authorId !== user?.id;
   const [liked, setLiked] = useState(!!post.liked);
   const [share, setShare] = useState(false);
   const [comments, setComments] = useState(false);
@@ -31,14 +36,17 @@ export function PostCard({ post }: { post: PostDTO }) {
   return (
     <article className="border-b border-line px-4 py-4">
       <div className="flex items-center gap-2.5">
-        <Avatar name={post.author?.name ?? "?"} seed={post.author?.avatarSeed} size={40} />
-        <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-1.5">
-            <span className="font-display text-[15px] font-bold text-ink">{post.author?.name}</span>
-            {post.sponsoredBy && <Tag tone="amber">Promoted</Tag>}
+        <Link href={`/u/${post.author?.username ?? ""}`} className="flex min-w-0 flex-1 items-center gap-2.5">
+          <Avatar name={post.author?.name ?? "?"} seed={post.author?.avatarSeed} size={40} />
+          <div className="min-w-0">
+            <div className="flex items-center gap-1.5">
+              <span className="font-display text-[15px] font-bold text-ink">{post.author?.name}</span>
+              {post.sponsoredBy && <Tag tone="amber">Promoted</Tag>}
+            </div>
+            <span className="text-xs text-ink-faint">{post.neighborhood} · {relativeTime(post.createdAt)}</span>
           </div>
-          <span className="text-xs text-ink-faint">{post.neighborhood} · {relativeTime(post.createdAt)}</span>
-        </div>
+        </Link>
+        {canFollow && <FollowButton userId={post.authorId} username={post.author!.username} size="sm" />}
       </div>
 
       {post.text && <p className="mt-2.5 whitespace-pre-wrap text-[15px] leading-relaxed text-ink">{post.text}</p>}

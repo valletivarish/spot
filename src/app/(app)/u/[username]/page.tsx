@@ -168,7 +168,7 @@ export default function UserProfilePage() {
 
               {currentUser?.username !== user.username && (
                 <div className="mt-4">
-                  <FollowButton username={user.username} initial={user.isFollowing} />
+                  <FollowButton userId={user.id} username={user.username} initial={user.isFollowing} />
                 </div>
               )}
             </div>

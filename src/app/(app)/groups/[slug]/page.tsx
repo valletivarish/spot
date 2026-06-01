@@ -9,7 +9,9 @@ import { DEFAULT_CATEGORIES } from "@/lib/config";
 import type { GroupDTO, ActivityDTO } from "@/lib/dto";
 import { AppHeader } from "@/components/app/AppHeader";
 import { ActivityCard } from "@/components/ActivityCard";
+import Link from "next/link";
 import { Avatar, AvatarStack } from "@/components/ui/Avatar";
+import { FollowButton } from "@/components/FollowButton";
 import { Button } from "@/components/ui/Button";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { Skeleton } from "@/components/ui/Skeleton";
@@ -169,26 +171,19 @@ export default function GroupDetailPage() {
           <div className="space-y-2 max-h-48 overflow-y-auto">
             {members.map((m) => (
               <div key={m.user.id} className="flex items-center justify-between">
-                <div className="flex items-center gap-2 min-w-0">
-                  <Avatar
-                    name={m.user.name}
-                    seed={m.user.avatarSeed}
-                    size={32}
-                  />
+                <Link href={`/u/${m.user.username}`} className="flex min-w-0 items-center gap-2">
+                  <Avatar name={m.user.name} seed={m.user.avatarSeed} size={32} />
                   <div className="min-w-0">
-                    <p className="text-sm font-semibold text-ink truncate">
-                      {m.user.name}
-                    </p>
+                    <p className="truncate text-sm font-semibold text-ink">{m.user.name}</p>
                     {m.attendance > 0 && (
-                      <p className="text-xs text-ink-faint">
-                        {m.attendance} attended
-                      </p>
+                      <p className="text-xs text-ink-faint">{m.attendance} attended</p>
                     )}
                   </div>
-                </div>
-                <div className="flex shrink-0 items-center gap-1">
+                </Link>
+                <div className="flex shrink-0 items-center gap-1.5">
                   {m.founding && <Tag tone="amber">Founding</Tag>}
                   {m.role === "admin" && <Tag tone="green">Admin</Tag>}
+                  {m.user.id !== user?.id && <FollowButton userId={m.user.id} username={m.user.username} size="sm" />}
                 </div>
               </div>
             ))}
