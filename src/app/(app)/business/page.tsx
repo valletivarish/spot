@@ -38,13 +38,14 @@ export default function BusinessDirectory() {
     <div className="pb-28">
       <AppHeader title="Local" subtitle="Businesses & offers near you" />
       <div className="space-y-3 px-4 pt-3">
-        <div className="flex items-center gap-3 rounded-2xl border border-dashed border-coral/40 bg-coral-soft/50 p-4">
+        <Link href="/business/new" className="flex items-center gap-3 rounded-2xl border border-dashed border-coral/40 bg-coral-soft/50 p-4 transition-colors hover:bg-coral-soft">
           <Megaphone className="text-coral" />
           <div className="flex-1">
-            <p className="font-bold text-ink">Own a local spot?</p>
-            <p className="text-xs text-ink-soft">Claim your listing and promote to nearby communities.</p>
+            <p className="font-bold text-ink">List your business</p>
+            <p className="text-xs text-ink-soft">Get discovered by nearby communities — claim or add your spot, then pick a plan.</p>
           </div>
-        </div>
+          <span className="rounded-full bg-coral px-3 py-1.5 text-xs font-bold text-white">List</span>
+        </Link>
 
         {!data ? [0, 1, 2].map((i) => <Skeleton key={i} className="h-24 w-full" />)
           : data.businesses.map((b) => {

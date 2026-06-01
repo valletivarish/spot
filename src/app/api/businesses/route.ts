@@ -1,6 +1,7 @@
 import { db } from "@/lib/collections";
 import { getCurrentUser } from "@/lib/session";
-import { flagsFor, json } from "@/lib/api";
+import { flagsFor, json, fail } from "@/lib/api";
+import { ObjectId } from "mongodb";
 
 export async function GET(req: Request) {
   // Gate at the data layer too: if the marketing layer is flagged off, stay dark.
@@ -23,4 +24,31 @@ export async function GET(req: Request) {
       claimed: !!b.ownerId,
     })),
   });
+}
+
+
+const slugify = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+
+export async function POST(req: Request) {
+  const user = await getCurrentUser();
+  if (!user) return fail("Sign in", 401);
+  const flags = await flagsFor(user);
+  if (!flags["biz.profiles"]) return fail("Not available", 404);
+  const b = await req.json().catch(() => ({}));
+  if (!b.name || !b.category) return fail("Name and category are required");
+  const cols = await db();
+  const doc = {
+    _id: new ObjectId(),
+    name: String(b.name).trim(),
+    category: String(b.category),
+    neighborhood: b.neighborhood || user.neighborhood || "",
+    city: user.city || "",
+    ownerId: user._id!,
+    verified: true,
+    photoSeed: slugify(String(b.name)),
+    subscriptionTier: "free" as const,
+    createdAt: new Date(),
+  };
+  await cols.businesses.insertOne(doc);
+  return json({ id: doc._id.toString() }, { status: 201 });
 }
