@@ -2,7 +2,7 @@ import { ObjectId } from "mongodb";
 import { db } from "@/lib/collections";
 import { getCurrentUser } from "@/lib/session";
 import { json, fail } from "@/lib/api";
-import { activityDTO, userMapFor } from "@/lib/enrich";
+import { activityDTO, userMapFor, metSetFor } from "@/lib/enrich";
 import { distanceKm } from "@/lib/utils";
 import { pointFor } from "@/lib/geo";
 import type { Activity, Group } from "@/lib/types";
@@ -37,8 +37,9 @@ export async function GET(req: Request) {
     qLng && qLat
       ? { type: "Point" as const, coordinates: [Number(qLng), Number(qLat)] as [number, number] }
       : viewer?.location ?? pointFor(q.get("nb") ?? undefined);
+  const metSet = await metSetFor(viewer);
   let dtos = docs.map((a) => {
-    const dto = activityDTO(a, um, viewer);
+    const dto = activityDTO(a, um, viewer, metSet);
     if (a.location) dto.distanceKm = distanceKm(viewerLoc.coordinates, a.location.coordinates);
     return dto;
   });

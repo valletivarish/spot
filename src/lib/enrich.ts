@@ -38,7 +38,23 @@ export function userDTO(u: User): UserDTO {
   };
 }
 
-export function activityDTO(a: Activity, um: UserMap, viewer?: User | null): ActivityDTO {
+/** Set of user ids the viewer has co-attended activities with ("people you've met"). */
+export async function metSetFor(viewer: User | null): Promise<Set<string>> {
+  if (!viewer?._id) return new Set();
+  const cols = await db();
+  const mine = await cols.activities.find({ "rsvps.userId": viewer._id }).project({ rsvps: 1 }).toArray();
+  const met = new Set<string>();
+  const me = viewer._id.toString();
+  for (const a of mine) {
+    for (const r of (a.rsvps ?? []) as { userId: ObjectId; status: string }[]) {
+      const id = r.userId.toString();
+      if (id !== me && r.status === "in") met.add(id);
+    }
+  }
+  return met;
+}
+
+export function activityDTO(a: Activity, um: UserMap, viewer?: User | null, metSet?: Set<string>): ActivityDTO {
   const ins = (a.rsvps ?? []).filter((r) => r.status === "in");
   const going = ins.reduce((n, r) => n + 1 + (r.plusOnes ?? 0), 0);
   const attendees = ins
@@ -53,6 +69,18 @@ export function activityDTO(a: Activity, um: UserMap, viewer?: User | null): Act
     const r = (a.rsvps ?? []).find((x) => x.userId.toString() === viewer._id!.toString());
     myStatus = r ? r.status : "out";
     myPlusOnes = r?.plusOnes ?? 0;
+  }
+  let metCount = 0;
+  const metNames: string[] = [];
+  if (metSet && metSet.size) {
+    for (const r of ins) {
+      const id = r.userId.toString();
+      if (metSet.has(id)) {
+        metCount++;
+        const u = um.get(id);
+        if (u && metNames.length < 2) metNames.push(u.name.split(" ")[0]);
+      }
+    }
   }
   let distance: number | undefined;
   if (viewer?.location && a.location) {
@@ -88,6 +116,8 @@ export function activityDTO(a: Activity, um: UserMap, viewer?: User | null): Act
     myStatus,
     myPlusOnes,
     attendees,
+    metCount,
+    metNames,
   };
 }
 

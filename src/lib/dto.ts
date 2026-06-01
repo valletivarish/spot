@@ -66,6 +66,8 @@ export interface ActivityDTO {
   myStatus?: "in" | "waitlist" | "out" | null;
   myPlusOnes?: number;
   attendees?: UserDTO[];
+  metCount?: number; // attendees the viewer has played with before
+  metNames?: string[];
 }
 
 export interface GroupDTO {

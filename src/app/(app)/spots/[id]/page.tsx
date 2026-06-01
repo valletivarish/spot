@@ -127,6 +127,11 @@ export default function SpotDetail() {
             <span className="text-sm font-semibold text-ink-soft">{a.going}/{a.capacity}</span>
           </div>
           <SpotsLeft capacity={a.capacity} going={a.going} className="mb-3" />
+          {!!a.metCount && (
+            <p className="mb-2.5 rounded-xl bg-green-soft px-3 py-2 text-sm font-bold text-green-ink">
+              👋 You&apos;ve played with {a.metNames?.join(" & ")}{a.metCount > (a.metNames?.length ?? 0) ? ` +${a.metCount - (a.metNames?.length ?? 0)} more` : ""} before
+            </p>
+          )}
           {a.attendees && a.attendees.length > 0 && (
             <div className="no-scrollbar flex gap-3 overflow-x-auto pb-1">
               {a.attendees.map((u) => (

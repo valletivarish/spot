@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { MapPin, Clock, Repeat, Venus } from "lucide-react";
+import { MapPin, Clock, Repeat, Venus, Star } from "lucide-react";
 import type { ActivityDTO } from "@/lib/dto";
 import type { Category } from "@/lib/config";
 import { formatDay, formatTimeRange, formatKm } from "@/lib/utils";
@@ -62,6 +62,13 @@ export function ActivityCard({
             <span>{formatTimeRange(activity.startAt, activity.durationMins)}</span>
           </div>
 
+          {activity.organizer && (
+            <div className="mt-0.5 flex items-center gap-1 text-[12px] text-ink-faint">
+              <Star size={12} className="shrink-0 text-amber" fill="currentColor" />
+              <span className="line-clamp-1">{activity.organizer.name} · {activity.organizer.hostRating || "new host"}</span>
+            </div>
+          )}
+
           <div className="mt-2 flex flex-wrap items-center gap-1.5">
             {activity.skillLevel && <Tag tone="green">{activity.skillLevel}</Tag>}
             {activity.recurrence !== "none" && (
@@ -73,11 +80,15 @@ export function ActivityCard({
           </div>
 
           <div className="mt-2.5 flex items-center justify-between">
-            <div className="flex items-center gap-2">
+            <div className="flex min-w-0 items-center gap-2">
               {attendees.length > 0 && (
                 <AvatarStack people={attendees.map((a) => ({ name: a.name, seed: a.avatarSeed }))} size={24} />
               )}
-              <span className="text-xs font-semibold text-ink-soft">{activity.going} going</span>
+              {activity.metCount ? (
+                <span className="line-clamp-1 text-xs font-bold text-green-ink">👋 {activity.metNames?.[0]}{activity.metCount > 1 ? ` +${activity.metCount - 1}` : ""} you&apos;ve met</span>
+              ) : (
+                <span className="text-xs font-semibold text-ink-soft">{activity.going} going</span>
+              )}
             </div>
             <SpotsLeft capacity={activity.capacity} going={activity.going} />
           </div>
