@@ -9,6 +9,7 @@ import { useApp } from "@/components/app/AppContext";
 import { useLocation } from "@/components/app/LocationContext";
 import { DEFAULT_CATEGORIES, COPY } from "@/lib/config";
 import type { ActivityDTO, VibeDTO, PostDTO } from "@/lib/dto";
+import { Tutorial } from "@/components/app/Tutorial";
 import { AppHeader } from "@/components/app/AppHeader";
 import { ActivationCard } from "@/components/app/ActivationCard";
 import { ActivityCard } from "@/components/ActivityCard";
@@ -44,6 +45,7 @@ export default function Home() {
 
   return (
     <div>
+      <Tutorial />
       <AppHeader />
 
       <div className="px-4 pt-4">
@@ -107,7 +109,11 @@ export default function Home() {
           ) : posts && posts.length ? (
             posts.map((p) => <PostCard key={p.id} post={p} />)
           ) : (
-            <EmptyState title="No posts yet" hint={COPY.empty.homeNearby} />
+            <EmptyState
+              title={scope === "following" ? "Your following feed is quiet" : "No posts yet"}
+              hint={scope === "following" ? "Follow people near you and their posts land here." : COPY.empty.homeNearby}
+              action={scope === "following" ? <Link href="/people"><Button>Find people</Button></Link> : undefined}
+            />
           )}
         </div>
       </section>

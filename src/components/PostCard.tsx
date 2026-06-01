@@ -7,9 +7,11 @@ import { Avatar } from "./ui/Avatar";
 import { Tag } from "./ui/Tag";
 import { avatarGradient, relativeTime, cn } from "@/lib/utils";
 import { apiPost } from "@/lib/client";
+import { ShareSheet } from "./ShareSheet";
 
 export function PostCard({ post }: { post: PostDTO }) {
   const [liked, setLiked] = useState(!!post.liked);
+  const [share, setShare] = useState(false);
   const [count, setCount] = useState(post.likeCount);
 
   async function toggle() {
@@ -72,8 +74,16 @@ export function PostCard({ post }: { post: PostDTO }) {
           <Heart size={18} fill={liked ? "currentColor" : "none"} /> {count}
         </button>
         <span className="flex items-center gap-1.5 text-sm font-semibold"><MessageCircle size={18} /> {post.commentCount}</span>
-        <Share2 size={18} className="ml-auto" />
+        <button onClick={() => setShare(true)} aria-label="Share" className="ml-auto"><Share2 size={18} /></button>
       </div>
+
+      <ShareSheet
+        open={share}
+        onClose={() => setShare(false)}
+        title={post.author?.name ?? "Spot"}
+        message={`${post.author?.name ?? "Someone"} on Spot: ${post.text ?? "shared a moment"}`}
+        url={`${typeof window !== "undefined" ? window.location.origin : ""}/u/${post.author?.username ?? ""}`}
+      />
     </article>
   );
 }

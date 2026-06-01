@@ -10,6 +10,7 @@ import { DEFAULT_CATEGORIES } from "@/lib/config";
 import type { GroupDTO } from "@/lib/dto";
 import { AppHeader } from "@/components/app/AppHeader";
 import { GroupCard } from "@/components/GroupCard";
+import { CategoryIcon } from "@/components/ui/CategoryIcon";
 import { Button } from "@/components/ui/Button";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { Skeleton } from "@/components/ui/Skeleton";
@@ -75,7 +76,7 @@ export default function GroupsPage() {
                   : "bg-surface text-ink hover:bg-surface-2"
               )}
             >
-              {cat.emoji} {cat.label}
+              <span className="inline-flex items-center gap-1.5"><CategoryIcon id={cat.id} size={14} /> {cat.label}</span>
             </button>
           ))}
         </div>

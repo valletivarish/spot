@@ -6,6 +6,8 @@ import { useApp } from "@/components/app/AppContext";
 import { AppHeader } from "@/components/app/AppHeader";
 import { Avatar } from "@/components/ui/Avatar";
 import { Tag } from "@/components/ui/Tag";
+import { CategoryIcon } from "@/components/ui/CategoryIcon";
+import { FollowButton } from "@/components/FollowButton";
 import { ActivityCard } from "@/components/ActivityCard";
 import { GroupCard } from "@/components/GroupCard";
 import { EmptyState } from "@/components/ui/EmptyState";
@@ -157,10 +159,16 @@ export default function UserProfilePage() {
                     const cat = catOf(interestId);
                     return cat ? (
                       <Tag key={interestId} tone="default">
-                        {cat.emoji} {cat.label}
+                        <span className="inline-flex items-center gap-1"><CategoryIcon id={interestId} size={12} /> {cat.label}</span>
                       </Tag>
                     ) : null;
                   })}
+                </div>
+              )}
+
+              {currentUser?.username !== user.username && (
+                <div className="mt-4">
+                  <FollowButton username={user.username} initial={user.isFollowing} />
                 </div>
               )}
             </div>

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Sparkles, Bell, MapPin, ChevronDown, Loader2 } from "lucide-react";
+import { Sparkles, Bell, MapPin, ChevronDown, Loader2, Search } from "lucide-react";
 import { useApp, useFlag } from "./AppContext";
 import { useLocation } from "./LocationContext";
 import { Avatar } from "@/components/ui/Avatar";
@@ -27,6 +27,9 @@ export function AppHeader({ title }: { title?: string; subtitle?: string }) {
           <span className="line-clamp-1">{where}</span>
         </span>
       </button>
+      <Link href="/people" className="grid size-10 place-items-center rounded-full bg-surface-2 text-ink-soft" aria-label="Find people">
+        <Search size={19} />
+      </Link>
       {scout && (
         <Link href="/scout" className="grid size-10 place-items-center rounded-full bg-surface-2 text-coral" aria-label="Scout">
           <Sparkles size={19} />

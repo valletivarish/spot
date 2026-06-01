@@ -4,12 +4,13 @@ import { useRef, useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import useSWR from "swr";
-import { ArrowLeft, Send, Radio } from "lucide-react";
+import { ArrowLeft, Send, Radio, Share2 } from "lucide-react";
 import { fetcher, apiPost } from "@/lib/client";
 import { useApp } from "@/components/app/AppContext";
 import { Avatar } from "@/components/ui/Avatar";
 import { Button } from "@/components/ui/Button";
 import { Skeleton } from "@/components/ui/Skeleton";
+import { ShareSheet } from "@/components/ShareSheet";
 import type { VibeDTO, UserDTO } from "@/lib/dto";
 
 interface MessageDTO {
@@ -32,6 +33,7 @@ export default function VibeRoomPage() {
   const { user } = useApp();
   const [inputText, setInputText] = useState("");
   const [isSending, setIsSending] = useState(false);
+  const [share, setShare] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
   const { data, isLoading, mutate } = useSWR<VibeResponse>(
@@ -99,6 +101,13 @@ export default function VibeRoomPage() {
 
   return (
     <div className="flex flex-col h-screen">
+      <ShareSheet
+        open={share}
+        onClose={() => setShare(false)}
+        title={vibe.title}
+        message={`Join the "${vibe.title}" vibe on Spot — ${vibe.participantCount} people are in right now`}
+        url={`${typeof window !== "undefined" ? window.location.origin : ""}/vibes/${id}`}
+      />
       {/* Header */}
       <div className="sticky top-0 z-20 border-b border-line bg-paper px-4 py-3">
         <div className="flex items-center gap-3 mb-3">
@@ -112,6 +121,9 @@ export default function VibeRoomPage() {
             </div>
             <p className="text-xs text-ink-soft">{vibe.participantCount} vibing</p>
           </div>
+          <button onClick={() => setShare(true)} aria-label="Share vibe" className="grid size-9 shrink-0 place-items-center rounded-full bg-surface-2 text-ink-soft">
+            <Share2 size={18} />
+          </button>
         </div>
       </div>
 
