@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import useSWR from "swr";
-import { List, Map as MapIcon, SlidersHorizontal, Venus, Megaphone, MapPin } from "lucide-react";
+import { List, Map as MapIcon, SlidersHorizontal, Venus, MapPin } from "lucide-react";
 import { fetcher } from "@/lib/client";
 import { useApp, useFlag } from "@/components/app/AppContext";
 import { useLocation } from "@/components/app/LocationContext";
@@ -33,15 +33,13 @@ export default function SpotsPage() {
   const { loc } = useLocation();
   const mapEnabled = useFlag("spots.map");
   const womenFlag = useFlag("safety.womenOnly");
-  const promotedOn = useFlag("ads.promotedSpots");
-  const bizOn = useFlag("biz.profiles");
 
   const [view, setView] = useState<"list" | "map">("list");
   const [cat, setCat] = useState<string | null>(null);
   const [time, setTime] = useState<(typeof TIMES)[number]["id"]>("week");
   const [women, setWomen] = useState(false);
-  const [sort, setSort] = useState<"soonest" | "nearest" | "popular">("soonest");
-  const [radius, setRadius] = useState(25); // km; 0 = anywhere
+  const [sort, setSort] = useState<"soonest" | "nearest" | "popular">("nearest");
+  const [radius, setRadius] = useState(50); // km; 0 = anywhere — nearest-first, near→far
 
   const qs = new URLSearchParams();
   qs.set("time", time);
@@ -111,20 +109,7 @@ export default function SpotsPage() {
           {!data ? (
             [0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-28 w-full" />)
           ) : activities && activities.length ? (
-            <>
-              {bizOn && (
-                <Link href="/business" className="flex items-center gap-2 rounded-2xl border border-dashed border-coral/40 bg-coral-soft/40 px-4 py-3 text-sm font-semibold text-coral-ink">
-                  <Megaphone size={16} /> Discover local spots &amp; offers near you
-                </Link>
-              )}
-              {promotedOn && (
-                <div>
-                  <p className="mb-1 px-1 text-[11px] font-bold uppercase tracking-widest text-ink-faint">Promoted</p>
-                  <ActivityCard activity={{ ...activities[0], sponsoredBy: "demo" }} category={catOf(activities[0].category)} />
-                </div>
-              )}
-              {activities.map((a, i) => <ActivityCard key={a.id} activity={a} category={catOf(a.category)} index={i} />)}
-            </>
+            activities.map((a, i) => <ActivityCard key={a.id} activity={a} category={catOf(a.category)} index={i} />)
           ) : (
             <EmptyState title="Nothing here yet" hint="Try a wider time window — or be the one who starts something."
               action={<Link href="/create/spot"><Button>Create a Spot</Button></Link>} />
