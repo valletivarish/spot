@@ -10,6 +10,7 @@ import { useLocation } from "@/components/app/LocationContext";
 import { DEFAULT_CATEGORIES, COPY } from "@/lib/config";
 import type { ActivityDTO, VibeDTO, PostDTO } from "@/lib/dto";
 import { AppHeader } from "@/components/app/AppHeader";
+import { ActivationCard } from "@/components/app/ActivationCard";
 import { ActivityCard } from "@/components/ActivityCard";
 import { PostCard } from "@/components/PostCard";
 import { VibeRail } from "@/components/VibeRail";
@@ -49,6 +50,8 @@ export default function Home() {
         </h1>
         <p className="text-sm text-ink-soft">Here&apos;s what&apos;s happening in {loc?.area || loc?.city || user?.neighborhood || "your area"}.</p>
       </div>
+
+      <ActivationCard />
 
       <VibeRail vibes={vibes} />
 

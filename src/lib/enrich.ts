@@ -48,9 +48,11 @@ export function activityDTO(a: Activity, um: UserMap, viewer?: User | null): Act
     .map((u) => userDTO(u as User));
   const organizer = um.get(a.organizerId.toString());
   let myStatus: ActivityDTO["myStatus"] = null;
+  let myPlusOnes = 0;
   if (viewer) {
     const r = (a.rsvps ?? []).find((x) => x.userId.toString() === viewer._id!.toString());
     myStatus = r ? r.status : "out";
+    myPlusOnes = r?.plusOnes ?? 0;
   }
   let distance: number | undefined;
   if (viewer?.location && a.location) {
@@ -84,6 +86,7 @@ export function activityDTO(a: Activity, um: UserMap, viewer?: User | null): Act
     lng: a.location?.coordinates[0],
     lat: a.location?.coordinates[1],
     myStatus,
+    myPlusOnes,
     attendees,
   };
 }

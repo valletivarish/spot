@@ -6,7 +6,7 @@ import useSWR from "swr";
 import { useState } from "react";
 import {
   ArrowLeft, MapPin, Clock, CalendarDays, Repeat, Venus, Users, Loader2,
-  ChevronRight, Share2, Navigation, MessageCircle, Check, Hourglass,
+  ChevronRight, Share2, Navigation, MessageCircle, Hourglass, Plus, Minus, CalendarPlus,
 } from "lucide-react";
 import { fetcher, apiPost } from "@/lib/client";
 import { DEFAULT_CATEGORIES } from "@/lib/config";
@@ -19,6 +19,7 @@ import { Button } from "@/components/ui/Button";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { ActivityCard } from "@/components/ActivityCard";
 import { MapView } from "@/components/MapView";
+import { ShareSheet } from "@/components/ShareSheet";
 import { formatDay, formatTimeRange, relativeTime } from "@/lib/utils";
 
 const catOf = (id: string) => DEFAULT_CATEGORIES.find((c) => c.id === id);
@@ -28,7 +29,7 @@ export default function SpotDetail() {
   const router = useRouter();
   const { data, mutate, isLoading } = useSWR<{ activity: ActivityDTO }>(`/api/activities/${id}`, fetcher);
   const [busy, setBusy] = useState(false);
-  const [copied, setCopied] = useState(false);
+  const [shareOpen, setShareOpen] = useState(false);
   const a = data?.activity;
 
   const { data: similar } = useSWR<{ activities: ActivityDTO[] }>(
@@ -36,18 +37,12 @@ export default function SpotDetail() {
     fetcher
   );
 
-  async function rsvp(next: "in" | "out") {
+  async function rsvp(next: "in" | "out", plusOnes?: number) {
     setBusy(true);
     try {
-      const r = await apiPost<{ activity: ActivityDTO }>(`/api/activities/${id}/rsvp`, { status: next });
+      const r = await apiPost<{ activity: ActivityDTO }>(`/api/activities/${id}/rsvp`, { status: next, plusOnes });
       mutate(r, false);
     } catch { /* ignore */ } finally { setBusy(false); }
-  }
-
-  async function share() {
-    const url = typeof window !== "undefined" ? window.location.href : "";
-    if (navigator.share) { try { await navigator.share({ title: a?.title, url }); } catch { /* cancelled */ } }
-    else { try { await navigator.clipboard.writeText(url); setCopied(true); setTimeout(() => setCopied(false), 1800); } catch { /* ignore */ } }
   }
 
   if (isLoading || !a) {
@@ -74,8 +69,8 @@ export default function SpotDetail() {
         <button onClick={() => router.back()} className="absolute left-3 top-3 grid size-10 place-items-center rounded-full bg-paper/80 text-ink backdrop-blur">
           <ArrowLeft size={20} />
         </button>
-        <button onClick={share} className="absolute right-3 top-3 grid size-10 place-items-center rounded-full bg-paper/80 text-ink backdrop-blur">
-          {copied ? <Check size={18} className="text-green" /> : <Share2 size={18} />}
+        <button onClick={() => setShareOpen(true)} className="absolute right-3 top-3 grid size-10 place-items-center rounded-full bg-paper/80 text-ink backdrop-blur">
+          <Share2 size={18} />
         </button>
         <div className="absolute bottom-3 left-4 flex flex-wrap gap-1.5">
           {cat && <Tag tone="ink">{cat.emoji} {cat.label}</Tag>}
@@ -165,6 +160,34 @@ export default function SpotDetail() {
             </Link>
           )}
         </div>
+
+        {status === "in" && (
+          <div className="mt-3 flex items-center justify-between rounded-2xl border border-line bg-surface px-4 py-3">
+            <span className="text-sm font-bold text-ink">Bringing friends? <span className="font-normal text-ink-soft">drag a mate in</span></span>
+            <div className="flex items-center gap-3">
+              <button onClick={() => rsvp("in", Math.max(0, (a.myPlusOnes ?? 0) - 1))} disabled={busy || (a.myPlusOnes ?? 0) === 0} className="grid size-9 place-items-center rounded-full border border-line-strong text-ink disabled:opacity-40"><Minus size={16} /></button>
+              <span className="w-5 text-center font-display text-lg font-extrabold tabular-nums text-ink">{a.myPlusOnes ?? 0}</span>
+              <button onClick={() => rsvp("in", (a.myPlusOnes ?? 0) + 1)} disabled={busy} className="grid size-9 place-items-center rounded-full border border-line-strong text-coral disabled:opacity-40"><Plus size={16} /></button>
+            </div>
+          </div>
+        )}
+
+        <div className="mt-3 grid grid-cols-2 gap-2">
+          <a href={`/api/activities/${a.id}/ics`} className="flex items-center justify-center gap-2 rounded-2xl border border-line-strong py-3 text-sm font-bold text-ink">
+            <CalendarPlus size={16} className="text-coral" /> Add to calendar
+          </a>
+          <button onClick={() => setShareOpen(true)} className="flex items-center justify-center gap-2 rounded-2xl border border-line-strong py-3 text-sm font-bold text-ink">
+            <Share2 size={16} className="text-coral" /> Invite a friend
+          </button>
+        </div>
+
+        <ShareSheet
+          open={shareOpen}
+          onClose={() => setShareOpen(false)}
+          title={a.title}
+          message={`${a.title} — ${day.dow} ${day.day} ${day.mon}, ${formatTimeRange(a.startAt, a.durationMins)} @ ${a.venueName ?? a.neighborhood}. ${a.spotsLeft > 0 ? `${a.spotsLeft} spots left` : "join the waitlist"}. Come with me on Spot 👟`}
+          url={typeof window !== "undefined" ? window.location.href : ""}
+        />
 
         {a.groupId && (
           <Link href="/groups" className="mt-4 flex items-center justify-between rounded-2xl border border-line bg-surface-2 px-4 py-3">

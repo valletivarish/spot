@@ -10,14 +10,16 @@ export async function POST(req: Request, ctx: RouteContext<"/api/activities/[id]
   if (!viewer) return fail("Sign in to RSVP", 401);
   const { id } = await ctx.params;
   if (!ObjectId.isValid(id)) return fail("Not found", 404);
-  const { status } = await req.json().catch(() => ({ status: "in" }));
+  const body = await req.json().catch(() => ({ status: "in" }));
+  const status = body.status ?? "in";
+  const plusOnes = Math.max(0, Math.min(Number(body.plusOnes) || 0, 10)); // bring-a-friend
 
   const cols = await db();
   const a = await cols.activities.findOne({ _id: new ObjectId(id) });
   if (!a) return fail("Not found", 404);
 
   const uid = viewer._id!.toString();
-  let rsvps: Rsvp[] = (a.rsvps ?? []).filter((r) => r.userId.toString() !== uid);
+  const rsvps: Rsvp[] = (a.rsvps ?? []).filter((r) => r.userId.toString() !== uid);
   const goingNow = rsvps.filter((r) => r.status === "in").reduce((n, r) => n + 1 + (r.plusOnes ?? 0), 0);
 
   if (status === "out") {
@@ -25,8 +27,9 @@ export async function POST(req: Request, ctx: RouteContext<"/api/activities/[id]
     const wl = rsvps.find((r) => r.status === "waitlist");
     if (wl && goingNow - 1 < a.capacity) wl.status = "in";
   } else {
-    const full = goingNow >= a.capacity;
-    rsvps.push({ userId: viewer._id!, status: full ? "waitlist" : "in", at: new Date() });
+    const party = 1 + plusOnes;
+    const full = goingNow + party > a.capacity;
+    rsvps.push({ userId: viewer._id!, status: full ? "waitlist" : "in", at: new Date(), plusOnes });
   }
 
   await cols.activities.updateOne({ _id: a._id }, { $set: { rsvps } });

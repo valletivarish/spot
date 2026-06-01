@@ -64,6 +64,7 @@ export interface ActivityDTO {
   lng?: number;
   lat?: number;
   myStatus?: "in" | "waitlist" | "out" | null;
+  myPlusOnes?: number;
   attendees?: UserDTO[];
 }
 
