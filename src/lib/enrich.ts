@@ -122,6 +122,13 @@ export function activityDTO(a: Activity, um: UserMap, viewer?: User | null, metS
 }
 
 export function groupDTO(g: Group, um: UserMap, viewerId?: string, full = false): GroupDTO {
+  // First 10 members by join time are "founding members".
+  const founders = new Set(
+    [...(g.members ?? [])]
+      .sort((a, b) => +new Date(a.joinedAt) - +new Date(b.joinedAt))
+      .slice(0, 10)
+      .map((m) => m.userId.toString())
+  );
   return {
     id: g._id!.toString(),
     name: g.name,
@@ -138,7 +145,7 @@ export function groupDTO(g: Group, um: UserMap, viewerId?: string, full = false)
       ? (g.members ?? [])
           .map((m) => {
             const u = um.get(m.userId.toString());
-            return u ? { user: userDTO(u), role: m.role, attendance: m.attendance } : null;
+            return u ? { user: userDTO(u), role: m.role, attendance: m.attendance, founding: founders.has(m.userId.toString()) } : null;
           })
           .filter(Boolean) as GroupDTO["members"]
       : undefined,

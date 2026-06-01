@@ -15,6 +15,8 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { CategoryCover } from "@/components/ui/CategoryCover";
 import { Tag } from "@/components/ui/Tag";
+import { ShareSheet } from "@/components/ShareSheet";
+import { Share2, Award } from "lucide-react";
 
 const catOf = (id: string) => DEFAULT_CATEGORIES.find((c) => c.id === id);
 
@@ -22,6 +24,7 @@ export default function GroupDetailPage() {
   const { slug } = useParams<{ slug: string }>();
   const { user } = useApp();
   const [isJoining, setIsJoining] = useState(false);
+  const [shareOpen, setShareOpen] = useState(false);
 
   const { data, isLoading, mutate } = useSWR<{
     group: GroupDTO;
@@ -75,6 +78,7 @@ export default function GroupDetailPage() {
     ? group.recurringDays.map((d) => d[0].toUpperCase() + d.slice(1)).join(" · ")
     : null;
   const members = group.members ?? [];
+  const meFounding = members.find((m) => m.user.id === user?.id)?.founding;
 
   return (
     <div>
@@ -112,18 +116,27 @@ export default function GroupDetailPage() {
           </p>
         )}
 
-        {/* Join button */}
+        {/* Join + invite */}
         {user && (
-          <div className="mt-4">
+          <div className="mt-4 flex gap-2">
             <Button
               variant={group.isMember ? "secondary" : "primary"}
               size="md"
-              block
+              className="flex-1"
               disabled={isJoining}
               onClick={handleJoinToggle}
             >
               {group.isMember ? "Leave group" : "Join group"}
             </Button>
+            <Button variant="secondary" size="md" onClick={() => setShareOpen(true)}>
+              <Share2 size={16} /> Invite
+            </Button>
+          </div>
+        )}
+
+        {group.isMember && meFounding && (
+          <div className="mt-3 flex items-center gap-2 rounded-2xl bg-amber-soft px-4 py-2.5 text-sm font-bold text-[#9a5a16] dark:text-amber">
+            <Award size={16} /> You&apos;re a founding member 🎖
           </div>
         )}
       </div>
@@ -172,11 +185,10 @@ export default function GroupDetailPage() {
                     )}
                   </div>
                 </div>
-                {m.role === "admin" && (
-                  <Tag tone="green" className="text-xs">
-                    Admin
-                  </Tag>
-                )}
+                <div className="flex shrink-0 items-center gap-1">
+                  {m.founding && <Tag tone="amber">Founding</Tag>}
+                  {m.role === "admin" && <Tag tone="green">Admin</Tag>}
+                </div>
               </div>
             ))}
           </div>
@@ -205,6 +217,14 @@ export default function GroupDetailPage() {
           />
         )}
       </section>
+
+      <ShareSheet
+        open={shareOpen}
+        onClose={() => setShareOpen(false)}
+        title={group.name}
+        message={`Join "${group.name}" on Spot — ${group.neighborhood}${days ? `, ${days}` : ""}. ${group.memberCount} members already in 👟`}
+        url={typeof window !== "undefined" ? window.location.href : ""}
+      />
 
       {/* Spacing for bottom nav */}
       <div className="h-24" />

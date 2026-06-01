@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import useSWR from "swr";
-import { ChevronRight } from "lucide-react";
+import { ChevronRight, Repeat } from "lucide-react";
 import { fetcher } from "@/lib/client";
 import { useApp } from "@/components/app/AppContext";
 import { useLocation } from "@/components/app/LocationContext";
@@ -35,7 +35,9 @@ export default function Home() {
   const { data: actData } = useSWR<{ activities: ActivityDTO[] }>(`/api/activities?time=week&sort=soonest&radius=25${geoQ}`, fetcher);
   const { data: vibeData } = useSWR<{ vibes: VibeDTO[] }>("/api/vibes", fetcher);
   const { data: postData } = useSWR<{ posts: PostDTO[] }>(`/api/posts?scope=${scope}`, fetcher);
+  const { data: usualData } = useSWR<{ activities: ActivityDTO[] }>("/api/me/usual", fetcher);
 
+  const usual = usualData?.activities ?? [];
   const activities = actData?.activities?.slice(0, 4);
   const vibes = vibeData?.vibes?.slice(0, 8) ?? [];
   const posts = postData?.posts;
@@ -59,6 +61,19 @@ export default function Home() {
       <ActivationCard />
 
       <VibeRail vibes={vibes} />
+
+      {usual.length > 0 && (
+        <section className="px-4 pt-3">
+          <div className="mb-2 flex items-center gap-1.5">
+            <Repeat size={15} className="text-dusk" />
+            <h2 className="font-display text-base font-bold text-ink">Your usual</h2>
+            <span className="text-xs text-ink-soft">— your groups meet soon</span>
+          </div>
+          <div className="space-y-3">
+            {usual.map((a) => <ActivityCard key={a.id} activity={a} category={catOf(a.category)} />)}
+          </div>
+        </section>
+      )}
 
       <section className="px-4 pt-3">
         <div className="mb-2 flex items-center justify-between">

@@ -82,7 +82,7 @@ export interface GroupDTO {
   access: string;
   womenOnly: boolean;
   memberCount: number;
-  members?: { user: UserDTO; role: string; attendance: number }[];
+  members?: { user: UserDTO; role: string; attendance: number; founding?: boolean }[];
   recurringDays?: string[];
   recurringTime?: string;
   isMember?: boolean;
