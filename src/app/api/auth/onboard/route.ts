@@ -9,9 +9,10 @@ const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "").slice(0, 
 
 export async function POST(req: Request) {
   const body = await req.json().catch(() => ({}));
-  const { phone, name, neighborhood, gender, interests, skills } = body as {
+  const { phone, name, neighborhood, gender, interests, skills, lng, lat } = body as {
     phone?: string; name?: string; neighborhood?: string; gender?: string;
     interests?: string[]; skills?: { category: string; level: string }[];
+    lng?: number; lat?: number;
   };
 
   if (!phone || !name) return fail("Name and phone are required");
@@ -34,7 +35,11 @@ export async function POST(req: Request) {
     avatarSeed: slug(name) + username.slice(-2),
     neighborhood: nb?.name,
     city: nb?.city ?? "Bengaluru",
-    location: pointFor(neighborhood),
+    // Precise GPS when granted; else the neighborhood centroid.
+    location:
+      typeof lng === "number" && typeof lat === "number"
+        ? { type: "Point", coordinates: [lng, lat] }
+        : pointFor(neighborhood),
     interests: interests ?? [],
     skills: skills ?? [],
     availability: [],

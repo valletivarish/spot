@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import { ArrowRight, Loader2 } from "lucide-react";
@@ -9,7 +9,7 @@ import { NEIGHBORHOODS } from "@/lib/geo";
 import { apiPost } from "@/lib/client";
 import { Button } from "@/components/ui/Button";
 import { SpotPin, SpotWordmark } from "@/components/ui/SpotPin";
-import { cn } from "@/lib/utils";
+import { cn, distanceKm } from "@/lib/utils";
 
 type Step = "phone" | "otp" | "profile";
 
@@ -27,6 +27,31 @@ export default function Onboarding() {
   const [gender, setGender] = useState<"female" | "male" | "nonbinary">("female");
   const [nb, setNb] = useState(NEIGHBORHOODS[0].name);
   const [interests, setInterests] = useState<string[]>([]);
+  const [coords, setCoords] = useState<{ lng: number; lat: number } | null>(null);
+  const [geo, setGeo] = useState<"idle" | "detecting" | "ok" | "denied">("idle");
+
+  // Auto-detect location → nearest neighborhood (the hyperlocal default).
+  useEffect(() => {
+    if (typeof navigator === "undefined" || !navigator.geolocation) return;
+    setGeo("detecting");
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        const lng = pos.coords.longitude;
+        const lat = pos.coords.latitude;
+        setCoords({ lng, lat });
+        let best = NEIGHBORHOODS[0];
+        let bestD = Infinity;
+        for (const n of NEIGHBORHOODS) {
+          const d = distanceKm([lng, lat], n.center);
+          if (d < bestD) { bestD = d; best = n; }
+        }
+        setNb(best.name);
+        setGeo("ok");
+      },
+      () => setGeo("denied"),
+      { enableHighAccuracy: true, timeout: 8000, maximumAge: 60000 }
+    );
+  }, []);
 
   async function requestOtp() {
     setErr(null); setBusy(true);
@@ -50,7 +75,7 @@ export default function Onboarding() {
     setErr(null); setBusy(true);
     try {
       const skills = interests.map((c) => ({ category: c, level: "all-levels" }));
-      await apiPost("/api/auth/onboard", { phone, name, gender, neighborhood: nb, interests, skills });
+      await apiPost("/api/auth/onboard", { phone, name, gender, neighborhood: nb, interests, skills, lng: coords?.lng, lat: coords?.lat });
       router.push("/"); router.refresh();
     } catch (e) { setErr((e as Error).message); } finally { setBusy(false); }
   }
@@ -136,7 +161,12 @@ export default function Onboarding() {
                 </div>
               </div>
               <div>
-                <label className="text-sm font-bold text-ink">Neighborhood</label>
+                <div className="flex items-center justify-between">
+                  <label className="text-sm font-bold text-ink">Neighborhood</label>
+                  {geo === "detecting" && <span className="text-xs font-semibold text-ink-faint">📍 detecting…</span>}
+                  {geo === "ok" && <span className="text-xs font-semibold text-green-ink">📍 detected · tap to change</span>}
+                  {geo === "denied" && <span className="text-xs font-semibold text-ink-faint">pick yours</span>}
+                </div>
                 <div className="mt-1.5 flex flex-wrap gap-2">
                   {NEIGHBORHOODS.map((n) => (
                     <button key={n.id} onClick={() => setNb(n.name)}
