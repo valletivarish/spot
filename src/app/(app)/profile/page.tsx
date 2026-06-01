@@ -2,8 +2,9 @@
 
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { MapPin, Moon, Sun, LogOut, Settings, Sparkles, ChevronRight, Star } from "lucide-react";
-import { useApp } from "@/components/app/AppContext";
+import { MapPin, Moon, Sun, LogOut, Sparkles, ChevronRight, Star, Store, SlidersHorizontal } from "lucide-react";
+import { useApp, useFlag } from "@/components/app/AppContext";
+import { CategoryIcon } from "@/components/ui/CategoryIcon";
 import { AppHeader } from "@/components/app/AppHeader";
 import { Avatar } from "@/components/ui/Avatar";
 import { Button } from "@/components/ui/Button";
@@ -23,6 +24,8 @@ export default function ProfilePage() {
   const { user } = useApp();
   const router = useRouter();
   const [isDark, setIsDark] = useState(false);
+  const bizOn = useFlag("biz.profiles");
+  const isFounder = !!user?.roles?.includes("founder");
 
   if (!user) return null;
 
@@ -120,7 +123,7 @@ export default function ProfilePage() {
                   const cat = catOf(interestId);
                   return cat ? (
                     <Tag key={interestId} tone="default">
-                      {cat.emoji} {cat.label}
+                      <span className="inline-flex items-center gap-1"><CategoryIcon id={interestId} size={12} /> {cat.label}</span>
                     </Tag>
                   ) : null;
                 })}
@@ -138,6 +141,28 @@ export default function ProfilePage() {
         </div>
         <ChevronRight size={18} className="text-ink-faint" />
       </Link>
+
+      {/* Discover & tools */}
+      <div className="mx-4 mt-4 overflow-hidden rounded-2xl border border-line bg-surface shadow-[var(--shadow-sm)]">
+        <Link href="/business" className="flex items-center gap-3 px-4 py-3.5 hover:bg-surface-2">
+          <span className="grid size-9 place-items-center rounded-full bg-coral-soft text-coral"><Store size={17} /></span>
+          <div className="flex-1">
+            <p className="text-sm font-bold text-ink">Local businesses &amp; offers</p>
+            <p className="text-xs text-ink-soft">{bizOn ? "Venues, gyms & cafés near you" : "Coming soon in your area"}</p>
+          </div>
+          <ChevronRight size={18} className="text-ink-faint" />
+        </Link>
+        {isFounder && (
+          <Link href="/founder" className="flex items-center gap-3 border-t border-line px-4 py-3.5 hover:bg-surface-2">
+            <span className="grid size-9 place-items-center rounded-full bg-ink text-paper"><SlidersHorizontal size={17} /></span>
+            <div className="flex-1">
+              <p className="text-sm font-bold text-ink">Founder console</p>
+              <p className="text-xs text-ink-soft">Feature flags, config &amp; the long-term vision — flip live, no deploy</p>
+            </div>
+            <ChevronRight size={18} className="text-ink-faint" />
+          </Link>
+        )}
+      </div>
 
       {/* Settings Card */}
       <div className="mx-4 mt-4 rounded-2xl border border-line bg-surface p-4 shadow-[var(--shadow-sm)]">

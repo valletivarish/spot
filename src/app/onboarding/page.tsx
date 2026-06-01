@@ -81,7 +81,7 @@ export default function Onboarding() {
                   className="flex-1 bg-transparent text-lg font-semibold text-ink outline-none placeholder:text-ink-faint placeholder:font-normal"
                 />
               </div>
-              <p className="mt-2 text-xs text-ink-faint">Your number won&apos;t be shown to anyone. Demo: 9000000001</p>
+              <p className="mt-2 text-xs text-ink-faint">Your number won&apos;t be shown to anyone. We&apos;ll text a one-time code.</p>
               {err && <p className="mt-2 text-sm font-semibold text-coral-ink">{err}</p>}
               <Button block size="lg" className="mt-4" disabled={phone.length < 8 || busy} onClick={requestOtp}>
                 {busy ? <Loader2 className="animate-spin" size={20} /> : <>Get OTP <ArrowRight size={18} /></>}

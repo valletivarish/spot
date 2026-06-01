@@ -28,7 +28,7 @@ export function SegmentedControl<T extends string>({
             key={opt.id}
             onClick={() => onChange(opt.id)}
             className={cn(
-              "relative rounded-full px-3.5 py-1.5 text-sm font-semibold transition-colors",
+              "relative whitespace-nowrap rounded-full px-3.5 py-1.5 text-sm font-semibold transition-colors",
               active ? "text-ink" : "text-ink-faint hover:text-ink-soft"
             )}
           >

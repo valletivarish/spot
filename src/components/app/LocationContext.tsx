@@ -5,7 +5,7 @@ import { MapPin, Navigation, X, Loader2 } from "lucide-react";
 import { apiPost } from "@/lib/client";
 import { Button } from "@/components/ui/Button";
 
-export type Loc = { lng: number; lat: number; area: string; city: string };
+export type Loc = { lng: number; lat: number; area: string; city: string; manual?: boolean };
 type Status = "idle" | "detecting" | "ok" | "denied";
 
 const Ctx = createContext<{
@@ -42,10 +42,17 @@ export function LocationProvider({ initial, children }: { initial?: Partial<Loc>
         let area = "", city = "";
         try {
           const j = await (await fetch(`https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${lat}&longitude=${lng}&localityLanguage=en`)).json();
-          area = j.locality || j.city || j.principalSubdivision || "";
-          city = j.city || j.principalSubdivision || j.countryName || "";
+          const info = j.localityInfo || {};
+          // Prefer the most specific named place (neighbourhood/suburb) over the broader locality.
+          const fromInfo = (arr?: { name?: string; description?: string }[], kws: string[] = []) =>
+            (arr || []).find((e) => e?.name && kws.some((k) => (e.description || "").toLowerCase().includes(k)))?.name;
+          const hood =
+            fromInfo(info.informative, ["neighbourhood", "neighborhood", "suburb", "quarter", "residential", "village"]) ||
+            fromInfo(info.administrative, ["suburb", "neighbourhood", "ward", "village"]);
+          area = hood || j.locality || j.city || j.principalSubdivision || "";
+          city = j.city || j.locality || j.principalSubdivision || j.countryName || "";
         } catch { /* keep coords */ }
-        const next: Loc = { lng, lat, area, city };
+        const next: Loc = { lng, lat, area, city, manual: false };
         setStatus("ok");
         persist(next);
       },
@@ -55,17 +62,21 @@ export function LocationProvider({ initial, children }: { initial?: Partial<Loc>
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Auto-detect on every app open (Zomato-style) — restore last-known instantly first.
+  // Restore last-known instantly. Auto-detect on app open (Zomato-style) ONLY if the
+  // user hasn't manually pinned a location — a manual choice always wins and persists.
   useEffect(() => {
+    let saved: Loc | null = null;
     try {
       const s = localStorage.getItem("spot-loc");
-      if (s) setLoc(JSON.parse(s));
+      if (s) { saved = JSON.parse(s); if (saved) setLoc(saved); }
     } catch { /* ignore */ }
-    detect();
+    if (!saved?.manual) detect();
+    else setStatus("ok");
   }, [detect]);
 
   const setManual = (area: string, city: string) => {
-    persist({ lng: loc?.lng ?? 0, lat: loc?.lat ?? 0, area, city });
+    persist({ lng: loc?.lng ?? 0, lat: loc?.lat ?? 0, area, city, manual: true });
+    setStatus("ok");
     setOpen(false);
   };
 
