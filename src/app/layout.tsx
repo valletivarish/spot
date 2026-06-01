@@ -46,7 +46,7 @@ export default function RootLayout({
     >
       <body className="min-h-dvh">
         <ThemeInit />
-        <div className="relative z-10 mx-auto flex min-h-dvh w-full max-w-[480px] flex-col bg-paper shadow-[0_0_60px_rgba(26,23,20,0.06)]">
+        <div className="relative z-10 mx-auto flex min-h-dvh w-full max-w-[480px] flex-col bg-paper shadow-[0_0_0_1px_var(--line)] sm:shadow-[0_0_0_1px_var(--line),0_30px_80px_-24px_rgba(26,23,20,0.28)]">
           {children}
         </div>
       </body>

@@ -36,7 +36,7 @@ export function GroupCard({
         <CategoryCover color={color} id={group.category} className="h-20 w-full" rounded="rounded-none" />
         <div className="px-3.5 py-3">
           <div className="flex items-start justify-between gap-2">
-            <h3 className="line-clamp-1 font-display text-[16px] font-bold text-ink">{group.name}</h3>
+            <h3 className="line-clamp-1 break-words font-display text-[16px] font-bold text-ink">{group.name}</h3>
             {group.womenOnly && <Tag tone="coral">women</Tag>}
           </div>
           <p className="mt-0.5 text-[13px] text-ink-soft">{group.neighborhood}</p>

@@ -30,7 +30,7 @@ const STEPS = [
   {
     icon: <UserPlus size={30} />,
     title: "Find & follow your people",
-    body: "Tap search to find people by interest, follow them, and their plans show up in your Following feed.",
+    body: "Tap the search icon (top-right) to find people by name or interest, follow them, and their plans land in your Following feed.",
     tint: "bg-dusk-soft text-dusk",
   },
 ];

@@ -51,7 +51,7 @@ export function ActivityCard({
           {/* Content */}
           <div className="min-w-0 flex-1 px-3.5 py-3">
             <div className="flex items-start gap-2">
-              <h3 className="line-clamp-1 flex-1 font-display text-[16px] font-bold text-ink">{activity.title}</h3>
+              <h3 className="line-clamp-1 flex-1 break-words font-display text-[16px] font-bold text-ink">{activity.title}</h3>
               {activity.sponsoredBy && <Tag tone="amber">Promoted</Tag>}
             </div>
 
