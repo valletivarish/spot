@@ -1,7 +1,8 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { MapPin, Moon, Sun, LogOut, Settings } from "lucide-react";
+import Link from "next/link";
+import { MapPin, Moon, Sun, LogOut, Settings, Sparkles, ChevronRight } from "lucide-react";
 import { useApp } from "@/components/app/AppContext";
 import { AppHeader } from "@/components/app/AppHeader";
 import { Avatar } from "@/components/ui/Avatar";
@@ -128,6 +129,15 @@ export default function ProfilePage() {
           </div>
         </div>
       </div>
+
+      <Link href="/wrapped" className="mx-4 mt-4 flex items-center gap-3 rounded-2xl border border-dusk/30 bg-dusk-soft/60 p-4">
+        <span className="grid size-10 place-items-center rounded-full bg-ink text-paper"><Sparkles size={18} /></span>
+        <div className="flex-1">
+          <p className="font-display font-bold text-ink">Your Spot Wrapped</p>
+          <p className="text-xs text-ink-soft">Your year in activities — relive &amp; share it</p>
+        </div>
+        <ChevronRight size={18} className="text-ink-faint" />
+      </Link>
 
       {/* Settings Card */}
       <div className="mx-4 mt-4 rounded-2xl border border-line bg-surface p-4 shadow-[var(--shadow-sm)]">
