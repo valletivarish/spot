@@ -26,12 +26,11 @@ export function ActivityCard({
       className="group block overflow-hidden rounded-2xl border border-line bg-surface shadow-[var(--shadow-sm)] transition-shadow hover:shadow-[var(--shadow-md)]"
     >
       <div className="flex">
-        {/* Left rail — category gradient + date block */}
+        {/* Left rail — solid category colour + date block */}
         <div
           className="relative flex w-[84px] shrink-0 flex-col items-center justify-center gap-0.5 text-white"
-          style={{ background: `linear-gradient(160deg, color-mix(in srgb, ${color} 78%, white), ${color} 75%, color-mix(in srgb, ${color} 80%, black))` }}
+          style={{ background: color }}
         >
-          <div className="absolute inset-0 opacity-[0.12]" style={{ backgroundImage: "radial-gradient(rgba(255,255,255,0.95) 1px, transparent 1.3px)", backgroundSize: "11px 11px" }} />
           <CategoryIcon id={activity.category} size={24} className="relative drop-shadow" />
           <span className="relative mt-1 text-[10px] font-bold uppercase tracking-wide opacity-90">{day.dow}</span>
           <span className="relative font-display text-2xl font-extrabold leading-none">{day.day}</span>

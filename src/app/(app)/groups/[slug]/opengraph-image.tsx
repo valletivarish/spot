@@ -21,7 +21,7 @@ export default async function Image(props: { params: Promise<{ slug: string }> }
 
   return new ImageResponse(
     (
-      <div style={{ width: "100%", height: "100%", display: "flex", flexDirection: "column", justifyContent: "space-between", background: `linear-gradient(135deg, ${color}, #1A1714)`, color: "#fff", padding: 72, fontFamily: "sans-serif" }}>
+      <div style={{ width: "100%", height: "100%", display: "flex", flexDirection: "column", justifyContent: "space-between", background: color, color: "#fff", padding: 72, fontFamily: "sans-serif" }}>
         <div style={{ display: "flex", alignItems: "center", fontSize: 38, fontWeight: 800 }}>📍 Spot · Community</div>
         <div style={{ display: "flex", flexDirection: "column" }}>
           <div style={{ fontSize: 130, lineHeight: 1 }}>{emoji}</div>

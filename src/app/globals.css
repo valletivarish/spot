@@ -109,9 +109,9 @@
   0% { opacity: 0; transform: scale(0.8); }
   100% { opacity: 1; transform: scale(1); }
 }
-@keyframes shimmer {
-  0% { background-position: -200% 0; }
-  100% { background-position: 200% 0; }
+@keyframes skeleton-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.5; }
 }
 
 * { border-color: var(--line); }
@@ -151,15 +151,13 @@ h1, h2, h3, h4, .font-display { font-family: var(--font-display); letter-spacing
 }
 
 .skeleton {
-  background: linear-gradient(90deg, var(--surface-2) 25%, var(--line) 37%, var(--surface-2) 63%);
-  background-size: 400% 100%;
-  animation: shimmer 1.4s ease-in-out infinite;
+  background: var(--surface-2);
+  animation: skeleton-pulse 1.4s ease-in-out infinite;
 }
 
 /* Ticket-stub perforation used by ActivityCard */
 .perforation {
-  background-image: radial-gradient(circle at 6px 50%, transparent 5px, var(--surface) 5px);
-  background-size: 14px 100%;
+  border-left: 2px dashed var(--line-strong);
 }
 
 .safe-bottom { padding-bottom: max(env(safe-area-inset-bottom), 0px); }

@@ -34,7 +34,7 @@ export interface User {
   username: string;
   bio?: string;
   gender?: "female" | "male" | "nonbinary" | "unspecified";
-  avatarSeed: string; // deterministic gradient avatar seed
+  avatarSeed: string; // deterministic avatar colour seed
   neighborhood?: string; // e.g. "HSR Layout"
   city?: string; // e.g. "Bengaluru"
   location?: GeoPoint;

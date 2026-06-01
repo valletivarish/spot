@@ -89,7 +89,7 @@ export default function WrappedPage() {
       {/* Intro Panel */}
       <div className="mt-12 mx-4 mb-4 rounded-3xl text-white p-8 min-h-[60vh] flex flex-col items-center justify-center text-center"
         style={{
-          background: "linear-gradient(135deg, #FF6B6B 0%, #FF8E72 100%)",
+          background: "#FF6B6B",
         }}>
         <div className="mb-4">
           <SpotPin size={48} />
@@ -101,7 +101,7 @@ export default function WrappedPage() {
       {/* "You showed up X times" Panel */}
       <div className="mx-4 mb-4 rounded-3xl text-white p-8 min-h-[60vh] flex flex-col items-center justify-center text-center"
         style={{
-          background: "linear-gradient(135deg, #4CAF50 0%, #66BB6A 100%)",
+          background: "#4CAF50",
         }}>
         <CalendarCheck size={56} className="mb-6" />
         <p className="text-base opacity-90 mb-2">You showed up</p>
@@ -112,7 +112,7 @@ export default function WrappedPage() {
       {/* "Met X new people" Panel */}
       <div className="mx-4 mb-4 rounded-3xl text-white p-8 min-h-[60vh] flex flex-col items-center justify-center text-center"
         style={{
-          background: "linear-gradient(135deg, #2196F3 0%, #42A5F5 100%)",
+          background: "#2196F3",
         }}>
         <Users size={56} className="mb-6" />
         <p className="text-base opacity-90 mb-2">Met</p>
@@ -123,7 +123,7 @@ export default function WrappedPage() {
       {/* "Longest streak" Panel */}
       <div className="mx-4 mb-4 rounded-3xl text-white p-8 min-h-[60vh] flex flex-col items-center justify-center text-center"
         style={{
-          background: "linear-gradient(135deg, #FF9800 0%, #FFB74D 100%)",
+          background: "#FF9800",
         }}>
         <Flame size={56} className="mb-6" />
         <p className="text-base opacity-90 mb-2">Longest streak</p>
@@ -134,7 +134,7 @@ export default function WrappedPage() {
       {/* "Your sport" Panel */}
       <div className="mx-4 mb-4 rounded-3xl text-white p-8 min-h-[60vh] flex flex-col items-center justify-center text-center"
         style={{
-          background: `linear-gradient(135deg, ${catColor} 0%, ${catColor}dd 100%)`,
+          background: `${catColor}`,
         }}>
         <div className="mb-6 p-4 rounded-full bg-white/20">
           <CategoryIcon id={wrappedData.topCategory} size={48} />
@@ -146,7 +146,7 @@ export default function WrappedPage() {
       {/* "Your spot" Panel */}
       <div className="mx-4 mb-4 rounded-3xl text-white p-8 min-h-[60vh] flex flex-col items-center justify-center text-center"
         style={{
-          background: "linear-gradient(135deg, #9C27B0 0%, #BA68C8 100%)",
+          background: "#9C27B0",
         }}>
         <MapPin size={56} className="mb-6" />
         <p className="text-base opacity-90 mb-2">Your spot</p>
@@ -156,7 +156,7 @@ export default function WrappedPage() {
       {/* "Hosted + Communities" Panel */}
       <div className="mx-4 mb-4 rounded-3xl text-white p-8 min-h-[60vh] flex flex-col items-center justify-center text-center"
         style={{
-          background: "linear-gradient(135deg, #E91E63 0%, #F06292 100%)",
+          background: "#E91E63",
         }}>
         <Trophy size={56} className="mb-6" />
         <div className="space-y-4">
@@ -175,7 +175,7 @@ export default function WrappedPage() {
       {/* Share Panel */}
       <div className="mx-4 mb-4 rounded-3xl text-white p-8 min-h-[60vh] flex flex-col items-center justify-center text-center"
         style={{
-          background: "linear-gradient(135deg, #00BCD4 0%, #4DD0E1 100%)",
+          background: "#00BCD4",
         }}>
         <Share2 size={56} className="mb-6" />
         <p className="text-lg font-display font-bold mb-6">Share your Wrapped</p>

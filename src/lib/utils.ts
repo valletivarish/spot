@@ -16,7 +16,7 @@ export function hashString(s: string): number {
 }
 
 /**
- * Deterministic warm gradient for an avatar/cover from a seed string.
+ * Deterministic warm colour for an avatar/cover from a seed string.
  * Stays inside the "Daylight" warm palette (corals, ambers, greens, dusk).
  */
 const GRADIENT_PAIRS: [string, string][] = [
@@ -32,7 +32,7 @@ const GRADIENT_PAIRS: [string, string][] = [
 
 export function avatarGradient(seed: string): { from: string; to: string; css: string } {
   const [from, to] = GRADIENT_PAIRS[hashString(seed) % GRADIENT_PAIRS.length];
-  return { from, to, css: `linear-gradient(135deg, ${from}, ${to})` };
+  return { from, to, css: from };
 }
 
 export function initials(name: string): string {
