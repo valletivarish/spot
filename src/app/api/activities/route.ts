@@ -92,7 +92,12 @@ export async function POST(req: Request) {
     venueName: b.venueName,
     neighborhood: b.neighborhood ?? viewer.neighborhood ?? "HSR Layout",
     city: viewer.city ?? "Bengaluru",
-    location: b.venueName ? pointFor(b.neighborhood ?? viewer.neighborhood) : viewer.location,
+    location:
+      b.lng != null && b.lat != null
+        ? { type: "Point", coordinates: [Number(b.lng), Number(b.lat)] }
+        : b.venueName
+          ? pointFor(b.neighborhood ?? viewer.neighborhood)
+          : viewer.location,
     startAt: new Date(b.startAt),
     durationMins: Number(b.durationMins) || 60,
     capacity: Number(b.capacity) || 8,

@@ -3,13 +3,16 @@
 import { useState, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import useSWR from "swr";
-import { Loader2, Minus, Plus, Venus } from "lucide-react";
+import { Loader2, Minus, Plus, Venus, CalendarDays, MapPin, ChevronDown } from "lucide-react";
 import { fetcher, apiPost } from "@/lib/client";
 import { useApp } from "@/components/app/AppContext";
+import { useLocation } from "@/components/app/LocationContext";
 import { DEFAULT_CATEGORIES, DEFAULT_SKILL_LEVELS } from "@/lib/config";
 import { AppHeader } from "@/components/app/AppHeader";
 import { Button } from "@/components/ui/Button";
 import { CategoryIcon } from "@/components/ui/CategoryIcon";
+import { MiniCalendar } from "@/components/ui/MiniCalendar";
+import { LocationPicker, type PickedLocation } from "@/components/LocationPicker";
 import { cn } from "@/lib/utils";
 import type { ActivityDTO } from "@/lib/dto";
 
@@ -33,7 +36,8 @@ function nextDays(n: number) {
 export default function CreateSpot() {
   const router = useRouter();
   const { user } = useApp();
-  const { data: venueData } = useSWR<{ venues: { id: string; name: string; neighborhood: string }[] }>("/api/venues", fetcher);
+  const { loc } = useLocation();
+  const { data: venueData } = useSWR<{ venues: { id: string; name: string; neighborhood: string; lng?: number; lat?: number }[] }>("/api/venues", fetcher);
 
   const [title, setTitle] = useState("");
   const [category, setCategory] = useState<string | null>(null);
@@ -49,6 +53,9 @@ export default function CreateSpot() {
   const [desc, setDesc] = useState("");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  const [showCal, setShowCal] = useState(false);
+  const [locOpen, setLocOpen] = useState(false);
+  const [coords, setCoords] = useState<{ lat: number; lng: number } | null>(null);
 
   const cat = useMemo(() => DEFAULT_CATEGORIES.find((c) => c.id === category), [category]);
   const skills = cat ? DEFAULT_SKILL_LEVELS[cat.skillSet] ?? [] : [];
@@ -68,6 +75,7 @@ export default function CreateSpot() {
       const r = await apiPost<{ activity: ActivityDTO }>("/api/activities", {
         title, category, skillLevel: skill ?? undefined, startAt, durationMins: duration, capacity,
         venueId, venueName: venueName || venueData?.venues.find((v) => v.id === venueId)?.name,
+        lat: coords?.lat, lng: coords?.lng,
         neighborhood: user?.neighborhood, womenOnly: women, recurrence, description: desc,
         recurringDays: recurrence !== "none" ? [new Date(`${date}T${time}`).toLocaleDateString("en-US", { weekday: "short" }).toLowerCase()] : [],
         recurringTime: time,
@@ -115,13 +123,28 @@ export default function CreateSpot() {
           <label className={labelCls}>When</label>
           <div className="no-scrollbar mt-1.5 flex gap-2 overflow-x-auto pb-1">
             {days.map((d) => (
-              <button key={d.iso} onClick={() => setDate(d.iso)}
+              <button key={d.iso} onClick={() => { setDate(d.iso); setShowCal(false); }}
                 className={cn("flex shrink-0 flex-col items-center rounded-2xl border px-3 py-2", date === d.iso ? "border-coral bg-coral text-white" : "border-line-strong text-ink-soft")}>
                 <span className="text-[11px] font-bold uppercase">{d.dow}</span>
                 <span className="font-display text-lg font-extrabold leading-none">{d.day}</span>
               </button>
             ))}
+            <button onClick={() => setShowCal((v) => !v)}
+              className={cn("flex shrink-0 flex-col items-center justify-center gap-0.5 rounded-2xl border px-3 py-2", showCal ? "border-coral bg-coral-soft text-coral-ink" : "border-line-strong text-ink-soft")}>
+              <CalendarDays size={18} />
+              <span className="text-[11px] font-bold">Date</span>
+            </button>
           </div>
+          {showCal && (
+            <div className="mt-2">
+              <MiniCalendar value={date} onChange={(iso) => { setDate(iso); setShowCal(false); }} />
+            </div>
+          )}
+          {!days.some((d) => d.iso === date) && (
+            <p className="mt-2 px-1 text-xs font-semibold text-coral-ink">
+              {new Date(date + "T00:00:00").toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric" })}
+            </p>
+          )}
           <div className="mt-2 flex items-center gap-3">
             <input type="time" value={time} onChange={(e) => setTime(e.target.value)} className={cn(inputCls, "flex-1")} />
             <div className="flex items-center gap-2 rounded-2xl border border-line-strong px-3 py-2.5">
@@ -134,11 +157,14 @@ export default function CreateSpot() {
 
         <div>
           <label className={labelCls}>Where</label>
-          <select value={venueId ?? ""} onChange={(e) => setVenueId(e.target.value || null)} className={cn(inputCls, "mt-1.5")}>
-            <option value="">Pick a venue (or type below)</option>
-            {venueData?.venues.map((v) => <option key={v.id} value={v.id}>{v.name} · {v.neighborhood}</option>)}
-          </select>
-          {!venueId && <input value={venueName} onChange={(e) => setVenueName(e.target.value)} placeholder="Or enter a place" className={cn(inputCls, "mt-2")} />}
+          <button type="button" onClick={() => setLocOpen(true)} className={cn(inputCls, "mt-1.5 flex items-center gap-2 text-left")}>
+            <MapPin size={18} className="shrink-0 text-coral" />
+            <span className={cn("flex-1 truncate", venueName ? "text-ink" : "font-normal text-ink-faint")}>
+              {venueName || "Search or drop a pin on the map"}
+            </span>
+            <ChevronDown size={18} className="shrink-0 text-ink-faint" />
+          </button>
+          {coords && <p className="mt-1.5 px-1 text-xs text-ink-faint">Pinned · {coords.lat.toFixed(4)}, {coords.lng.toFixed(4)}</p>}
         </div>
 
         <div>
@@ -181,6 +207,19 @@ export default function CreateSpot() {
           {busy ? <Loader2 className="animate-spin" size={20} /> : "Create Spot"}
         </Button>
       </div>
+
+      <LocationPicker
+        open={locOpen}
+        onClose={() => setLocOpen(false)}
+        venues={venueData?.venues}
+        initial={{ lat: coords?.lat || loc?.lat || 17.43, lng: coords?.lng || loc?.lng || 78.47, name: venueName }}
+        onPick={(p: PickedLocation) => {
+          setVenueName(p.name);
+          setVenueId(p.venueId ?? null);
+          setCoords({ lat: p.lat, lng: p.lng });
+          setLocOpen(false);
+        }}
+      />
     </div>
   );
 }

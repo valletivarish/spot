@@ -10,6 +10,8 @@ export async function GET() {
       name: v.name,
       type: v.type,
       neighborhood: v.neighborhood,
+      lng: v.location?.coordinates?.[0],
+      lat: v.location?.coordinates?.[1],
     })),
   });
 }
