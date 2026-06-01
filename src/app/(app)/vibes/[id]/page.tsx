@@ -73,7 +73,7 @@ export default function VibeRoomPage() {
   if (isLoading) {
     return (
       <div className="flex flex-col h-screen">
-        <div className="sticky top-0 z-20 flex items-center gap-3 border-b border-line bg-paper/85 px-4 py-3 backdrop-blur-xl">
+        <div className="sticky top-0 z-20 flex items-center gap-3 border-b border-line bg-paper px-4 py-3">
           <Skeleton className="w-8 h-8 rounded-full" />
           <Skeleton className="flex-1 h-6" />
         </div>
@@ -100,7 +100,7 @@ export default function VibeRoomPage() {
   return (
     <div className="flex flex-col h-screen">
       {/* Header */}
-      <div className="sticky top-0 z-20 border-b border-line bg-paper/85 px-4 py-3 backdrop-blur-xl">
+      <div className="sticky top-0 z-20 border-b border-line bg-paper px-4 py-3">
         <div className="flex items-center gap-3 mb-3">
           <Link href="/vibes" className="text-ink-soft hover:text-ink">
             <ArrowLeft size={20} />

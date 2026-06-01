@@ -22,7 +22,7 @@ export default function FounderConsole() {
   const [tab, setTab] = useState<"flags" | "config">("flags");
   return (
     <div>
-      <header className="sticky top-0 z-30 flex items-center gap-3 border-b border-line bg-paper/90 px-4 py-3 backdrop-blur-xl">
+      <header className="sticky top-0 z-30 flex items-center gap-3 border-b border-line bg-paper px-4 py-3">
         <Link href="/" className="grid size-9 place-items-center rounded-full bg-surface-2 text-ink"><ArrowLeft size={18} /></Link>
         <span className="flex items-center gap-1.5"><SpotPin size={20} /><span className="font-display text-lg font-extrabold text-ink">Founder Console</span></span>
       </header>

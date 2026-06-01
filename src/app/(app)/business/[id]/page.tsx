@@ -33,7 +33,7 @@ export default function BusinessProfile() {
     <div className="pb-10">
       <div className="relative">
         <CategoryCover color={c?.color ?? "#FF5A3C"} emoji={c?.emoji ?? ""} id={b.category} className="h-40 w-full" rounded="rounded-none" />
-        <button onClick={() => router.back()} className="absolute left-3 top-3 grid size-10 place-items-center rounded-full bg-paper/80 text-ink backdrop-blur"><ArrowLeft size={20} /></button>
+        <button onClick={() => router.back()} className="absolute left-3 top-3 grid size-10 place-items-center rounded-full bg-paper text-ink"><ArrowLeft size={20} /></button>
       </div>
       <div className="px-4 pt-4">
         <div className="flex items-center gap-2">

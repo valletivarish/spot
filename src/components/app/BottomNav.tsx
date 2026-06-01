@@ -18,22 +18,25 @@ const ITEMS = [
   { id: "chats", label: "Chats", icon: "message-circle", href: "/chats" },
 ];
 
+const spring = { type: "spring" as const, stiffness: 500, damping: 30 };
+
 export function BottomNav() {
   const path = usePathname();
   const isActive = (href: string) => (href === "/" ? path === "/" : path.startsWith(href));
 
   return (
-    <nav className="safe-bottom fixed inset-x-0 bottom-0 z-40 mx-auto w-full max-w-[480px] border-t border-line bg-surface/90 backdrop-blur-xl">
-      <div className="grid grid-cols-5 px-2 py-1.5">
+    <nav className="safe-bottom fixed inset-x-0 bottom-0 z-40 mx-auto w-full max-w-[480px] border-t border-line bg-surface shadow-[0_-2px_16px_rgba(26,23,20,0.05)]">
+      <div className="grid grid-cols-5 px-2">
         {ITEMS.map((item) => {
           const Icon = ICONS[item.icon];
           const active = isActive(item.href);
+
           if (item.id === "create") {
             return (
-              <Link key={item.id} href={item.href} className="flex items-center justify-center">
+              <Link key={item.id} href={item.href} className="flex items-center justify-center pt-2 pb-1">
                 <motion.span
                   whileTap={{ scale: 0.9 }}
-                  transition={{ type: "spring", stiffness: 500, damping: 22 }}
+                  transition={spring}
                   className="grid size-12 -translate-y-3 place-items-center rounded-2xl bg-coral text-white shadow-[var(--shadow-md)]"
                 >
                   <Icon size={24} strokeWidth={2.5} />
@@ -41,20 +44,27 @@ export function BottomNav() {
               </Link>
             );
           }
+
           return (
             <Link
               key={item.id}
               href={item.href}
               className={cn(
-                "relative flex flex-col items-center gap-0.5 py-1.5 text-[11px] font-semibold transition-colors",
+                "relative flex flex-col items-center justify-center gap-1 pt-2.5 pb-1.5 text-[11px] font-semibold transition-colors",
                 active ? "text-coral" : "text-ink-faint"
               )}
             >
-              <motion.span animate={{ scale: active ? 1.12 : 1, y: active ? -1 : 0 }} transition={{ type: "spring", stiffness: 500, damping: 24 }}>
+              {active && (
+                <motion.span
+                  layoutId="navActive"
+                  transition={spring}
+                  className="absolute left-1/2 top-0 h-[3px] w-8 -translate-x-1/2 rounded-full bg-coral"
+                />
+              )}
+              <motion.span animate={{ scale: active ? 1.1 : 1 }} transition={spring}>
                 <Icon size={22} strokeWidth={active ? 2.5 : 2} />
               </motion.span>
-              {item.label}
-              {active && <motion.span layoutId="navdot" className="absolute -bottom-0.5 h-1 w-1.5 rounded-full bg-coral" />}
+              <span>{item.label}</span>
             </Link>
           );
         })}

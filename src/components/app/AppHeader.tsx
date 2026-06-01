@@ -14,7 +14,7 @@ export function AppHeader({ title }: { title?: string; subtitle?: string }) {
   const where = loc?.area || loc?.city || (status === "detecting" ? "Detecting…" : "Set location");
 
   return (
-    <header className="sticky top-0 z-30 flex items-center gap-2.5 border-b border-line bg-paper/85 px-4 py-2.5 backdrop-blur-xl">
+    <header className="sticky top-0 z-30 flex items-center gap-2.5 border-b border-line bg-paper px-4 py-2.5">
       <Link href="/profile" aria-label="Profile">
         <Avatar name={user?.name ?? "?"} seed={user?.avatarSeed} size={38} />
       </Link>

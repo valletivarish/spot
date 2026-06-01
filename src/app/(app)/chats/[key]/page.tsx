@@ -31,7 +31,7 @@ export default function ChatThread() {
 
   return (
     <div className="flex h-dvh flex-col">
-      <header className="sticky top-0 z-30 flex items-center gap-3 border-b border-line bg-paper/90 px-3 py-3 backdrop-blur-xl">
+      <header className="sticky top-0 z-30 flex items-center gap-3 border-b border-line bg-paper px-3 py-3">
         <button onClick={() => router.push("/chats")} className="grid size-9 place-items-center rounded-full bg-surface-2 text-ink"><ArrowLeft size={18} /></button>
         <div className="min-w-0">
           <h1 className="line-clamp-1 font-display font-bold text-ink">{data?.chat.title ?? "Chat"}</h1>

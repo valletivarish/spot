@@ -20,7 +20,7 @@ export default function NotificationsPage() {
 
   return (
     <div>
-      <header className="sticky top-0 z-30 flex items-center gap-3 border-b border-line bg-paper/90 px-4 py-3 backdrop-blur-xl">
+      <header className="sticky top-0 z-30 flex items-center gap-3 border-b border-line bg-paper px-4 py-3">
         <button onClick={() => router.back()} className="grid size-9 place-items-center rounded-full bg-surface-2 text-ink"><ArrowLeft size={18} /></button>
         <h1 className="flex items-center gap-1.5 font-display text-lg font-extrabold text-ink"><Bell size={18} /> Notifications</h1>
       </header>

@@ -70,10 +70,10 @@ export default function SpotDetail() {
     <div className="pb-10">
       <div className="relative">
         <CategoryCover color={cat?.color ?? "#FF5A3C"} emoji={cat?.emoji ?? ""} id={a.category} className="h-44 w-full" rounded="rounded-none" />
-        <button onClick={() => router.back()} className="absolute left-3 top-3 grid size-10 place-items-center rounded-full bg-paper/80 text-ink backdrop-blur">
+        <button onClick={() => router.back()} className="absolute left-3 top-3 grid size-10 place-items-center rounded-full bg-paper text-ink">
           <ArrowLeft size={20} />
         </button>
-        <button onClick={() => setShareOpen(true)} className="absolute right-3 top-3 grid size-10 place-items-center rounded-full bg-paper/80 text-ink backdrop-blur">
+        <button onClick={() => setShareOpen(true)} className="absolute right-3 top-3 grid size-10 place-items-center rounded-full bg-paper text-ink">
           <Share2 size={18} />
         </button>
         <div className="absolute bottom-3 left-4 flex flex-wrap gap-1.5">
