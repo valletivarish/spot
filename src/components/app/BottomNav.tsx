@@ -33,25 +33,26 @@ export function BottomNav() {
     <>
       <CreateSheet open={createOpen} onClose={() => setCreateOpen(false)} />
 
-      {/* PepChat-style: a rounded bar of labeled tabs + a detached floating action circle on the right */}
-      <nav className="safe-bottom pointer-events-none fixed inset-x-0 bottom-0 z-40 mx-auto flex w-full max-w-[480px] items-center gap-2.5 px-3 pb-3">
-        <div className="pointer-events-auto flex flex-1 items-stretch justify-between rounded-[26px] border border-line bg-surface px-1.5 py-1.5 shadow-[0_8px_30px_rgba(26,23,20,0.12)]">
-          {NAV.map((item) => (
-            <NavItem key={item.id} item={item} active={isActive(item.href)} />
-          ))}
+      {/* PepChat-style: rounded bar of labeled tabs with a prominent action circle docked at the right */}
+      <nav className="safe-bottom pointer-events-none fixed inset-x-0 bottom-0 z-40 mx-auto w-full max-w-[480px] px-3 pb-3">
+        <div className="pointer-events-auto relative">
+          <div className="flex items-stretch rounded-[26px] border border-line bg-surface py-1.5 pl-1.5 pr-[66px] shadow-[0_8px_30px_rgba(26,23,20,0.12)]">
+            {NAV.map((item) => (
+              <NavItem key={item.id} item={item} active={isActive(item.href)} />
+            ))}
+          </div>
+          <motion.button
+            aria-label="Create"
+            onClick={() => setCreateOpen((o) => !o)}
+            whileTap={{ scale: 0.86 }}
+            transition={spring}
+            className="absolute right-[7px] top-1/2 grid size-[52px] -translate-y-1/2 place-items-center rounded-full bg-coral text-white shadow-[0_6px_18px_rgba(255,90,60,0.5)]"
+          >
+            <motion.span animate={{ rotate: createOpen ? 135 : 0 }} transition={spring}>
+              <Plus size={25} strokeWidth={2.6} />
+            </motion.span>
+          </motion.button>
         </div>
-
-        <motion.button
-          aria-label="Create"
-          onClick={() => setCreateOpen((o) => !o)}
-          whileTap={{ scale: 0.86 }}
-          transition={spring}
-          className="pointer-events-auto grid size-[58px] shrink-0 place-items-center rounded-full bg-coral text-white shadow-[0_10px_24px_rgba(255,90,60,0.5)] ring-4 ring-paper"
-        >
-          <motion.span animate={{ rotate: createOpen ? 135 : 0 }} transition={spring}>
-            <Plus size={26} strokeWidth={2.6} />
-          </motion.span>
-        </motion.button>
       </nav>
     </>
   );
