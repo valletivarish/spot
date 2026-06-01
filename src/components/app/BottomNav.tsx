@@ -33,28 +33,25 @@ export function BottomNav() {
     <>
       <CreateSheet open={createOpen} onClose={() => setCreateOpen(false)} />
 
-      <nav className="safe-bottom pointer-events-none fixed inset-x-0 bottom-0 z-40 mx-auto flex w-full max-w-[480px] justify-center px-3 pb-3">
-        <div className="pointer-events-auto relative flex w-full items-stretch justify-between rounded-[26px] border border-line bg-surface px-2 py-1.5 shadow-[0_8px_30px_rgba(26,23,20,0.12)]">
-          {NAV.slice(0, 2).map((item) => <NavItem key={item.id} item={item} active={isActive(item.href)} />)}
-
-          {/* center raised action */}
-          <div className="relative flex w-16 shrink-0 items-center justify-center">
-            <motion.button
-              aria-label="Create"
-              onClick={() => setCreateOpen((o) => !o)}
-              whileTap={{ scale: 0.88 }}
-              transition={spring}
-              className="absolute -top-5 grid size-14 place-items-center rounded-full bg-coral text-white shadow-[0_8px_20px_rgba(255,90,60,0.45)] ring-4 ring-paper"
-            >
-              <motion.span animate={{ rotate: createOpen ? 135 : 0 }} transition={spring}>
-                <Plus size={26} strokeWidth={2.6} />
-              </motion.span>
-            </motion.button>
-            <span className="mt-7 text-[11px] font-semibold text-ink-faint">Create</span>
-          </div>
-
-          {NAV.slice(2).map((item) => <NavItem key={item.id} item={item} active={isActive(item.href)} />)}
+      {/* PepChat-style: a rounded bar of labeled tabs + a detached floating action circle on the right */}
+      <nav className="safe-bottom pointer-events-none fixed inset-x-0 bottom-0 z-40 mx-auto flex w-full max-w-[480px] items-center gap-2.5 px-3 pb-3">
+        <div className="pointer-events-auto flex flex-1 items-stretch justify-between rounded-[26px] border border-line bg-surface px-1.5 py-1.5 shadow-[0_8px_30px_rgba(26,23,20,0.12)]">
+          {NAV.map((item) => (
+            <NavItem key={item.id} item={item} active={isActive(item.href)} />
+          ))}
         </div>
+
+        <motion.button
+          aria-label="Create"
+          onClick={() => setCreateOpen((o) => !o)}
+          whileTap={{ scale: 0.86 }}
+          transition={spring}
+          className="pointer-events-auto grid size-[58px] shrink-0 place-items-center rounded-full bg-coral text-white shadow-[0_10px_24px_rgba(255,90,60,0.5)] ring-4 ring-paper"
+        >
+          <motion.span animate={{ rotate: createOpen ? 135 : 0 }} transition={spring}>
+            <Plus size={26} strokeWidth={2.6} />
+          </motion.span>
+        </motion.button>
       </nav>
     </>
   );
@@ -87,7 +84,6 @@ function CreateSheet({ open, onClose }: { open: boolean; onClose: () => void }) 
 
   function pick(opt: (typeof CREATE)[number]) {
     setLoading(opt);
-    // brief, intentional "opening the form" animation rather than an abrupt jump
     setTimeout(() => {
       router.push(opt.href);
       setTimeout(() => { onClose(); setLoading(null); }, 250);
