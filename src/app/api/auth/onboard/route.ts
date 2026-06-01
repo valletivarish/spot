@@ -9,8 +9,8 @@ const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "").slice(0, 
 
 export async function POST(req: Request) {
   const body = await req.json().catch(() => ({}));
-  const { phone, name, neighborhood, gender, interests, skills, lng, lat } = body as {
-    phone?: string; name?: string; neighborhood?: string; gender?: string;
+  const { phone, name, neighborhood, city, gender, interests, skills, lng, lat } = body as {
+    phone?: string; name?: string; neighborhood?: string; city?: string; gender?: string;
     interests?: string[]; skills?: { category: string; level: string }[];
     lng?: number; lat?: number;
   };
@@ -33,13 +33,15 @@ export async function POST(req: Request) {
     username,
     gender: (gender as User["gender"]) ?? "unspecified",
     avatarSeed: slug(name) + username.slice(-2),
-    neighborhood: nb?.name,
-    city: nb?.city ?? "Bengaluru",
-    // Precise GPS when granted; else the neighborhood centroid.
+    neighborhood: neighborhood || nb?.name,
+    city: city || nb?.city,
+    // Precise GPS when granted; else a known-neighborhood centroid; else none.
     location:
       typeof lng === "number" && typeof lat === "number"
         ? { type: "Point", coordinates: [lng, lat] }
-        : pointFor(neighborhood),
+        : nb
+        ? pointFor(neighborhood)
+        : undefined,
     interests: interests ?? [],
     skills: skills ?? [],
     availability: [],
