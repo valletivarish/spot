@@ -56,8 +56,14 @@ describe("resolveFlag — hierarchical precedence", () => {
 describe("flag defaults match the §15.3 table", () => {
   it("wedge + social + safety default ON", () => {
     const m = defaultFlagMap();
-    for (const k of ["spots", "spots.recurrence", "groups", "feed", "vibes", "chats", "safety.report", "safety.womenOnly"]) {
+    for (const k of ["spots", "spots.recurrence", "groups", "feed", "chats", "safety.report", "safety.womenOnly"]) {
       expect(m[k], k).toBe(true);
+    }
+  });
+  it("decluttered social surfaces (vibes/recaps/scout) default OFF", () => {
+    const m = defaultFlagMap();
+    for (const k of ["vibes", "recaps", "scout"]) {
+      expect(m[k], k).toBe(false);
     }
   });
   it("marketing + monetization + verticals default OFF", () => {
