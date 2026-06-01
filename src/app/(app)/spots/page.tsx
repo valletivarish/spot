@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import useSWR from "swr";
-import { List, Map as MapIcon, SlidersHorizontal, Venus, Megaphone } from "lucide-react";
+import { List, Map as MapIcon, SlidersHorizontal, Venus, Megaphone, MapPin } from "lucide-react";
 import { fetcher } from "@/lib/client";
 import { useApp, useFlag } from "@/components/app/AppContext";
 import { DEFAULT_CATEGORIES } from "@/lib/config";
@@ -38,12 +38,14 @@ export default function SpotsPage() {
   const [time, setTime] = useState<(typeof TIMES)[number]["id"]>("week");
   const [women, setWomen] = useState(false);
   const [sort, setSort] = useState<"soonest" | "nearest" | "popular">("soonest");
+  const [radius, setRadius] = useState(25); // km; 0 = anywhere
 
   const qs = new URLSearchParams();
   qs.set("time", time);
   qs.set("sort", sort);
   if (cat) qs.set("category", cat);
   if (women) qs.set("womenOnly", "true");
+  if (radius) qs.set("radius", String(radius));
   const { data } = useSWR<{ activities: ActivityDTO[] }>(`/api/activities?${qs}`, fetcher);
   const activities = data?.activities;
 
@@ -73,6 +75,10 @@ export default function SpotsPage() {
               <Venus size={14} /> Women
             </button>
           )}
+          <button onClick={() => setRadius((r) => (r === 5 ? 10 : r === 10 ? 25 : r === 25 ? 50 : r === 50 ? 0 : 5))}
+            className="flex shrink-0 items-center gap-1 rounded-full border border-line-strong px-3 py-1.5 text-sm font-semibold text-ink-soft">
+            <MapPin size={14} className="text-coral" /> {radius ? `${radius} km` : "Anywhere"}
+          </button>
           <button onClick={() => setSort((s) => (s === "soonest" ? "nearest" : s === "nearest" ? "popular" : "soonest"))}
             className="flex shrink-0 items-center gap-1 rounded-full border border-line-strong px-3 py-1.5 text-sm font-semibold text-ink-soft">
             <SlidersHorizontal size={14} /> {sort}

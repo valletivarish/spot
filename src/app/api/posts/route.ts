@@ -10,8 +10,8 @@ export async function GET(req: Request) {
   const cols = await db();
 
   const filter: Record<string, unknown> = {};
-  if (scope === "nearby" && viewer?.neighborhood) filter.neighborhood = viewer.neighborhood;
-  else if (scope === "following" && viewer?.city) filter.city = viewer.city;
+  // "Nearby" = your city's feed; following/latest show the wider feed.
+  if (scope === "nearby" && viewer?.city) filter.city = viewer.city;
 
   const docs = await cols.posts.find(filter).sort({ createdAt: -1 }).limit(40).toArray();
   const um = await userMapFor(docs.map((p) => p.authorId));

@@ -27,7 +27,7 @@ export default function Home() {
   const { user } = useApp();
   const [scope, setScope] = useState<"nearby" | "following" | "latest">("nearby");
 
-  const { data: actData } = useSWR<{ activities: ActivityDTO[] }>("/api/activities?time=week&sort=soonest", fetcher);
+  const { data: actData } = useSWR<{ activities: ActivityDTO[] }>("/api/activities?time=week&sort=soonest&radius=25", fetcher);
   const { data: vibeData } = useSWR<{ vibes: VibeDTO[] }>("/api/vibes", fetcher);
   const { data: postData } = useSWR<{ posts: PostDTO[] }>(`/api/posts?scope=${scope}`, fetcher);
 
