@@ -116,6 +116,7 @@ const POST_TEXTS = [
   "New in the city and don't know anyone yet. Where do people hang out on weekends?",
   "Cafe hopping crew assemble — who's in?",
 ];
+const COMMENT_TEXTS = ["Count me in!", "What time exactly?", "Is it beginner friendly?", "Did this last week — loved it.", "Can I bring a +1?", "Where do we meet?", "I'm in.", "See you there.", "First timer — is that ok?", "How many spots left?"];
 const VIBE_DEFS = [
   { title: "Newcomers", topic: "Just moved here" },
   { title: "Tonight's cricket plans", topic: "box-cricket" },
@@ -135,6 +136,7 @@ async function main() {
   const allPosts: any[] = [];
   const allVibes: any[] = [];
   const allRecaps: any[] = [];
+  const allComments: any[] = [];
 
   // Founder — Bengaluru HSR. Login: 9000000001 / 123456.
   const founder = {
@@ -203,7 +205,12 @@ async function main() {
 
     allPosts.push(...POST_TEXTS.map((t) => {
       const author = pick(cityUsers);
-      return { _id: new ObjectId(), authorId: author._id, kind: "text", text: t, neighborhood: author.neighborhood, city: cd.city, likes: sample(cityUsers, rand(25)).map((u) => u._id), commentCount: rand(8), scope: "nearby", createdAt: ago(rand(4320)) };
+      const pid = new ObjectId();
+      const createdAt = ago(rand(4320));
+      const nc = rand(5); // real comments, count matches docs
+      for (let k = 0; k < nc; k++)
+        allComments.push({ _id: new ObjectId(), postId: pid, authorId: pick(cityUsers)._id, text: pick(COMMENT_TEXTS), createdAt: ago(rand(2000)) });
+      return { _id: pid, authorId: author._id, kind: "text", text: t, neighborhood: author.neighborhood, city: cd.city, likes: sample(cityUsers, rand(25)).map((u) => u._id), commentCount: nc, scope: "nearby", createdAt };
     }));
     allVibes.push(...VIBE_DEFS.map((v) => {
       const host = pick(cityUsers);
@@ -220,6 +227,7 @@ async function main() {
   await d.collection("activities").insertMany(allActivities);
   await d.collection("groups").insertMany(allGroups);
   await d.collection("posts").insertMany(allPosts);
+  if (allComments.length) await d.collection("comments").insertMany(allComments);
   await d.collection("vibes").insertMany(allVibes);
   await d.collection("recaps").insertMany(allRecaps);
 

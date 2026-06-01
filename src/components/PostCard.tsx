@@ -8,10 +8,13 @@ import { Tag } from "./ui/Tag";
 import { avatarGradient, relativeTime, cn } from "@/lib/utils";
 import { apiPost } from "@/lib/client";
 import { ShareSheet } from "./ShareSheet";
+import { CommentsSheet } from "./CommentsSheet";
 
 export function PostCard({ post }: { post: PostDTO }) {
   const [liked, setLiked] = useState(!!post.liked);
   const [share, setShare] = useState(false);
+  const [comments, setComments] = useState(false);
+  const [cCount, setCCount] = useState(post.commentCount);
   const [count, setCount] = useState(post.likeCount);
 
   async function toggle() {
@@ -73,10 +76,11 @@ export function PostCard({ post }: { post: PostDTO }) {
         <button onClick={toggle} className={cn("flex items-center gap-1.5 text-sm font-semibold", liked && "text-coral")}>
           <Heart size={18} fill={liked ? "currentColor" : "none"} /> {count}
         </button>
-        <span className="flex items-center gap-1.5 text-sm font-semibold"><MessageCircle size={18} /> {post.commentCount}</span>
+        <button onClick={() => setComments(true)} className="flex items-center gap-1.5 text-sm font-semibold transition-colors hover:text-ink"><MessageCircle size={18} /> {cCount}</button>
         <button onClick={() => setShare(true)} aria-label="Share" className="ml-auto"><Share2 size={18} /></button>
       </div>
 
+      <CommentsSheet postId={post.id} open={comments} onClose={() => setComments(false)} onAdded={() => setCCount((c) => c + 1)} />
       <ShareSheet
         open={share}
         onClose={() => setShare(false)}
