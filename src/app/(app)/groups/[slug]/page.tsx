@@ -88,6 +88,7 @@ export default function GroupDetailPage() {
       <CategoryCover
         color={color}
         emoji={emoji}
+        id={group.category}
         className="h-28 w-full rounded-none"
       />
 

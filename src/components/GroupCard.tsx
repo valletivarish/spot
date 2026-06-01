@@ -23,7 +23,7 @@ export function GroupCard({
       href={`/groups/${group.slug}`}
       className="block overflow-hidden rounded-2xl border border-line bg-surface shadow-[var(--shadow-sm)] transition-shadow hover:shadow-[var(--shadow-md)]"
     >
-      <CategoryCover color={color} emoji={emoji} className="h-20 w-full" rounded="rounded-none" />
+      <CategoryCover color={color} emoji={emoji} id={group.category} className="h-20 w-full" rounded="rounded-none" />
       <div className="px-3.5 py-3">
         <div className="flex items-start justify-between gap-2">
           <h3 className="line-clamp-1 font-display text-[16px] font-bold text-ink">{group.name}</h3>

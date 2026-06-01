@@ -20,6 +20,7 @@ import { Skeleton } from "@/components/ui/Skeleton";
 import { ActivityCard } from "@/components/ActivityCard";
 import { MapView } from "@/components/MapView";
 import { ShareSheet } from "@/components/ShareSheet";
+import { CategoryIcon } from "@/components/ui/CategoryIcon";
 import { formatDay, formatTimeRange, relativeTime } from "@/lib/utils";
 
 const catOf = (id: string) => DEFAULT_CATEGORIES.find((c) => c.id === id);
@@ -65,7 +66,7 @@ export default function SpotDetail() {
   return (
     <div className="pb-10">
       <div className="relative">
-        <CategoryCover color={cat?.color ?? "#FF5A3C"} emoji={cat?.emoji ?? "📍"} className="h-44 w-full" rounded="rounded-none" />
+        <CategoryCover color={cat?.color ?? "#FF5A3C"} emoji={cat?.emoji ?? "📍"} id={a.category} className="h-44 w-full" rounded="rounded-none" />
         <button onClick={() => router.back()} className="absolute left-3 top-3 grid size-10 place-items-center rounded-full bg-paper/80 text-ink backdrop-blur">
           <ArrowLeft size={20} />
         </button>
@@ -73,7 +74,7 @@ export default function SpotDetail() {
           <Share2 size={18} />
         </button>
         <div className="absolute bottom-3 left-4 flex flex-wrap gap-1.5">
-          {cat && <Tag tone="ink">{cat.emoji} {cat.label}</Tag>}
+          {cat && <Tag tone="ink" icon={<CategoryIcon id={a.category} size={12} />}>{cat.label}</Tag>}
           {a.recurrence !== "none" && <Tag tone="dusk" icon={<Repeat size={11} />}>{a.recurrence}</Tag>}
           {a.womenOnly && <Tag tone="coral" icon={<Venus size={11} />}>women only</Tag>}
         </div>
@@ -129,7 +130,7 @@ export default function SpotDetail() {
           <SpotsLeft capacity={a.capacity} going={a.going} className="mb-3" />
           {!!a.metCount && (
             <p className="mb-2.5 rounded-xl bg-green-soft px-3 py-2 text-sm font-bold text-green-ink">
-              👋 You&apos;ve played with {a.metNames?.join(" & ")}{a.metCount > (a.metNames?.length ?? 0) ? ` +${a.metCount - (a.metNames?.length ?? 0)} more` : ""} before
+              You&apos;ve played with {a.metNames?.join(" & ")}{a.metCount > (a.metNames?.length ?? 0) ? ` +${a.metCount - (a.metNames?.length ?? 0)} more` : ""} before
             </p>
           )}
           {a.attendees && a.attendees.length > 0 && (

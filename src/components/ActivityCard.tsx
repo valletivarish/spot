@@ -1,11 +1,12 @@
 import Link from "next/link";
-import { MapPin, Clock, Repeat, Venus, Star } from "lucide-react";
+import { MapPin, Clock, Repeat, Venus, Star, Users } from "lucide-react";
 import type { ActivityDTO } from "@/lib/dto";
 import type { Category } from "@/lib/config";
 import { formatDay, formatTimeRange, formatKm } from "@/lib/utils";
 import { SpotsLeft } from "./ui/SpotsLeft";
 import { AvatarStack } from "./ui/Avatar";
 import { Tag } from "./ui/Tag";
+import { CategoryIcon } from "./ui/CategoryIcon";
 
 /** Ticket-stub activity card — the signature surface of the app. */
 export function ActivityCard({
@@ -16,7 +17,6 @@ export function ActivityCard({
   category?: Category;
 }) {
   const color = category?.color ?? "#FF5A3C";
-  const emoji = category?.emoji ?? "📍";
   const day = formatDay(activity.startAt);
   const attendees = activity.attendees ?? [];
 
@@ -29,12 +29,13 @@ export function ActivityCard({
         {/* Left rail — category gradient + date block */}
         <div
           className="relative flex w-[84px] shrink-0 flex-col items-center justify-center gap-0.5 text-white"
-          style={{ background: `linear-gradient(160deg, color-mix(in srgb, ${color} 80%, white), ${color})` }}
+          style={{ background: `linear-gradient(160deg, color-mix(in srgb, ${color} 78%, white), ${color} 75%, color-mix(in srgb, ${color} 80%, black))` }}
         >
-          <span className="text-2xl leading-none drop-shadow" aria-hidden>{emoji}</span>
-          <span className="mt-1 text-[10px] font-bold uppercase tracking-wide opacity-90">{day.dow}</span>
-          <span className="font-display text-2xl font-extrabold leading-none">{day.day}</span>
-          <span className="text-[10px] font-bold uppercase tracking-wide opacity-90">{day.mon}</span>
+          <div className="absolute inset-0 opacity-[0.12]" style={{ backgroundImage: "radial-gradient(rgba(255,255,255,0.95) 1px, transparent 1.3px)", backgroundSize: "11px 11px" }} />
+          <CategoryIcon id={activity.category} size={24} className="relative drop-shadow" />
+          <span className="relative mt-1 text-[10px] font-bold uppercase tracking-wide opacity-90">{day.dow}</span>
+          <span className="relative font-display text-2xl font-extrabold leading-none">{day.day}</span>
+          <span className="relative text-[10px] font-bold uppercase tracking-wide opacity-90">{day.mon}</span>
         </div>
 
         {/* Perforation */}
@@ -85,7 +86,7 @@ export function ActivityCard({
                 <AvatarStack people={attendees.map((a) => ({ name: a.name, seed: a.avatarSeed }))} size={24} />
               )}
               {activity.metCount ? (
-                <span className="line-clamp-1 text-xs font-bold text-green-ink">👋 {activity.metNames?.[0]}{activity.metCount > 1 ? ` +${activity.metCount - 1}` : ""} you&apos;ve met</span>
+                <span className="inline-flex items-center gap-1 line-clamp-1 text-xs font-bold text-green-ink"><Users size={12} className="shrink-0" />{activity.metNames?.[0]}{activity.metCount > 1 ? ` +${activity.metCount - 1}` : ""} you&apos;ve met</span>
               ) : (
                 <span className="text-xs font-semibold text-ink-soft">{activity.going} going</span>
               )}

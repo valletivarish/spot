@@ -8,6 +8,7 @@ import { DEFAULT_CATEGORIES, COPY } from "@/lib/config";
 import { apiPost } from "@/lib/client";
 import { Button } from "@/components/ui/Button";
 import { SpotPin, SpotWordmark } from "@/components/ui/SpotPin";
+import { CategoryIcon } from "@/components/ui/CategoryIcon";
 import { cn } from "@/lib/utils";
 
 type Step = "phone" | "otp" | "profile";
@@ -142,8 +143,8 @@ export default function Onboarding() {
                 <div className="mt-1.5 flex flex-wrap gap-2">
                   {DEFAULT_CATEGORIES.map((c) => (
                     <button key={c.id} onClick={() => toggle(c.id)}
-                      className={cn("rounded-full border px-3 py-1.5 text-sm font-semibold", interests.includes(c.id) ? "border-coral bg-coral-soft text-coral-ink" : "border-line-strong text-ink-soft")}>
-                      {c.emoji} {c.label}
+                      className={cn("inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm font-semibold", interests.includes(c.id) ? "border-coral bg-coral-soft text-coral-ink" : "border-line-strong text-ink-soft")}>
+                      <CategoryIcon id={c.id} size={14} />{c.label}
                     </button>
                   ))}
                 </div>

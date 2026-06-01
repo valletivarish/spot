@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import useSWR from "swr";
-import { ChevronRight, Repeat } from "lucide-react";
+import { ChevronRight, Repeat, Flame } from "lucide-react";
 import { fetcher } from "@/lib/client";
 import { useApp } from "@/components/app/AppContext";
 import { useLocation } from "@/components/app/LocationContext";
@@ -53,7 +53,7 @@ export default function Home() {
         <p className="text-sm text-ink-soft">Here&apos;s what&apos;s happening in {loc?.area || loc?.city || user?.neighborhood || "your area"}.</p>
         {!!user?.streak && user.streak > 1 && (
           <span className="mt-2 inline-flex items-center gap-1 rounded-full bg-amber-soft px-2.5 py-1 text-xs font-bold text-[#9a5a16] dark:text-amber">
-            🔥 {user.streak}-week streak — keep it alive
+            <Flame size={13} />{user.streak}-week streak — keep it alive
           </span>
         )}
       </div>

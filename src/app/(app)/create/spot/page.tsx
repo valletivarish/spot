@@ -9,6 +9,7 @@ import { useApp } from "@/components/app/AppContext";
 import { DEFAULT_CATEGORIES, DEFAULT_SKILL_LEVELS } from "@/lib/config";
 import { AppHeader } from "@/components/app/AppHeader";
 import { Button } from "@/components/ui/Button";
+import { CategoryIcon } from "@/components/ui/CategoryIcon";
 import { cn } from "@/lib/utils";
 import type { ActivityDTO } from "@/lib/dto";
 
@@ -89,8 +90,8 @@ export default function CreateSpot() {
           <div className="no-scrollbar mt-1.5 flex flex-wrap gap-2">
             {DEFAULT_CATEGORIES.map((c) => (
               <button key={c.id} onClick={() => chooseCategory(c.id)}
-                className={cn("rounded-full border px-3 py-1.5 text-sm font-semibold", category === c.id ? "border-coral bg-coral-soft text-coral-ink" : "border-line-strong text-ink-soft")}>
-                {c.emoji} {c.label}
+                className={cn("inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm font-semibold", category === c.id ? "border-coral bg-coral-soft text-coral-ink" : "border-line-strong text-ink-soft")}>
+                <CategoryIcon id={c.id} size={14} />{c.label}
               </button>
             ))}
           </div>

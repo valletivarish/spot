@@ -17,6 +17,7 @@ import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { Button } from "@/components/ui/Button";
+import { CategoryIcon } from "@/components/ui/CategoryIcon";
 import { cn } from "@/lib/utils";
 
 const catOf = (id: string) => DEFAULT_CATEGORIES.find((c) => c.id === id);
@@ -65,7 +66,7 @@ export default function SpotsPage() {
         <Chip active={!cat} onClick={() => setCat(null)}>All</Chip>
         {DEFAULT_CATEGORIES.map((c) => (
           <Chip key={c.id} active={cat === c.id} onClick={() => setCat(c.id)}>
-            {c.emoji} {c.label}
+            <span className="inline-flex items-center gap-1.5"><CategoryIcon id={c.id} size={14} />{c.label}</span>
           </Chip>
         ))}
       </div>
