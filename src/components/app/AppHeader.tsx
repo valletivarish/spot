@@ -7,13 +7,14 @@ import { useLocation } from "./LocationContext";
 import { Avatar } from "@/components/ui/Avatar";
 
 /** Zomato-style header: live location front and centre; page name is the eyebrow. */
-export function AppHeader({ title }: { title?: string; subtitle?: string }) {
+export function AppHeader({ title, subtitle }: { title?: string; subtitle?: string }) {
   const { user } = useApp();
   const scout = useFlag("scout");
   const { loc, status, setOpen } = useLocation();
   const where = loc?.area || loc?.city || (status === "detecting" ? "Detecting…" : "Set location");
 
   return (
+    <>
     <header className="sticky top-0 z-30 flex items-center gap-2.5 border-b border-line bg-paper px-4 py-2.5">
       <Link href="/profile" aria-label="Profile">
         <Avatar name={user?.name ?? "?"} seed={user?.avatarSeed} size={38} />
@@ -42,5 +43,7 @@ export function AppHeader({ title }: { title?: string; subtitle?: string }) {
         <Bell size={19} />
       </Link>
     </header>
+    {subtitle && <p className="border-b border-line bg-paper px-4 py-1.5 text-xs text-ink-soft">{subtitle}</p>}
+    </>
   );
 }

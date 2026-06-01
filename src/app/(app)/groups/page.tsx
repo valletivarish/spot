@@ -39,7 +39,7 @@ export default function GroupsPage() {
 
   return (
     <div>
-      <AppHeader title="Groups" subtitle="Your local communities" />
+      <AppHeader title="Groups" subtitle="Crews that meet every week — join one and become a regular." />
 
       {/* Create button */}
       <div className="sticky top-0 z-10 bg-paper px-4 py-3">

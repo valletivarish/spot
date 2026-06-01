@@ -86,7 +86,7 @@ export default function CreateSpot() {
 
   return (
     <div className="pb-28">
-      <AppHeader title="Create a Spot" subtitle="Plan a real-world activity" />
+      <AppHeader title="Create a plan" subtitle="A game, a trip, a movie night — anything people can join." />
       <div className="space-y-5 px-4 pt-4">
         <div>
           <label className={labelCls}>What&apos;s the plan?</label>
@@ -204,7 +204,7 @@ export default function CreateSpot() {
 
         {err && <p className="text-sm font-semibold text-coral-ink">{err}</p>}
         <Button block size="lg" disabled={busy || !title || !category} onClick={submit}>
-          {busy ? <Loader2 className="animate-spin" size={20} /> : "Create Spot"}
+          {busy ? <Loader2 className="animate-spin" size={20} /> : "Create plan"}
         </Button>
       </div>
 

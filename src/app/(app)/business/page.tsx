@@ -23,7 +23,7 @@ export default function BusinessDirectory() {
   if (!enabled) {
     return (
       <div>
-        <AppHeader title="Local" subtitle="Businesses & offers near you" />
+        <AppHeader title="Local" subtitle="Places & offers near you — always free for you." />
         <EmptyState
           icon={<Lock size={30} className="text-ink-faint" />}
           title="Not live yet"
@@ -36,7 +36,7 @@ export default function BusinessDirectory() {
 
   return (
     <div className="pb-28">
-      <AppHeader title="Local" subtitle="Businesses & offers near you" />
+      <AppHeader title="Local" subtitle="Places & offers near you — always free for you." />
       <div className="space-y-3 px-4 pt-3">
         <Link href="/business/new" className="flex items-center gap-3 rounded-2xl border border-dashed border-coral/40 bg-coral-soft/50 p-4 transition-colors hover:bg-coral-soft">
           <Megaphone className="text-coral" />

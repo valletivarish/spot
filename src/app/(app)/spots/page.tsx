@@ -57,7 +57,7 @@ export default function SpotsPage() {
 
   return (
     <div className="flex h-[calc(100dvh-0px)] flex-col">
-      <AppHeader title="Spots" subtitle={`Near ${loc?.area || loc?.city || user?.neighborhood || "you"}`} />
+      <AppHeader title="Plans" subtitle="Real-world plans to join near you — games, trips, movies & more." />
 
       {/* Category chips */}
       <div className="no-scrollbar flex gap-2 overflow-x-auto px-4 py-2.5">

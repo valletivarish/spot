@@ -2,35 +2,35 @@
 
 import { useEffect, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { MapPin, Users, Radio, UserPlus, ArrowRight, X } from "lucide-react";
+import { MapPin, Users, Home, ArrowRight, X } from "lucide-react";
 import { SpotPin } from "@/components/ui/SpotPin";
 import { Button } from "@/components/ui/Button";
 
-const KEY = "spot-tour-v1";
+const KEY = "spot-tour-v2";
 
 const STEPS = [
   {
     icon: <SpotPin size={34} />,
     title: "Welcome to Spot",
-    body: "Real plans with real people nearby — not another feed to scroll. Here's the 20-second tour.",
+    body: "Find real things to do with people near you — games, trips, movie nights — and plan them together. Here's the 20-second tour.",
     tint: "bg-coral-soft text-coral",
   },
   {
     icon: <MapPin size={30} />,
-    title: "Find your spots",
-    body: "Discover activities happening around you — tap a card, save your spot, and the reminders handle the rest.",
+    title: "Plans",
+    body: "Browse what's happening nearby — a cricket game, a movie, a weekend trip — and tap to join. Hit the + button to start your own.",
     tint: "bg-coral-soft text-coral-ink",
   },
   {
     icon: <Users size={30} />,
-    title: "Join groups & vibes",
-    body: "Communities meet every week. Live vibe rooms let you chat with people before you ever show up.",
+    title: "Groups",
+    body: "Join a group to meet the same people every week and become a regular.",
     tint: "bg-green-soft text-green-ink",
   },
   {
-    icon: <UserPlus size={30} />,
-    title: "Find & follow your people",
-    body: "Tap the search icon (top-right) to find people by name or interest, follow them, and their plans land in your Following feed.",
+    icon: <Home size={30} />,
+    title: "Your Feed",
+    body: "See what people nearby are planning, share your own, and follow people so their plans show up for you. It's always free.",
     tint: "bg-dusk-soft text-dusk",
   },
 ];
