@@ -4,25 +4,27 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter, usePathname } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
-import { Home, MapPin, Users, MessageCircle, Plus, PenLine, Radio, Camera, Loader2 } from "lucide-react";
+import { Home, MapPin, Users, Store, Plus, PenLine, Radio, Camera, Loader2 } from "lucide-react";
+import { useFlag } from "@/components/app/AppContext";
 import { cn } from "@/lib/utils";
 
 const spring = { type: "spring" as const, stiffness: 480, damping: 32 };
 
+// The 3 pillars: Feed (public activities) · Plans (create/discover) · Groups (plan together) · Local (businesses)
 const NAV = [
-  { id: "home", label: "Home", icon: Home, href: "/" },
-  { id: "spots", label: "Spots", icon: MapPin, href: "/spots" },
+  { id: "feed", label: "Feed", icon: Home, href: "/" },
+  { id: "plans", label: "Plans", icon: MapPin, href: "/spots" },
   { id: "groups", label: "Groups", icon: Users, href: "/groups" },
-  { id: "chats", label: "Chats", icon: MessageCircle, href: "/chats" },
+  { id: "local", label: "Local", icon: Store, href: "/business" },
 ];
 
 const CREATE = [
-  { href: "/create/spot", icon: MapPin, title: "Spot", hint: "Plan a real-world activity", tint: "bg-coral-soft text-coral-ink" },
-  { href: "/create/post", icon: PenLine, title: "Post", hint: "Share something local", tint: "bg-amber-soft text-[#9a5a16]" },
-  { href: "/create/vibe", icon: Radio, title: "Vibe", hint: "Start a live room", tint: "bg-orange-soft text-coral-ink" },
-  { href: "/create/group", icon: Users, title: "Group", hint: "Build a community", tint: "bg-green-soft text-green-ink" },
-  { href: "/create/recap", icon: Camera, title: "Recap", hint: "Share a moment", tint: "bg-dusk-soft text-dusk" },
-];
+  { href: "/create/spot", icon: MapPin, title: "Plan", hint: "A trip, game, movie or any meetup", tint: "bg-coral-soft text-coral-ink", flag: null },
+  { href: "/create/post", icon: PenLine, title: "Post", hint: "Share something with your neighborhood", tint: "bg-amber-soft text-[#9a5a16]", flag: null },
+  { href: "/create/group", icon: Users, title: "Group", hint: "Build a crew that plans together", tint: "bg-green-soft text-green-ink", flag: null },
+  { href: "/create/vibe", icon: Radio, title: "Vibe", hint: "Start a live room", tint: "bg-orange-soft text-coral-ink", flag: "vibes" },
+  { href: "/create/recap", icon: Camera, title: "Recap", hint: "Share a moment", tint: "bg-dusk-soft text-dusk", flag: "recaps" },
+] as const;
 
 export function BottomNav() {
   const path = usePathname();
@@ -33,7 +35,6 @@ export function BottomNav() {
     <>
       <CreateSheet open={createOpen} onClose={() => setCreateOpen(false)} />
 
-      {/* PepChat-style: rounded bar of labeled tabs with a prominent action circle docked at the right */}
       <nav className="safe-bottom pointer-events-none fixed inset-x-0 bottom-0 z-40 mx-auto w-full max-w-[480px] px-3 pb-3">
         <div className="pointer-events-auto relative">
           <div className="flex items-stretch rounded-[26px] border border-line bg-surface py-1.5 pl-1.5 pr-[66px] shadow-[0_8px_30px_rgba(26,23,20,0.12)]">
@@ -81,6 +82,9 @@ function NavItem({ item, active }: { item: (typeof NAV)[number]; active: boolean
 
 function CreateSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
   const router = useRouter();
+  const vibesOn = useFlag("vibes");
+  const recapsOn = useFlag("recaps");
+  const items = CREATE.filter((o) => !o.flag || (o.flag === "vibes" ? vibesOn : o.flag === "recaps" ? recapsOn : true));
   const [loading, setLoading] = useState<(typeof CREATE)[number] | null>(null);
 
   function pick(opt: (typeof CREATE)[number]) {
@@ -128,7 +132,7 @@ function CreateSheet({ open, onClose }: { open: boolean; onClose: () => void }) 
                 <motion.div key="menu" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
                   <h2 className="mb-3 font-display text-lg font-extrabold text-ink">Create</h2>
                   <div className="space-y-2">
-                    {CREATE.map((opt, i) => {
+                    {items.map((opt, i) => {
                       const Icon = opt.icon;
                       return (
                         <motion.button

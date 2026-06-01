@@ -1,7 +1,7 @@
 import type { ReactElement } from "react";
 import {
   Footprints, Bike, Dumbbell, Flower2, Waves, Gamepad2, Dices, GraduationCap,
-  BookOpen, Coffee, Users, Music, Mountain, Camera, Sparkles, Activity,
+  BookOpen, Coffee, Users, Music, Mountain, Camera, Sparkles, Activity, Plane, Clapperboard,
 } from "lucide-react";
 
 // Non-sport categories map to lucide icons.
@@ -9,7 +9,7 @@ const LUCIDE: Record<string, typeof Activity> = {
   running: Footprints, cycling: Bike, gym: Dumbbell, yoga: Flower2, swimming: Waves,
   gaming: Gamepad2, esports: Gamepad2, "board-games": Dices, study: GraduationCap,
   "book-club": BookOpen, cafe: Coffee, networking: Users, "music-jam": Music,
-  hiking: Mountain, "photography-walk": Camera, "weekend-plan": Sparkles,
+  hiking: Mountain, "photography-walk": Camera, "weekend-plan": Sparkles, trip: Plane, movie: Clapperboard,
 };
 
 function S({ size, children }: { size: number; children: React.ReactNode }) {

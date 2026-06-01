@@ -27,10 +27,10 @@ export const FLAG_DEFS: FlagDef[] = [
   { key: "feed", label: "Home feed", description: "Local-first posts feed.", group: "social", klass: "A", defaultEnabled: true },
   { key: "feed.polls", label: "Polls", description: "Poll posts.", group: "social", klass: "A", defaultEnabled: true },
   { key: "feed.checkin", label: "Venue check-in", description: "Check in at a real venue.", group: "social", klass: "A", defaultEnabled: true },
-  { key: "vibes", label: "Vibe rooms", description: "Live local/interest chat rooms (no coins).", group: "social", klass: "A", defaultEnabled: true },
+  { key: "vibes", label: "Vibe rooms", description: "Live local/interest chat rooms (no coins).", group: "social", klass: "A", defaultEnabled: false },
   { key: "vibes.audio", label: "Vibe audio rooms", description: "Voice in rooms.", group: "social", klass: "B", defaultEnabled: false },
-  { key: "recaps", label: "Recaps", description: "Activity-bound photo moments.", group: "social", klass: "A", defaultEnabled: true },
-  { key: "scout", label: "Scout helper", description: "Heuristic find people/plans/groups.", group: "social", klass: "A", defaultEnabled: true },
+  { key: "recaps", label: "Recaps", description: "Activity-bound photo moments.", group: "social", klass: "A", defaultEnabled: false },
+  { key: "scout", label: "Scout helper", description: "Heuristic find people/plans/groups.", group: "social", klass: "A", defaultEnabled: false },
   { key: "chats", label: "Chats", description: "Activity/group/DM messaging.", group: "social", klass: "A", defaultEnabled: true },
   // --- Reputation / gamification ---
   { key: "streaks", label: "Streaks", description: "Consecutive-week streaks.", group: "engagement", klass: "A", defaultEnabled: true },

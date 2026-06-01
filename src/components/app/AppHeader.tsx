@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Sparkles, Bell, MapPin, ChevronDown, Loader2, Search } from "lucide-react";
+import { Sparkles, Bell, MapPin, ChevronDown, Loader2, Search, MessageCircle } from "lucide-react";
 import { useApp, useFlag } from "./AppContext";
 import { useLocation } from "./LocationContext";
 import { Avatar } from "@/components/ui/Avatar";
@@ -35,6 +35,9 @@ export function AppHeader({ title }: { title?: string; subtitle?: string }) {
           <Sparkles size={19} />
         </Link>
       )}
+      <Link href="/chats" className="grid size-10 place-items-center rounded-full bg-surface-2 text-ink-soft" aria-label="Chats">
+        <MessageCircle size={19} />
+      </Link>
       <Link href="/notifications" className="grid size-10 place-items-center rounded-full bg-surface-2 text-ink-soft" aria-label="Notifications">
         <Bell size={19} />
       </Link>
