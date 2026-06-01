@@ -41,8 +41,8 @@ export default function BusinessDirectory() {
         <Link href="/business/new" className="flex items-center gap-3 rounded-2xl border border-dashed border-coral/40 bg-coral-soft/50 p-4 transition-colors hover:bg-coral-soft">
           <Megaphone className="text-coral" />
           <div className="flex-1">
-            <p className="font-bold text-ink">List your business</p>
-            <p className="text-xs text-ink-soft">Get discovered by nearby communities — claim or add your spot, then pick a plan.</p>
+            <p className="font-bold text-ink">For businesses · promote here</p>
+            <p className="text-xs text-ink-soft">Reach nearby customers — claim or add your spot, then pick a plan.</p>
           </div>
           <span className="rounded-full bg-coral px-3 py-1.5 text-xs font-bold text-white">List</span>
         </Link>

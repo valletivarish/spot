@@ -134,10 +134,6 @@ export default function Onboarding() {
                   ))}
                 </div>
               </div>
-              <div className="flex items-center gap-2.5 rounded-2xl bg-surface-2 px-4 py-3 text-sm text-ink-soft">
-                <MapPin size={18} className="shrink-0 text-coral" />
-                We&apos;ll detect your location to show plans nearby — change it anytime from the home screen.
-              </div>
               <div>
                 <label className="text-sm font-bold text-ink">What do you want to do? <span className="text-ink-faint">({interests.length})</span></label>
                 <div className="mt-1.5 flex flex-wrap gap-2">

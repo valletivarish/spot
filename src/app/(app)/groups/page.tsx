@@ -59,7 +59,7 @@ export default function GroupsPage() {
             className={cn(
               "whitespace-nowrap rounded-full px-4 py-1.5 text-sm font-semibold transition-colors",
               !selectedCategory
-                ? "bg-ink text-white"
+                ? "bg-coral text-white"
                 : "bg-surface text-ink hover:bg-surface-2"
             )}
           >
@@ -72,7 +72,7 @@ export default function GroupsPage() {
               className={cn(
                 "whitespace-nowrap rounded-full px-4 py-1.5 text-sm font-semibold transition-colors",
                 selectedCategory === cat.id
-                  ? "bg-ink text-white"
+                  ? "bg-coral text-white"
                   : "bg-surface text-ink hover:bg-surface-2"
               )}
             >

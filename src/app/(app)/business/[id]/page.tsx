@@ -3,7 +3,7 @@
 import { useParams, useRouter } from "next/navigation";
 import useSWR from "swr";
 import { useState } from "react";
-import { ArrowLeft, BadgeCheck, Megaphone, TrendingUp, Loader2, Check, Eye, MousePointerClick, Users, CreditCard } from "lucide-react";
+import { ArrowLeft, BadgeCheck, Megaphone, TrendingUp, Loader2, Check, Eye, MousePointerClick, Users, CreditCard, MapPin } from "lucide-react";
 import { fetcher, apiPost, apiSend } from "@/lib/client";
 import { DEFAULT_CATEGORIES } from "@/lib/config";
 import { CategoryCover } from "@/components/ui/CategoryCover";
@@ -85,18 +85,29 @@ export default function BusinessProfile() {
           <Tag tone="green">{data.relatedCount} nearby activities</Tag>
         </div>
 
-        {b.canClaim && (
-          <div className="mt-5 rounded-2xl border border-line bg-surface p-4">
-            <p className="font-display font-bold text-ink">Own {b.name}?</p>
-            <p className="mt-0.5 text-sm text-ink-soft">Claim it to manage the listing, promote to nearby communities, and pick a plan.</p>
-            <Button block size="lg" className="mt-3" disabled={busy} onClick={claim}>
-              {busy ? <Loader2 className="animate-spin" size={20} /> : "Claim this listing"}
-            </Button>
+        {/* CUSTOMER VIEW — clean info, no business jargon */}
+        {!b.isOwner && (
+          <div className="mt-5 space-y-3">
+            <div className="rounded-2xl border border-line bg-surface p-4">
+              <p className="font-display font-bold text-ink">About</p>
+              <p className="mt-1 text-sm leading-relaxed text-ink-soft">
+                {tier !== "free"
+                  ? `A ${plan.name} partner on Spot — popular with people around ${b.neighborhood}.`
+                  : `${c?.label ?? "Local"} spot in ${b.neighborhood}.`}
+              </p>
+              <p className="mt-2 flex items-center gap-1.5 text-sm font-semibold text-ink"><MapPin size={14} className="text-coral" /> {b.neighborhood}</p>
+              <p className="mt-1 text-sm text-ink-soft">{data.relatedCount} Spot {data.relatedCount === 1 ? "plan happening" : "plans happening"} near here.</p>
+            </div>
+            {/* Owner entry — subtle, not shouted at customers */}
+            {b.canClaim ? (
+              <button onClick={claim} disabled={busy}
+                className="flex w-full items-center justify-center gap-1.5 rounded-2xl border border-dashed border-line-strong px-4 py-3 text-sm font-semibold text-ink-soft transition-colors hover:border-coral">
+                {busy ? <Loader2 className="animate-spin" size={16} /> : <>Own this business? <span className="text-coral">Claim &amp; promote it</span></>}
+              </button>
+            ) : (
+              <p className="text-center text-xs text-ink-faint">Verified business on Spot</p>
+            )}
           </div>
-        )}
-
-        {b.claimed && !b.isOwner && (
-          <div className="mt-5 rounded-2xl border border-green/30 bg-green-soft p-3 text-sm font-semibold text-green-ink">Claimed business · verified owner</div>
         )}
 
         {b.isOwner && (

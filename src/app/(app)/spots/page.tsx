@@ -71,7 +71,7 @@ export default function SpotsPage() {
 
       {/* Filter row */}
       <div className="flex items-center gap-2 px-4 pb-2">
-        <div className="no-scrollbar -mx-1 flex flex-1 items-center gap-2 overflow-x-auto px-1">
+        <div className="no-scrollbar -mx-1 flex min-w-0 flex-1 items-center gap-2 overflow-x-auto px-1">
           <SegmentedControl options={TIMES.map((t) => ({ id: t.id, label: t.label }))} value={time} onChange={(v) => setTime(v as typeof time)} />
           {womenFlag && (
             <button onClick={() => setWomen((w) => !w)}

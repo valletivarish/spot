@@ -41,16 +41,19 @@ export function LocationProvider({ initial, children }: { initial?: Partial<Loc>
         const lat = pos.coords.latitude;
         let area = "", city = "";
         try {
-          const j = await (await fetch(`https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${lat}&longitude=${lng}&localityLanguage=en`)).json();
-          const info = j.localityInfo || {};
-          // Prefer the most specific named place (neighbourhood/suburb) over the broader locality.
-          const fromInfo = (arr?: { name?: string; description?: string }[], kws: string[] = []) =>
-            (arr || []).find((e) => e?.name && kws.some((k) => (e.description || "").toLowerCase().includes(k)))?.name;
-          const hood =
-            fromInfo(info.informative, ["neighbourhood", "neighborhood", "suburb", "quarter", "residential", "village"]) ||
-            fromInfo(info.administrative, ["suburb", "neighbourhood", "ward", "village"]);
-          area = hood || j.locality || j.city || j.principalSubdivision || "";
-          city = j.city || j.locality || j.principalSubdivision || j.countryName || "";
+          // OpenStreetMap has the richest neighbourhood data for Indian cities (runs in the browser).
+          try {
+            const j = await (await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lng}&zoom=16&addressdetails=1`, { headers: { Accept: "application/json" } })).json();
+            const a = j.address || {};
+            const clean = (v?: string) => (v ? v.replace(/\s+mandal$/i, "").trim() : "");
+            area = clean(a.neighbourhood || a.quarter || a.residential || a.hamlet || a.suburb || a.city_district || a.village);
+            city = a.city || a.town || a.municipality || a.state_district || a.county || "";
+          } catch { /* fall through to fallback */ }
+          if (!area) {
+            const j = await (await fetch(`https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${lat}&longitude=${lng}&localityLanguage=en`)).json();
+            area = j.locality || j.city || j.principalSubdivision || "";
+            city = city || j.city || j.principalSubdivision || j.countryName || "";
+          }
         } catch { /* keep coords */ }
         const next: Loc = { lng, lat, area, city, manual: false };
         setStatus("ok");
