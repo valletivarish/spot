@@ -1,9 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import Link from "next/link";
 import useSWR from "swr";
-import { ArrowLeft, Check, RotateCcw, AlertTriangle, ChevronDown } from "lucide-react";
+import { ArrowLeft, Check, RotateCcw, AlertTriangle, ChevronDown, Trash2, Plus, Braces, LayoutList } from "lucide-react";
 import { fetcher, apiSend } from "@/lib/client";
 import { SpotPin } from "@/components/ui/SpotPin";
 import { Button } from "@/components/ui/Button";
@@ -136,52 +136,183 @@ function Switch({ on, onClick }: { on: boolean; onClick: () => void }) {
   );
 }
 
+// ---- Structured (form) config editor ----
+type Json = string | number | boolean | null | Json[] | { [k: string]: Json };
+
+const humanize = (k: string) =>
+  k.replace(/([A-Z])/g, " $1").replace(/[_-]+/g, " ").replace(/^./, (c) => c.toUpperCase()).trim();
+
+function blankLike(sample: Json): Json {
+  if (typeof sample === "string") return "";
+  if (typeof sample === "number") return 0;
+  if (typeof sample === "boolean") return false;
+  if (Array.isArray(sample)) return [];
+  if (sample && typeof sample === "object") {
+    const o: { [k: string]: Json } = {};
+    for (const k of Object.keys(sample)) o[k] = blankLike((sample as Record<string, Json>)[k]);
+    return o;
+  }
+  return "";
+}
+
+function ValueEditor({ value, onChange, fieldKey }: { value: Json; onChange: (v: Json) => void; fieldKey?: string }) {
+  if (typeof value === "boolean") return <Switch on={value} onClick={() => onChange(!value)} />;
+  if (typeof value === "number")
+    return (
+      <input type="number" value={value}
+        onChange={(e) => onChange(e.target.value === "" ? 0 : Number(e.target.value))}
+        className="w-24 rounded-lg border border-line bg-surface px-2.5 py-1.5 text-sm font-semibold text-ink outline-none focus:border-coral" />
+    );
+  if (typeof value === "string") {
+    if (fieldKey && /colou?r/i.test(fieldKey))
+      return (
+        <span className="flex items-center gap-2">
+          <input type="color" value={/^#[0-9a-f]{6}$/i.test(value) ? value : "#000000"} onChange={(e) => onChange(e.target.value)}
+            className="size-8 cursor-pointer rounded-lg border border-line bg-surface p-0.5" />
+          <input value={value} onChange={(e) => onChange(e.target.value)}
+            className="w-24 rounded-lg border border-line bg-surface px-2.5 py-1.5 font-mono text-sm text-ink outline-none focus:border-coral" />
+        </span>
+      );
+    return value.length > 44 ? (
+      <textarea value={value} onChange={(e) => onChange(e.target.value)}
+        className="min-h-[58px] w-full rounded-lg border border-line bg-surface px-2.5 py-1.5 text-sm text-ink outline-none focus:border-coral" />
+    ) : (
+      <input value={value} onChange={(e) => onChange(e.target.value)}
+        className="w-full max-w-[240px] rounded-lg border border-line bg-surface px-2.5 py-1.5 text-sm text-ink outline-none focus:border-coral" />
+    );
+  }
+  if (Array.isArray(value)) return <ArrayEditor arr={value} onChange={onChange} />;
+  if (value && typeof value === "object") return <ObjectEditor obj={value as Record<string, Json>} onChange={onChange} />;
+  return <span className="text-xs text-ink-faint">—</span>;
+}
+
+const isComplex = (v: Json) =>
+  (Array.isArray(v) && v.length > 0 && typeof v[0] === "object" && v[0] !== null) ||
+  (!!v && typeof v === "object" && !Array.isArray(v));
+
+const HIDDEN_KEYS = new Set(["emoji"]); // vestigial data — app renders SVG glyph icons, never emoji
+
+function ObjectEditor({ obj, onChange, bare }: { obj: Record<string, Json>; onChange: (v: Json) => void; bare?: boolean }) {
+  return (
+    <div className={cn("space-y-2.5", !bare && "rounded-xl border border-line bg-paper p-3")}>
+      {Object.entries(obj).filter(([key]) => !HIDDEN_KEYS.has(key)).map(([key, v]) => {
+        const complex = isComplex(v);
+        return (
+          <div key={key} className={complex ? "" : "flex items-center justify-between gap-3"}>
+            <label className="shrink-0 text-[11px] font-bold uppercase tracking-wide text-ink-faint">{humanize(key)}</label>
+            <div className={complex ? "mt-1.5" : "shrink-0"}>
+              <ValueEditor value={v} fieldKey={key} onChange={(nv) => onChange({ ...obj, [key]: nv })} />
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+function ArrayEditor({ arr, onChange }: { arr: Json[]; onChange: (v: Json) => void }) {
+  const objItems = arr.length > 0 && typeof arr[0] === "object" && arr[0] !== null;
+  return (
+    <div className="space-y-2">
+      {arr.map((item, i) => (
+        <div key={i} className="flex items-start gap-2">
+          <div className="min-w-0 flex-1">
+            <ValueEditor value={item} onChange={(nv) => onChange(arr.map((x, j) => (j === i ? nv : x)))} />
+          </div>
+          <button onClick={() => onChange(arr.filter((_, j) => j !== i))} title="Remove"
+            className="mt-1 grid size-7 shrink-0 place-items-center rounded-lg bg-surface-2 text-ink-faint hover:text-coral-ink">
+            <Trash2 size={14} />
+          </button>
+        </div>
+      ))}
+      <button onClick={() => onChange([...arr, blankLike(arr[0] ?? "")])}
+        className="flex items-center gap-1 rounded-lg border border-dashed border-line-strong px-2.5 py-1.5 text-xs font-bold text-ink-soft hover:border-coral hover:text-coral">
+        <Plus size={13} /> Add {objItems ? "item" : "value"}
+      </button>
+    </div>
+  );
+}
+
 function ConfigTab() {
   const [ns, setNs] = useState<(typeof NS)[number]>("categories");
-  const { data, mutate } = useSWR<{ data: unknown; version: number; overridden: boolean }>(`/api/founder/config?ns=${ns}`, fetcher);
-  const [text, setText] = useState<string | null>(null);
+  const { data, mutate } = useSWR<{ data: Json; version: number; overridden: boolean }>(`/api/founder/config?ns=${ns}`, fetcher);
+  const [draft, setDraft] = useState<Json | null>(null);
+  const [mode, setMode] = useState<"form" | "json">("form");
+  const [jsonText, setJsonText] = useState("");
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
 
-  const current = text ?? (data ? JSON.stringify(data.data, null, 2) : "");
+  // Reset draft when switching namespace; (re)hydrate from server when there's no local draft.
+  useEffect(() => { setDraft(null); setMsg(null); }, [ns]);
+  useEffect(() => {
+    if (draft === null && data) {
+      const clone = JSON.parse(JSON.stringify(data.data)) as Json;
+      setDraft(clone);
+      setJsonText(JSON.stringify(data.data, null, 2));
+    }
+  }, [data, draft]);
 
   async function save() {
     setMsg(null);
-    let parsed: unknown;
-    try { parsed = JSON.parse(current); } catch { setMsg({ ok: false, text: "Not valid JSON" }); return; }
+    let payload: Json | null = draft;
+    if (mode === "json") {
+      try { payload = JSON.parse(jsonText); } catch { setMsg({ ok: false, text: "Not valid JSON — fix it before saving" }); return; }
+    }
     try {
-      const r = await apiSend<{ version: number }>("/api/founder/config", "PUT", { ns, data: parsed });
-      setMsg({ ok: true, text: `Saved as v${r.version}. Live now.` });
-      setText(null); mutate();
+      const r = await apiSend<{ version: number }>("/api/founder/config", "PUT", { ns, data: payload });
+      setMsg({ ok: true, text: `Saved as v${r.version}. Live across the app now.` });
+      setDraft(null); mutate();
     } catch (e) { setMsg({ ok: false, text: (e as Error).message }); }
   }
   async function reset() {
     await apiSend("/api/founder/config", "PUT", { ns, reset: true });
-    setText(null); setMsg({ ok: true, text: "Reset to default." }); mutate();
+    setDraft(null); setMsg({ ok: true, text: "Reset to default." }); mutate();
+  }
+  function toJson() { setJsonText(JSON.stringify(draft ?? null, null, 2)); setMode("json"); setMsg(null); }
+  function toForm() {
+    try { setDraft(JSON.parse(jsonText)); setMode("form"); setMsg(null); }
+    catch { setMsg({ ok: false, text: "Fix the JSON before switching back to form" }); }
   }
 
   return (
     <div className="px-4 pb-10">
       <div className="no-scrollbar mb-3 flex gap-2 overflow-x-auto">
         {NS.map((n) => (
-          <button key={n} onClick={() => { setNs(n); setText(null); setMsg(null); }}
+          <button key={n} onClick={() => setNs(n)}
             className={cn("shrink-0 rounded-full px-3 py-1.5 text-sm font-semibold", ns === n ? "bg-coral text-white" : "bg-surface-2 text-ink-soft")}>{n}</button>
         ))}
       </div>
 
-      <div className="mb-2 flex items-center gap-2 text-xs">
-        {data?.overridden ? <span className="rounded bg-dusk-soft px-2 py-0.5 font-bold text-dusk">overridden · v{data.version}</span> : <span className="rounded bg-surface-2 px-2 py-0.5 font-bold text-ink-faint">default</span>}
-        <span className="text-ink-faint">Edit JSON → Save. Server reads this everywhere (no deploy).</span>
+      <div className="mb-3 flex items-center justify-between gap-2 text-xs">
+        <div className="flex items-center gap-2">
+          {data?.overridden
+            ? <span className="rounded bg-dusk-soft px-2 py-0.5 font-bold text-dusk">overridden · v{data.version}</span>
+            : <span className="rounded bg-surface-2 px-2 py-0.5 font-bold text-ink-faint">default</span>}
+          <span className="text-ink-faint">Edits apply everywhere — no deploy.</span>
+        </div>
+        <button onClick={mode === "form" ? toJson : toForm}
+          className="flex shrink-0 items-center gap-1 rounded-full border border-line-strong px-2.5 py-1 font-bold text-ink-soft">
+          {mode === "form" ? <><Braces size={13} /> Raw JSON</> : <><LayoutList size={13} /> Form</>}
+        </button>
       </div>
 
-      <textarea
-        value={current}
-        onChange={(e) => setText(e.target.value)}
-        spellCheck={false}
-        className="h-[46vh] w-full rounded-2xl border border-line-strong bg-surface p-3 font-mono text-xs leading-relaxed text-ink outline-none focus:border-coral"
-      />
+      {mode === "json" ? (
+        <textarea value={jsonText} onChange={(e) => setJsonText(e.target.value)} spellCheck={false}
+          className="h-[46vh] w-full rounded-2xl border border-line-strong bg-surface p-3 font-mono text-xs leading-relaxed text-ink outline-none focus:border-coral" />
+      ) : draft === null ? (
+        <div className="space-y-2">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-20 w-full" />)}</div>
+      ) : Array.isArray(draft) ? (
+        <ValueEditor value={draft} onChange={setDraft} />
+      ) : draft && typeof draft === "object" ? (
+        <div className="rounded-2xl border border-line bg-surface p-3.5">
+          <ObjectEditor obj={draft as Record<string, Json>} onChange={setDraft} bare />
+        </div>
+      ) : (
+        <div className="rounded-2xl border border-line bg-surface p-3.5"><ValueEditor value={draft} onChange={setDraft} /></div>
+      )}
+
       {msg && <p className={cn("mt-2 text-sm font-semibold", msg.ok ? "text-green-ink" : "text-coral-ink")}>{msg.text}</p>}
       <div className="mt-3 flex gap-2">
-        <Button onClick={save}><Check size={16} /> Save & apply</Button>
+        <Button onClick={save}><Check size={16} /> Save &amp; apply</Button>
         <Button variant="secondary" onClick={reset}><RotateCcw size={16} /> Reset</Button>
       </div>
     </div>
