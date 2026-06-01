@@ -1,33 +1,32 @@
 "use client";
 
 import Link from "next/link";
-import { Sparkles, Bell } from "lucide-react";
+import { Sparkles, Bell, MapPin, ChevronDown, Loader2 } from "lucide-react";
 import { useApp, useFlag } from "./AppContext";
+import { useLocation } from "./LocationContext";
 import { Avatar } from "@/components/ui/Avatar";
-import { SpotPin } from "@/components/ui/SpotPin";
 
-export function AppHeader({ title, subtitle }: { title?: string; subtitle?: string }) {
+/** Zomato-style header: live location front and centre; page name is the eyebrow. */
+export function AppHeader({ title }: { title?: string; subtitle?: string }) {
   const { user } = useApp();
   const scout = useFlag("scout");
+  const { loc, status, setOpen } = useLocation();
+  const where = loc?.area || loc?.city || (status === "detecting" ? "Detecting…" : "Set location");
 
   return (
-    <header className="sticky top-0 z-30 flex items-center gap-3 border-b border-line bg-paper/85 px-4 py-3 backdrop-blur-xl">
+    <header className="sticky top-0 z-30 flex items-center gap-2.5 border-b border-line bg-paper/85 px-4 py-2.5 backdrop-blur-xl">
       <Link href="/profile" aria-label="Profile">
         <Avatar name={user?.name ?? "?"} seed={user?.avatarSeed} size={38} />
       </Link>
-      <div className="min-w-0 flex-1">
-        {title ? (
-          <>
-            <h1 className="font-display text-xl font-extrabold leading-tight text-ink">{title}</h1>
-            {subtitle && <p className="text-xs text-ink-soft">{subtitle}</p>}
-          </>
-        ) : (
-          <span className="flex items-center gap-1.5">
-            <SpotPin size={20} />
-            <span className="font-display text-lg font-extrabold text-ink">Spot</span>
-          </span>
-        )}
-      </div>
+      <button onClick={() => setOpen(true)} className="min-w-0 flex-1 text-left">
+        <span className="flex items-center gap-0.5 text-[10px] font-bold uppercase tracking-wide text-ink-faint">
+          {title ?? "Location"} <ChevronDown size={11} />
+        </span>
+        <span className="flex items-center gap-1 font-display text-[17px] font-extrabold leading-tight text-ink">
+          {status === "detecting" && !loc ? <Loader2 size={14} className="animate-spin text-coral" /> : <MapPin size={15} className="shrink-0 text-coral" />}
+          <span className="line-clamp-1">{where}</span>
+        </span>
+      </button>
       {scout && (
         <Link href="/scout" className="grid size-10 place-items-center rounded-full bg-surface-2 text-coral" aria-label="Scout">
           <Sparkles size={19} />

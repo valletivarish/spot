@@ -6,6 +6,7 @@ import useSWR from "swr";
 import { ChevronRight } from "lucide-react";
 import { fetcher } from "@/lib/client";
 import { useApp } from "@/components/app/AppContext";
+import { useLocation } from "@/components/app/LocationContext";
 import { DEFAULT_CATEGORIES, COPY } from "@/lib/config";
 import type { ActivityDTO, VibeDTO, PostDTO } from "@/lib/dto";
 import { AppHeader } from "@/components/app/AppHeader";
@@ -19,15 +20,18 @@ import { Button } from "@/components/ui/Button";
 
 const catOf = (id: string) => DEFAULT_CATEGORIES.find((c) => c.id === id);
 const greeting = () => {
-  const h = new Date().getHours();
+  // Fixed timezone so server + client agree (avoids hydration mismatch).
+  const h = Number(new Intl.DateTimeFormat("en-US", { hour: "numeric", hour12: false, timeZone: "Asia/Kolkata" }).format(new Date())) % 24;
   return h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening";
 };
 
 export default function Home() {
   const { user } = useApp();
+  const { loc } = useLocation();
   const [scope, setScope] = useState<"nearby" | "following" | "latest">("nearby");
 
-  const { data: actData } = useSWR<{ activities: ActivityDTO[] }>("/api/activities?time=week&sort=soonest&radius=25", fetcher);
+  const geoQ = loc?.lng ? `&lng=${loc.lng}&lat=${loc.lat}` : "";
+  const { data: actData } = useSWR<{ activities: ActivityDTO[] }>(`/api/activities?time=week&sort=soonest&radius=25${geoQ}`, fetcher);
   const { data: vibeData } = useSWR<{ vibes: VibeDTO[] }>("/api/vibes", fetcher);
   const { data: postData } = useSWR<{ posts: PostDTO[] }>(`/api/posts?scope=${scope}`, fetcher);
 
@@ -43,7 +47,7 @@ export default function Home() {
         <h1 className="font-display text-2xl font-extrabold leading-tight text-ink">
           {greeting()}, {user?.name?.split(" ")[0] ?? "there"} 👋
         </h1>
-        <p className="text-sm text-ink-soft">Here&apos;s what&apos;s happening in {user?.neighborhood ?? "your area"}.</p>
+        <p className="text-sm text-ink-soft">Here&apos;s what&apos;s happening in {loc?.area || loc?.city || user?.neighborhood || "your area"}.</p>
       </div>
 
       <VibeRail vibes={vibes} />

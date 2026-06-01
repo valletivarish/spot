@@ -2,7 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Bricolage_Grotesque, Hanken_Grotesk } from "next/font/google";
 import { GeistMono } from "geist/font/mono";
 import "./globals.css";
-import Script from "next/script";
+import { ThemeInit } from "@/components/app/ThemeInit";
 
 const display = Bricolage_Grotesque({
   subsets: ["latin"],
@@ -35,8 +35,6 @@ export const viewport: Viewport = {
   maximumScale: 1,
 };
 
-const themeInit = `(function(){try{var t=localStorage.getItem('spot-theme');if(t==='dark'){document.documentElement.classList.add('dark')}}catch(e){}})();`;
-
 export default function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
@@ -46,12 +44,8 @@ export default function RootLayout({
       className={`${display.variable} ${sans.variable} ${GeistMono.variable}`}
       suppressHydrationWarning
     >
-      <head>
-        <Script id="spot-theme" strategy="beforeInteractive">
-          {themeInit}
-        </Script>
-      </head>
       <body className="min-h-dvh">
+        <ThemeInit />
         <div className="relative z-10 mx-auto flex min-h-dvh w-full max-w-[480px] flex-col bg-paper shadow-[0_0_60px_rgba(26,23,20,0.06)]">
           {children}
         </div>

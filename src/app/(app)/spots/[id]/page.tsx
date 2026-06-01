@@ -4,17 +4,22 @@ import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import useSWR from "swr";
 import { useState } from "react";
-import { ArrowLeft, MapPin, Clock, CalendarDays, Repeat, Venus, Users, Loader2, ChevronRight } from "lucide-react";
+import {
+  ArrowLeft, MapPin, Clock, CalendarDays, Repeat, Venus, Users, Loader2,
+  ChevronRight, Share2, Navigation, MessageCircle, Check, Hourglass,
+} from "lucide-react";
 import { fetcher, apiPost } from "@/lib/client";
 import { DEFAULT_CATEGORIES } from "@/lib/config";
 import type { ActivityDTO } from "@/lib/dto";
 import { CategoryCover } from "@/components/ui/CategoryCover";
 import { SpotsLeft } from "@/components/ui/SpotsLeft";
-import { Avatar, AvatarStack } from "@/components/ui/Avatar";
+import { Avatar } from "@/components/ui/Avatar";
 import { Tag } from "@/components/ui/Tag";
 import { Button } from "@/components/ui/Button";
 import { Skeleton } from "@/components/ui/Skeleton";
-import { formatDay, formatTimeRange } from "@/lib/utils";
+import { ActivityCard } from "@/components/ActivityCard";
+import { MapView } from "@/components/MapView";
+import { formatDay, formatTimeRange, relativeTime } from "@/lib/utils";
 
 const catOf = (id: string) => DEFAULT_CATEGORIES.find((c) => c.id === id);
 
@@ -23,7 +28,13 @@ export default function SpotDetail() {
   const router = useRouter();
   const { data, mutate, isLoading } = useSWR<{ activity: ActivityDTO }>(`/api/activities/${id}`, fetcher);
   const [busy, setBusy] = useState(false);
+  const [copied, setCopied] = useState(false);
   const a = data?.activity;
+
+  const { data: similar } = useSWR<{ activities: ActivityDTO[] }>(
+    a ? `/api/activities?category=${a.category}&time=any&radius=50` : null,
+    fetcher
+  );
 
   async function rsvp(next: "in" | "out") {
     setBusy(true);
@@ -33,12 +44,17 @@ export default function SpotDetail() {
     } catch { /* ignore */ } finally { setBusy(false); }
   }
 
+  async function share() {
+    const url = typeof window !== "undefined" ? window.location.href : "";
+    if (navigator.share) { try { await navigator.share({ title: a?.title, url }); } catch { /* cancelled */ } }
+    else { try { await navigator.clipboard.writeText(url); setCopied(true); setTimeout(() => setCopied(false), 1800); } catch { /* ignore */ } }
+  }
+
   if (isLoading || !a) {
     return (
       <div className="p-4">
         <Skeleton className="h-44 w-full" />
-        <Skeleton className="mt-4 h-6 w-2/3" />
-        <Skeleton className="mt-2 h-4 w-1/2" />
+        <Skeleton className="mt-4 h-6 w-2/3" /><Skeleton className="mt-2 h-4 w-1/2" />
       </div>
     );
   }
@@ -47,15 +63,21 @@ export default function SpotDetail() {
   const day = formatDay(a.startAt);
   const status = a.myStatus;
   const full = a.spotsLeft === 0 && status !== "in";
+  const hasGeo = a.lng != null && a.lat != null;
+  const mapsUrl = hasGeo ? `https://www.google.com/maps/dir/?api=1&destination=${a.lat},${a.lng}` : null;
+  const others = (similar?.activities ?? []).filter((x) => x.id !== a.id).slice(0, 3);
 
   return (
-    <div className="pb-8">
+    <div className="pb-10">
       <div className="relative">
         <CategoryCover color={cat?.color ?? "#FF5A3C"} emoji={cat?.emoji ?? "📍"} className="h-44 w-full" rounded="rounded-none" />
         <button onClick={() => router.back()} className="absolute left-3 top-3 grid size-10 place-items-center rounded-full bg-paper/80 text-ink backdrop-blur">
           <ArrowLeft size={20} />
         </button>
-        <div className="absolute bottom-3 left-4 flex gap-1.5">
+        <button onClick={share} className="absolute right-3 top-3 grid size-10 place-items-center rounded-full bg-paper/80 text-ink backdrop-blur">
+          {copied ? <Check size={18} className="text-green" /> : <Share2 size={18} />}
+        </button>
+        <div className="absolute bottom-3 left-4 flex flex-wrap gap-1.5">
           {cat && <Tag tone="ink">{cat.emoji} {cat.label}</Tag>}
           {a.recurrence !== "none" && <Tag tone="dusk" icon={<Repeat size={11} />}>{a.recurrence}</Tag>}
           {a.womenOnly && <Tag tone="coral" icon={<Venus size={11} />}>women only</Tag>}
@@ -68,57 +90,98 @@ export default function SpotDetail() {
         {a.organizer && (
           <Link href={`/u/${a.organizer.username}`} className="mt-3 flex items-center gap-2.5">
             <Avatar name={a.organizer.name} seed={a.organizer.avatarSeed} size={40} verified={a.organizer.verification !== "none"} />
-            <div>
+            <div className="flex-1">
               <p className="text-sm font-bold text-ink">Hosted by {a.organizer.name}</p>
               <p className="text-xs text-ink-soft">★ {a.organizer.hostRating || "new"} · {a.organizer.organized} hosted</p>
             </div>
+            <ChevronRight size={18} className="text-ink-faint" />
           </Link>
         )}
 
-        <div className="mt-4 space-y-2.5 rounded-2xl border border-line bg-surface p-4">
+        {/* Countdown */}
+        <div className="mt-4 flex items-center gap-2 rounded-2xl bg-coral-soft px-4 py-2.5 text-sm font-bold text-coral-ink">
+          <Hourglass size={16} /> Starts {relativeTime(a.startAt)}
+        </div>
+
+        <div className="mt-3 space-y-2.5 rounded-2xl border border-line bg-surface p-4">
           <Row icon={<CalendarDays size={17} className="text-coral" />}>{day.dow}, {day.day} {day.mon}</Row>
           <Row icon={<Clock size={17} className="text-coral" />}>{formatTimeRange(a.startAt, a.durationMins)} · {a.durationMins} min</Row>
-          <Row icon={<MapPin size={17} className="text-coral" />}>{a.venueName ?? a.neighborhood}{a.distanceKm != null ? ` · ${a.distanceKm.toFixed(1)} km` : ""}</Row>
+          <Row icon={<MapPin size={17} className="text-coral" />}>{a.venueName ?? a.neighborhood}{a.distanceKm != null && a.distanceKm < 100 ? ` · ${a.distanceKm.toFixed(1)} km` : ""}</Row>
           {a.skillLevel && <Row icon={<Users size={17} className="text-coral" />}>{a.skillLevel} · {a.access}</Row>}
         </div>
 
+        {/* Map + directions */}
+        {hasGeo && (
+          <div className="mt-3 overflow-hidden rounded-2xl border border-line">
+            <div className="h-44 w-full">
+              <MapView activities={[a]} center={[a.lng!, a.lat!]} />
+            </div>
+            <a href={mapsUrl!} target="_blank" rel="noopener noreferrer"
+              className="flex items-center justify-center gap-2 border-t border-line bg-surface py-3 text-sm font-bold text-coral">
+              <Navigation size={16} /> Get directions in Google Maps
+            </a>
+          </div>
+        )}
+
         {a.description && <p className="mt-4 whitespace-pre-wrap text-[15px] leading-relaxed text-ink-soft">{a.description}</p>}
 
+        {/* Who's in */}
         <div className="mt-5">
           <div className="mb-2 flex items-center justify-between">
             <h2 className="font-display text-base font-bold text-ink">Who&apos;s in</h2>
             <span className="text-sm font-semibold text-ink-soft">{a.going}/{a.capacity}</span>
           </div>
-          <div className="flex items-center gap-3">
-            {a.attendees && a.attendees.length > 0 && (
-              <AvatarStack people={a.attendees.map((u) => ({ name: u.name, seed: u.avatarSeed }))} max={6} size={36} />
-            )}
-            <SpotsLeft capacity={a.capacity} going={a.going} />
-          </div>
+          <SpotsLeft capacity={a.capacity} going={a.going} className="mb-3" />
+          {a.attendees && a.attendees.length > 0 && (
+            <div className="no-scrollbar flex gap-3 overflow-x-auto pb-1">
+              {a.attendees.map((u) => (
+                <Link key={u.id} href={`/u/${u.username}`} className="flex w-14 shrink-0 flex-col items-center gap-1">
+                  <Avatar name={u.name} seed={u.avatarSeed} size={46} verified={u.verification !== "none"} />
+                  <span className="line-clamp-1 text-[11px] font-medium text-ink-soft">{u.name.split(" ")[0]}</span>
+                </Link>
+              ))}
+            </div>
+          )}
         </div>
 
-        {a.groupId && (
-          <Link href={`/groups`} className="mt-4 flex items-center justify-between rounded-2xl border border-line bg-surface-2 px-4 py-3">
-            <span className="flex items-center gap-2 text-sm font-semibold text-ink"><Repeat size={16} className="text-dusk" /> Part of a recurring group</span>
-            <ChevronRight size={18} className="text-ink-faint" />
-          </Link>
-        )}
-
-        <div className="mt-6">
+        {/* Actions */}
+        <div className="mt-6 flex gap-2">
           {status === "in" ? (
             <Button variant="green" block size="lg" disabled={busy} onClick={() => rsvp("out")}>
-              {busy ? <Loader2 className="animate-spin" size={20} /> : "You're in ✓  ·  tap to leave"}
+              {busy ? <Loader2 className="animate-spin" size={20} /> : "You're in ✓"}
             </Button>
           ) : status === "waitlist" ? (
             <Button variant="secondary" block size="lg" disabled={busy} onClick={() => rsvp("out")}>
-              {busy ? <Loader2 className="animate-spin" size={20} /> : "On the waitlist · leave"}
+              {busy ? <Loader2 className="animate-spin" size={20} /> : "On waitlist · leave"}
             </Button>
           ) : (
             <Button block size="lg" disabled={busy} onClick={() => rsvp("in")}>
               {busy ? <Loader2 className="animate-spin" size={20} /> : full ? "Join waitlist" : "I'm in"}
             </Button>
           )}
+          {status === "in" && (
+            <Link href={`/chats/activity_${a.id}`} className="grid size-14 shrink-0 place-items-center rounded-full bg-surface-2 text-ink">
+              <MessageCircle size={22} />
+            </Link>
+          )}
         </div>
+
+        {a.groupId && (
+          <Link href="/groups" className="mt-4 flex items-center justify-between rounded-2xl border border-line bg-surface-2 px-4 py-3">
+            <span className="flex items-center gap-2 text-sm font-semibold text-ink"><Repeat size={16} className="text-dusk" /> Part of a recurring group — meet every week</span>
+            <ChevronRight size={18} className="text-ink-faint" />
+          </Link>
+        )}
+
+        {/* Similar nearby */}
+        {others.length > 0 && (
+          <div className="mt-7">
+            <h2 className="mb-2 font-display text-base font-bold text-ink">More {cat?.label ?? "spots"} nearby</h2>
+            <div className="space-y-3">
+              {others.map((o) => <ActivityCard key={o.id} activity={o} category={catOf(o.category)} />)}
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );
@@ -127,8 +190,7 @@ export default function SpotDetail() {
 function Row({ icon, children }: { icon: React.ReactNode; children: React.ReactNode }) {
   return (
     <div className="flex items-center gap-2.5 text-[15px] font-medium text-ink">
-      {icon}
-      <span>{children}</span>
+      {icon}<span>{children}</span>
     </div>
   );
 }

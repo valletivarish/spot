@@ -6,6 +6,7 @@ import useSWR from "swr";
 import { List, Map as MapIcon, SlidersHorizontal, Venus, Megaphone, MapPin } from "lucide-react";
 import { fetcher } from "@/lib/client";
 import { useApp, useFlag } from "@/components/app/AppContext";
+import { useLocation } from "@/components/app/LocationContext";
 import { DEFAULT_CATEGORIES } from "@/lib/config";
 import { NEIGHBORHOODS } from "@/lib/geo";
 import type { ActivityDTO } from "@/lib/dto";
@@ -28,6 +29,7 @@ const TIMES = [
 
 export default function SpotsPage() {
   const { user } = useApp();
+  const { loc } = useLocation();
   const mapEnabled = useFlag("spots.map");
   const womenFlag = useFlag("safety.womenOnly");
   const promotedOn = useFlag("ads.promotedSpots");
@@ -46,14 +48,17 @@ export default function SpotsPage() {
   if (cat) qs.set("category", cat);
   if (women) qs.set("womenOnly", "true");
   if (radius) qs.set("radius", String(radius));
+  if (loc?.lng) { qs.set("lng", String(loc.lng)); qs.set("lat", String(loc.lat)); }
   const { data } = useSWR<{ activities: ActivityDTO[] }>(`/api/activities?${qs}`, fetcher);
   const activities = data?.activities;
 
-  const center = (NEIGHBORHOODS.find((n) => n.name === user?.neighborhood)?.center) as [number, number] | undefined;
+  const center = (loc?.lng
+    ? [loc.lng, loc.lat]
+    : NEIGHBORHOODS.find((n) => n.name === user?.neighborhood)?.center) as [number, number] | undefined;
 
   return (
     <div className="flex h-[calc(100dvh-0px)] flex-col">
-      <AppHeader title="Spots" subtitle={`Near ${user?.neighborhood ?? "you"}`} />
+      <AppHeader title="Spots" subtitle={`Near ${loc?.area || loc?.city || user?.neighborhood || "you"}`} />
 
       {/* Category chips */}
       <div className="no-scrollbar flex gap-2 overflow-x-auto px-4 py-2.5">

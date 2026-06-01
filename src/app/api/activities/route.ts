@@ -31,12 +31,15 @@ export async function GET(req: Request) {
   const ids = [...docs.flatMap((a) => a.rsvps?.map((r) => r.userId) ?? []), ...docs.map((a) => a.organizerId)];
   const um = await userMapFor(ids);
 
-  const viewerLoc = viewer?.location ?? pointFor(q.get("nb") ?? undefined);
+  // Prefer live coords from the query (current location), then stored, then nb centroid.
+  const qLng = q.get("lng"), qLat = q.get("lat");
+  const viewerLoc =
+    qLng && qLat
+      ? { type: "Point" as const, coordinates: [Number(qLng), Number(qLat)] as [number, number] }
+      : viewer?.location ?? pointFor(q.get("nb") ?? undefined);
   let dtos = docs.map((a) => {
     const dto = activityDTO(a, um, viewer);
-    if (dto.distanceKm === undefined && a.location) {
-      dto.distanceKm = distanceKm(viewerLoc.coordinates, a.location.coordinates);
-    }
+    if (a.location) dto.distanceKm = distanceKm(viewerLoc.coordinates, a.location.coordinates);
     return dto;
   });
 

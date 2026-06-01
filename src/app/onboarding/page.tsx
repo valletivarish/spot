@@ -1,9 +1,9 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
-import { ArrowRight, Loader2 } from "lucide-react";
+import { ArrowRight, Loader2, MapPin } from "lucide-react";
 import { DEFAULT_CATEGORIES, COPY } from "@/lib/config";
 import { apiPost } from "@/lib/client";
 import { Button } from "@/components/ui/Button";
@@ -24,36 +24,7 @@ export default function Onboarding() {
   // profile
   const [name, setName] = useState("");
   const [gender, setGender] = useState<"female" | "male" | "nonbinary">("female");
-  const [area, setArea] = useState("");
-  const [city, setCity] = useState("");
   const [interests, setInterests] = useState<string[]>([]);
-  const [coords, setCoords] = useState<{ lng: number; lat: number } | null>(null);
-  const [geo, setGeo] = useState<"idle" | "detecting" | "ok" | "denied">("idle");
-
-  // Detect the user's real location and reverse-geocode it — no fixed list,
-  // works anywhere (Hyderabad, Bengaluru, …). Fields stay editable.
-  useEffect(() => {
-    if (typeof navigator === "undefined" || !navigator.geolocation) return;
-    setGeo("detecting");
-    navigator.geolocation.getCurrentPosition(
-      async (pos) => {
-        const lng = pos.coords.longitude;
-        const lat = pos.coords.latitude;
-        setCoords({ lng, lat });
-        try {
-          const r = await fetch(`https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${lat}&longitude=${lng}&localityLanguage=en`);
-          const j = await r.json();
-          setArea(j.locality || j.city || j.principalSubdivision || "");
-          setCity(j.city || j.principalSubdivision || j.countryName || "");
-        } catch {
-          /* keep coords; user can type their area */
-        }
-        setGeo("ok");
-      },
-      () => setGeo("denied"),
-      { enableHighAccuracy: true, timeout: 8000, maximumAge: 60000 }
-    );
-  }, []);
 
   async function requestOtp() {
     setErr(null); setBusy(true);
@@ -77,7 +48,7 @@ export default function Onboarding() {
     setErr(null); setBusy(true);
     try {
       const skills = interests.map((c) => ({ category: c, level: "all-levels" }));
-      await apiPost("/api/auth/onboard", { phone, name, gender, neighborhood: area, city, interests, skills, lng: coords?.lng, lat: coords?.lat });
+      await apiPost("/api/auth/onboard", { phone, name, gender, interests, skills });
       router.push("/"); router.refresh();
     } catch (e) { setErr((e as Error).message); } finally { setBusy(false); }
   }
@@ -162,20 +133,9 @@ export default function Onboarding() {
                   ))}
                 </div>
               </div>
-              <div>
-                <div className="flex items-center justify-between">
-                  <label className="text-sm font-bold text-ink">Where are you?</label>
-                  {geo === "detecting" && <span className="text-xs font-semibold text-ink-faint">📍 detecting…</span>}
-                  {geo === "ok" && <span className="text-xs font-semibold text-green-ink">📍 detected</span>}
-                  {geo === "denied" && <span className="text-xs font-semibold text-ink-faint">type your area</span>}
-                </div>
-                <div className="mt-1.5 space-y-2">
-                  <input value={area} onChange={(e) => setArea(e.target.value)} placeholder="Your area / locality"
-                    className="w-full rounded-2xl border border-line-strong bg-surface px-4 py-3 font-semibold text-ink outline-none focus:border-coral" />
-                  <input value={city} onChange={(e) => setCity(e.target.value)} placeholder="City"
-                    className="w-full rounded-2xl border border-line-strong bg-surface px-4 py-3 font-semibold text-ink outline-none focus:border-coral" />
-                </div>
-                <p className="mt-1 text-xs text-ink-faint">We use this to find people &amp; plans within a few km. Edit if it&apos;s off.</p>
+              <div className="flex items-center gap-2.5 rounded-2xl bg-surface-2 px-4 py-3 text-sm text-ink-soft">
+                <MapPin size={18} className="shrink-0 text-coral" />
+                We&apos;ll detect your location to show plans nearby — change it anytime from the home screen.
               </div>
               <div>
                 <label className="text-sm font-bold text-ink">What do you want to do? <span className="text-ink-faint">({interests.length})</span></label>

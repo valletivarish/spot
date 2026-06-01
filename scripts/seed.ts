@@ -244,8 +244,11 @@ async function main() {
   ].map((b) => ({ _id: new ObjectId(), name: b.name, category: b.category, neighborhood: b.nb, city: b.city, ownerId: undefined, verified: b.tier !== "free", photoSeed: slug(b.name), subscriptionTier: b.tier, createdAt: ago(rand(40000)) }));
   await d.collection("businesses").insertMany(businesses);
 
-  // Flags (control plane)
-  await d.collection("flags").insertMany(FLAG_DEFS.map((f) => ({ _id: new ObjectId(), key: f.key, label: f.label, description: f.description, group: f.group, klass: f.klass, defaultEnabled: f.defaultEnabled, rules: [], updatedAt: new Date() })));
+  // Flags (control plane). LOCAL DEV: light up the long-vision layer too
+  // (marketing / monetization / verticals / ai / growth / i18n) so those
+  // surfaces are visible while building. Shipped defaults stay OFF in code.
+  const LONGVISION = new Set(["marketing", "monetization", "verticals", "ai", "growth", "i18n"]);
+  await d.collection("flags").insertMany(FLAG_DEFS.map((f) => ({ _id: new ObjectId(), key: f.key, label: f.label, description: f.description, group: f.group, klass: f.klass, defaultEnabled: LONGVISION.has(f.group) ? true : f.defaultEnabled, rules: [], updatedAt: new Date() })));
 
   // Indexes
   await d.collection("users").createIndex({ phone: 1 }, { unique: true });
