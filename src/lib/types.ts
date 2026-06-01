@@ -84,6 +84,7 @@ export interface Rsvp {
   status: RsvpStatus;
   at: Date;
   plusOnes?: number;
+  showed?: boolean; // host-marked attendance (no-show accountability)
 }
 
 export type Recurrence = "none" | "weekly" | "biweekly" | "monthly";

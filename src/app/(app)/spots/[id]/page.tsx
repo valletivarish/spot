@@ -21,6 +21,8 @@ import { ActivityCard } from "@/components/ActivityCard";
 import { MapView } from "@/components/MapView";
 import { ShareSheet } from "@/components/ShareSheet";
 import { CategoryIcon } from "@/components/ui/CategoryIcon";
+import { useApp } from "@/components/app/AppContext";
+import { HostTools } from "@/components/HostTools";
 import { formatDay, formatTimeRange, relativeTime } from "@/lib/utils";
 
 const catOf = (id: string) => DEFAULT_CATEGORIES.find((c) => c.id === id);
@@ -28,6 +30,7 @@ const catOf = (id: string) => DEFAULT_CATEGORIES.find((c) => c.id === id);
 export default function SpotDetail() {
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
+  const { user } = useApp();
   const { data, mutate, isLoading } = useSWR<{ activity: ActivityDTO }>(`/api/activities/${id}`, fetcher);
   const [busy, setBusy] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
@@ -88,7 +91,7 @@ export default function SpotDetail() {
             <Avatar name={a.organizer.name} seed={a.organizer.avatarSeed} size={40} verified={a.organizer.verification !== "none"} />
             <div className="flex-1">
               <p className="text-sm font-bold text-ink">Hosted by {a.organizer.name}</p>
-              <p className="text-xs text-ink-soft">★ {a.organizer.hostRating || "new"} · {a.organizer.organized} hosted</p>
+              <p className="text-xs text-ink-soft">★ {a.organizer.hostRating || "new"} · {a.organizer.organized} hosted · {a.organizer.attended ? Math.round((a.organizer.attended / (a.organizer.attended + (a.organizer.noShows ?? 0))) * 100) : 100}% show-up</p>
             </div>
             <ChevronRight size={18} className="text-ink-faint" />
           </Link>
@@ -201,6 +204,8 @@ export default function SpotDetail() {
             <ChevronRight size={18} className="text-ink-faint" />
           </Link>
         )}
+
+        {user?.id === a.organizerId && <HostTools activity={a} onChange={() => mutate()} />}
 
         {/* Similar nearby */}
         {others.length > 0 && (

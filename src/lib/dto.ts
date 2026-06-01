@@ -17,6 +17,7 @@ export interface UserDTO {
   verification: string;
   attended: number;
   organized: number;
+  noShows?: number;
   hostRating: number;
   ratingCount: number;
   badges: string[];

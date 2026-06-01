@@ -29,6 +29,7 @@ export function userDTO(u: User): UserDTO {
     verification: u.verification,
     attended: u.attended ?? 0,
     organized: u.organized ?? 0,
+    noShows: u.noShows ?? 0,
     hostRating: Math.round((u.hostRating ?? 0) * 10) / 10,
     ratingCount: u.ratingCount ?? 0,
     badges: u.badges ?? [],
