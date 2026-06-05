@@ -124,6 +124,14 @@
   0%, 100% { opacity: 1; }
   50% { opacity: 0.5; }
 }
+/* Location "ping" ring, used on empty states and the brand pin. On-brand depth
+   without a gradient. */
+@keyframes ping-ring {
+  0% { transform: scale(0.85); opacity: 0.6; }
+  100% { transform: scale(1.7); opacity: 0; }
+}
+.ping-ring { animation: ping-ring 2.6s var(--ease-out) infinite; }
+.ping-ring-2 { animation: ping-ring 2.6s var(--ease-out) infinite; animation-delay: 1.3s; }
 
 * { border-color: var(--line); }
 
