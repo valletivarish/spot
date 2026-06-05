@@ -449,7 +449,8 @@ export interface Segment {
 
 export type CampaignType =
   | "launch" | "festival" | "weekend_brunch" | "ipl" | "winback"
-  | "review_drive" | "menu_spotlight" | "whatsapp_broadcast" | "gbp_post" | "influencer";
+  | "review_drive" | "menu_spotlight" | "whatsapp_broadcast" | "gbp_post" | "influencer"
+  | "first_visit" | "membership" | "off_peak";
 
 export interface Campaign {
   _id?: Id;

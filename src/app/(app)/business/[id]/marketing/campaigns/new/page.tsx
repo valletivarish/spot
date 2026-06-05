@@ -17,7 +17,7 @@ function Wizard() {
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
   const sp = useSearchParams();
-  const tpl = templateByKey(sp.get("template") ?? "menu_spotlight");
+  const tpl = templateByKey(sp.get("template") ?? "launch");
 
   const [title, setTitle] = useState(tpl?.offerTitle ?? "");
   const [deal, setDeal] = useState(tpl?.offerDeal ?? "");

@@ -3,21 +3,23 @@
 import { useParams } from "next/navigation";
 import Link from "next/link";
 import useSWR from "swr";
-import { ArrowLeft, ChevronRight, Megaphone, Rocket, PartyPopper, Coffee, Trophy, UserMinus, Star, UtensilsCrossed } from "lucide-react";
+import { ArrowLeft, ChevronRight, Megaphone, Rocket, PartyPopper, Coffee, Trophy, UserMinus, Star, UtensilsCrossed, Clock, Dumbbell, BadgeCheck } from "lucide-react";
 import { fetcher } from "@/lib/client";
-import { CAMPAIGN_TEMPLATES } from "@/lib/marketing";
+import { templatesForBiz } from "@/lib/marketing";
 import { Tag } from "@/components/ui/Tag";
 import { Skeleton } from "@/components/ui/Skeleton";
 
 const TPL_ICON: Record<string, React.ComponentType<{ size?: number; className?: string }>> = {
-  launch: Rocket, festival: PartyPopper, weekend_brunch: Coffee, ipl: Trophy, winback: UserMinus, review_drive: Star, menu_spotlight: UtensilsCrossed,
+  launch: Rocket, festival: PartyPopper, weekend_brunch: Coffee, ipl: Trophy, winback: UserMinus,
+  review_drive: Star, menu_spotlight: UtensilsCrossed, off_peak: Clock, first_visit: Dumbbell, membership: BadgeCheck,
 };
 type Campaign = { id: string; type: string; title: string; status: string; channels: string[]; claimedCount: number; redeemedCount: number; perRedemption: number };
 
 export default function Campaigns() {
   const { id } = useParams<{ id: string }>();
-  const { data } = useSWR<{ campaigns: Campaign[] }>(`/api/businesses/${id}/campaigns`, fetcher);
+  const { data } = useSWR<{ bizType?: string; campaigns: Campaign[] }>(`/api/businesses/${id}/campaigns`, fetcher);
   const active = data?.campaigns ?? [];
+  const templates = templatesForBiz(data?.bizType);
 
   return (
     <div className="pb-28">
@@ -31,7 +33,7 @@ export default function Campaigns() {
           <h2 className="mb-1 font-display text-base font-bold text-ink">Start a campaign</h2>
           <p className="mb-2 text-xs text-ink-soft">Pick a template, fill 3 fields, go live across channels in under 2 minutes.</p>
           <div className="space-y-2">
-            {CAMPAIGN_TEMPLATES.map((t) => {
+            {templates.map((t) => {
               const Icon = TPL_ICON[t.key] ?? Megaphone;
               return (
                 <Link key={t.key} href={`/business/${id}/marketing/campaigns/new?template=${t.key}`} className="flex items-center gap-3 rounded-2xl border border-line bg-surface p-3.5 transition-shadow hover:shadow-[var(--shadow-sm)]">

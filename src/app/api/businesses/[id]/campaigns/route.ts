@@ -27,6 +27,7 @@ export async function GET(_req: Request, ctx: RouteContext<"/api/businesses/[id]
   const offers = offerIds.length ? await cols.offers.find({ _id: { $in: offerIds } }).toArray() : [];
   const offerById = new Map(offers.map((o) => [o._id!.toString(), o]));
   return json({
+    bizType: biz.bizType ?? biz.category,
     campaigns: campaigns.map((c) => {
       const o = c.offerId ? offerById.get(c.offerId.toString()) : undefined;
       return {
@@ -79,7 +80,7 @@ export async function POST(req: Request, ctx: RouteContext<"/api/businesses/[id]
   const campaign: Campaign = {
     _id: new ObjectId(),
     businessId: biz._id!,
-    type: (tpl?.type ?? "menu_spotlight"),
+    type: (tpl?.type ?? "launch"),
     templateKey: b.templateKey,
     title: String(b.title).trim(),
     offerId: offer._id,
