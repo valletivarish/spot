@@ -325,6 +325,12 @@ export interface Business {
   subscriptionTier?: "free" | "pro" | "premium"; // deprecated (old subscription model)
   walletBalanceCents?: number; // prepaid ad wallet (pay-per-redemption)
   location?: GeoPoint;
+  // --- marketing suite (Spot Local for Business) ---
+  foodType?: "cafe" | "restaurant" | "pub" | "cloudkitchen" | "bakery";
+  gbpPlaceId?: string;
+  metaPageId?: string;
+  whatsappBspId?: string;
+  marketingEnabled?: boolean;
   createdAt: Date;
 }
 
@@ -347,6 +353,8 @@ export interface Offer {
   claimedCount: number;
   redeemedCount: number;
   status: "active" | "paused" | "ended";
+  campaignId?: Id;
+  mechanic?: "free_addon" | "combo" | "loyalty_stamp" | "time_window" | "percent_off";
   createdAt: Date;
 }
 
@@ -358,6 +366,10 @@ export interface Redemption {
   userId: Id;
   code: string;             // one-time code the customer shows; staff taps to confirm
   status: "claimed" | "redeemed";
+  campaignId?: Id;
+  contactId?: Id;
+  sourceChannel?: "whatsapp" | "gbp" | "instagram" | "influencer" | "spot" | "counter";
+  influencerDealId?: Id;
   claimedAt: Date;
   redeemedAt?: Date;
 }
@@ -380,4 +392,268 @@ export interface Notification {
   href?: string;
   read: boolean;
   createdAt: Date;
+}
+
+
+// ===========================================================================
+// Spot Local for Business — marketing cockpit (gated by biz.profiles)
+// ===========================================================================
+
+export interface CustomerContact {
+  _id?: Id;
+  businessId: Id;
+  phone: string;
+  name?: string;
+  optInSource: "table_qr" | "bill_qr" | "checkout" | "offer_claim" | "manual";
+  optInStatus: "opted_in" | "opted_out" | "pending";
+  consentAt?: Date;
+  tags: string[]; // regular | lapsed | new | ...
+  lastVisit?: Date;
+  visitCount: number;
+  spendCentsTotal: number;
+  createdAt: Date;
+}
+
+export interface OptInLedger {
+  _id?: Id;
+  businessId: Id;
+  contactId: Id;
+  event: "opt_in" | "opt_out";
+  source: string;
+  at: Date;
+}
+
+export interface Segment {
+  _id?: Id;
+  businessId: Id;
+  name: string;
+  rule: "lapsed_30d" | "regulars" | "new_7d" | "all_opted_in" | "custom";
+  lastCount: number;
+  updatedAt: Date;
+}
+
+export type CampaignType =
+  | "launch" | "festival" | "weekend_brunch" | "ipl" | "winback"
+  | "review_drive" | "menu_spotlight" | "whatsapp_broadcast" | "gbp_post" | "influencer";
+
+export interface Campaign {
+  _id?: Id;
+  businessId: Id;
+  type: CampaignType;
+  templateKey?: string;
+  title: string;
+  offerId?: Id;
+  channels: ("whatsapp" | "instagram" | "facebook" | "gbp" | "spot_feed")[];
+  audienceRule?: string;
+  status: "draft" | "scheduled" | "live" | "paused" | "ended";
+  scheduleAt?: Date;
+  createdAt: Date;
+}
+
+export interface CampaignTemplate {
+  _id?: Id;
+  key: string;
+  label: string;
+  type: CampaignType;
+  blurb: string;
+  defaultMechanic: Offer["mechanic"];
+  captionEn: string;
+  captionHi: string;
+  defaultChannels: Campaign["channels"];
+  leadDays: number;
+}
+
+export interface MessageTemplate {
+  _id?: Id;
+  businessId?: Id; // undefined = global
+  channel: "whatsapp";
+  key: "todays_special" | "festival" | "winback" | "review_request";
+  locale: "en" | "hi";
+  body: string;
+  approved: boolean;
+}
+
+export interface Broadcast {
+  _id?: Id;
+  businessId: Id;
+  campaignId?: Id;
+  segmentId?: Id;
+  templateKey: string;
+  sendWindow: string;
+  scheduledAt?: Date;
+  audienceSize: number;
+  sentCount: number;
+  readCount: number;
+  redeemedCount: number;
+  status: "draft" | "scheduled" | "sending" | "sent" | "failed";
+  createdAt: Date;
+}
+
+export interface BroadcastJob {
+  _id?: Id;
+  broadcastId: Id;
+  businessId: Id;
+  contactId: Id;
+  code: string;
+  status: "queued" | "sent" | "delivered" | "read" | "failed" | "skipped_optout";
+  sentAt?: Date;
+  attempts: number;
+}
+
+export interface ReviewRequest {
+  _id?: Id;
+  businessId: Id;
+  contactId?: Id;
+  redemptionId?: Id;
+  channel: "whatsapp" | "qr";
+  sentAt: Date;
+  clicked: boolean;
+  ratingIntent?: "high" | "low";
+  reviewLanded: boolean;
+  status: "sent" | "clicked" | "landed" | "low_intercepted";
+}
+
+export interface Review {
+  _id?: Id;
+  businessId: Id;
+  source: "gbp" | "spot";
+  rating: number;
+  text?: string;
+  authorName?: string;
+  reply?: string;
+  replyStatus: "none" | "drafted" | "posted";
+  createdAt: Date;
+}
+
+export interface GbpLocation {
+  _id?: Id;
+  businessId: Id;
+  gbpPlaceId?: string;
+  connected: boolean;
+  lastSyncAt?: Date;
+  viewsWeekly: number;
+  directionRequestsWeekly: number;
+  callsWeekly: number;
+  starAvg: number;
+  photoCountThisMonth: number;
+}
+
+export interface GbpPost {
+  _id?: Id;
+  businessId: Id;
+  campaignId?: Id;
+  offerId?: Id;
+  body: string;
+  publishAt?: Date;
+  status: "draft" | "scheduled" | "published" | "failed";
+  createdAt: Date;
+}
+
+export interface MenuItem {
+  _id?: Id;
+  businessId: Id;
+  name: string;
+  priceCents: number;
+  photoSeed: string;
+  isSignature: boolean;
+  category?: string;
+  active: boolean;
+}
+
+export interface ContentAsset {
+  _id?: Id;
+  businessId: Id;
+  kind: "reel" | "gbp_photo" | "caption_pack" | "menu_spotlight";
+  menuItemId?: Id;
+  captionEn: string;
+  captionHi: string;
+  festivalKey?: string;
+  scheduledAt?: Date;
+  status: "draft" | "scheduled" | "posted";
+  createdAt: Date;
+}
+
+export interface FestivalEvent {
+  _id?: Id;
+  key: string;
+  label: string;
+  date: Date;
+  region?: string;
+  suggestedTemplateKey: string;
+  suggestedMechanic: Offer["mechanic"];
+  leadDays: number;
+}
+
+export interface FestivalTrigger {
+  _id?: Id;
+  businessId: Id;
+  festivalKey: string;
+  festivalLabel: string;
+  fireAt: Date;
+  draftCampaignId?: Id;
+  status: "pending" | "approved" | "dismissed" | "fired";
+  createdAt: Date;
+}
+
+export interface InfluencerLead {
+  _id?: Id;
+  handle: string;
+  platform: "instagram" | "youtube";
+  followers: number;
+  engagementRate: number;
+  neighborhood?: string;
+  city: string;
+  cuisineTags: string[];
+  rateBandCents: number;
+  barterOk: boolean;
+}
+
+export interface InfluencerDeal {
+  _id?: Id;
+  businessId: Id;
+  influencerHandle: string;
+  stage: "contacted" | "agreed" | "visited" | "delivered" | "paid";
+  feeCents: number;
+  deliverables: string;
+  code?: string;
+  resultWalkIns: number;
+  createdAt: Date;
+}
+
+export interface WalletTransaction {
+  _id?: Id;
+  businessId: Id;
+  kind: "topup" | "debit_walkin" | "refund";
+  amountCents: number; // +topup, -debit
+  redemptionId?: Id;
+  campaignId?: Id;
+  sourceChannel?: string;
+  balanceAfterCents: number;
+  createdAt: Date;
+}
+
+export interface AttributionEvent {
+  _id?: Id;
+  businessId: Id;
+  source: "broadcast" | "gbp_post" | "campaign" | "influencer" | "festival" | "spot_feed" | "counter";
+  campaignId?: Id;
+  redemptionId?: Id;
+  walkIn: boolean;
+  valueCents: number;
+  contactId?: Id;
+  createdAt: Date;
+}
+
+export interface GrowthSnapshot {
+  _id?: Id;
+  businessId: Id;
+  periodStart: Date;
+  walkIns: number;
+  costPerWalkInCents: number;
+  repeatVisitRate: number;
+  reviewVelocity: number;
+  starAvg: number;
+  gbpViews: number;
+  optInListSize: number;
+  computedAt: Date;
 }
