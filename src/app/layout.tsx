@@ -44,7 +44,7 @@ export default function RootLayout({
       className={`${display.variable} ${sans.variable} ${GeistMono.variable}`}
       suppressHydrationWarning
     >
-      <body className="min-h-dvh">
+      <body className="min-h-dvh" suppressHydrationWarning>
         <ThemeInit />
         <div className="relative z-10 mx-auto flex min-h-dvh w-full max-w-[480px] flex-col bg-paper shadow-[var(--shadow-shell)] sm:shadow-[var(--shadow-shell-desktop)]">
           {children}
