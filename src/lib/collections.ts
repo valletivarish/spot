@@ -6,7 +6,7 @@ import type {
   CustomerContact, OptInLedger, Segment, Campaign, CampaignTemplate, MessageTemplate,
   Broadcast, BroadcastJob, ReviewRequest, Review, GbpLocation, GbpPost, MenuItem,
   ContentAsset, FestivalEvent, FestivalTrigger, InfluencerLead, InfluencerDeal,
-  WalletTransaction, AttributionEvent, GrowthSnapshot } from "./types";
+  WalletTransaction, AttributionEvent, GrowthSnapshot, Ad, AdEvent } from "./types";
 
 /** Typed collection accessors. One call per request is cheap (client cached). */
 export async function db() {
@@ -56,5 +56,7 @@ export async function db() {
     walletTransactions: d.collection<WalletTransaction>("walletTransactions"),
     attributionEvents: d.collection<AttributionEvent>("attributionEvents"),
     growthSnapshots: d.collection<GrowthSnapshot>("growthSnapshots"),
+    ads: d.collection<Ad>("ads"),
+    adEvents: d.collection<AdEvent>("adEvents"),
   };
 }

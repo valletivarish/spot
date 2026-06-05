@@ -693,3 +693,53 @@ export interface GrowthSnapshot {
   optInListSize: number;
   computedAt: Date;
 }
+
+// ===========================================================================
+// Spot Ads - hyperlocal CPC advertising (built, gated by ads.enabled, dark by
+// default). Businesses run geo-targeted ads; charged per click off the wallet.
+// ===========================================================================
+
+export type AdPlacement = "feed" | "banner" | "moment";
+export type AdPricing = "cpc" | "cpm";
+export type AdStatus = "draft" | "pending" | "active" | "paused" | "rejected" | "ended";
+
+export interface Ad {
+  _id?: Id;
+  businessId: Id;
+  headline: string;
+  body?: string;
+  ctaLabel: string;        // Visit | Claim offer | Call | WhatsApp
+  ctaHref?: string;        // destination (business page / offer / external)
+  coverSeed: string;
+  // targeting: a user sees an ad only if they fall inside this target
+  city?: string;
+  neighborhood?: string;
+  radiusKm?: number;
+  location?: GeoPoint;
+  interests?: string[];
+  // placement + pricing
+  placements: AdPlacement[];
+  pricing: AdPricing;
+  rateCents: number;       // per click (cpc) or per 1000 impressions (cpm)
+  budgetCents: number;
+  dailyCapCents?: number;
+  spentCents: number;
+  impressions: number;
+  clicks: number;
+  status: AdStatus;
+  rejectionReason?: string;
+  createdAt: Date;
+  reviewedAt?: Date;
+  reviewedBy?: Id;
+}
+
+export interface AdEvent {
+  _id?: Id;
+  adId: Id;
+  businessId: Id;
+  userId?: Id;
+  type: "impression" | "click";
+  costCents: number;
+  placement?: AdPlacement;
+  createdAt: Date;
+}

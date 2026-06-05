@@ -53,6 +53,7 @@ export const FLAG_DEFS: FlagDef[] = [
   { key: "ads.promotedListings", label: "Promoted listings", description: "Sponsored business listings.", group: "marketing", klass: "A", defaultEnabled: false },
   { key: "ads.sponsoredPosts", label: "Sponsored posts", description: "Brand posts in feed.", group: "marketing", klass: "C", defaultEnabled: false },
   { key: "ads.coupons", label: "Coupons / offers", description: "Local offers distribution.", group: "marketing", klass: "B", defaultEnabled: false },
+  { key: "ads.enabled", label: "Spot Ads (CPC engine)", description: "The hyperlocal ad layer: businesses run geo-targeted ads, charged per click. One switch for the whole thing. Dark until you have the users.", group: "marketing", klass: "A", defaultEnabled: false },
   { key: "pay.enabled", label: "Payments", description: "Real-money payments (Razorpay/UPI).", group: "monetization", klass: "B", defaultEnabled: false },
   { key: "pay.venueBooking", label: "Venue booking + commission", description: "Slot booking with commission.", group: "monetization", klass: "B", defaultEnabled: false },
   { key: "pay.ticketing", label: "Tournament ticketing", description: "Paid event entry.", group: "monetization", klass: "C", defaultEnabled: false },
