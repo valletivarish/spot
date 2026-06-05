@@ -40,7 +40,7 @@ export default function NewBusiness() {
       </header>
 
       <div className="space-y-5 px-4 pt-4">
-        <p className="text-sm text-ink-soft">Put your spot on the map for nearby communities. You can pick a paid plan to get promoted after it&apos;s listed.</p>
+        <p className="text-sm text-ink-soft">List your spot free, then post an offer that reaches nearby people. You only pay when someone actually walks in.</p>
 
         <div>
           <label className="text-sm font-bold text-ink">Business name</label>

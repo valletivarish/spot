@@ -18,7 +18,10 @@ export async function GET(_req: Request, ctx: RouteContext<"/api/businesses/[id]
     .limit(3).toArray();
 
   const isOwner = !!user && b.ownerId?.toString() === user._id!.toString();
-  const myOffers = isOwner ? await cols.offers.find({ businessId: b._id }).sort({ createdAt: -1 }).toArray() : [];
+  // owner sees all their offers; customers see active ones they can claim
+  const offerDocs = isOwner
+    ? await cols.offers.find({ businessId: b._id }).sort({ createdAt: -1 }).toArray()
+    : await cols.offers.find({ businessId: b._id, status: "active", validTo: { $gte: new Date() } }).sort({ createdAt: -1 }).toArray();
 
   return json({
     business: {
@@ -28,7 +31,7 @@ export async function GET(_req: Request, ctx: RouteContext<"/api/businesses/[id]
       walletBalanceCents: isOwner ? (b.walletBalanceCents ?? 0) : undefined,
     },
     relatedCount: related.length,
-    offers: myOffers.map((o) => ({
+    offers: offerDocs.map((o) => ({
       id: o._id!.toString(), title: o.title, deal: o.deal, status: o.status,
       claimedCount: o.claimedCount, redeemedCount: o.redeemedCount, redemptionCap: o.redemptionCap,
       perRedemption: Math.round(o.perRedemptionCents) / 100,

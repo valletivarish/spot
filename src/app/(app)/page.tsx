@@ -14,6 +14,7 @@ import { AppHeader } from "@/components/app/AppHeader";
 import { ActivationCard } from "@/components/app/ActivationCard";
 import { PostCard } from "@/components/PostCard";
 import { VibeRail } from "@/components/VibeRail";
+import { NearbyOfferCard } from "@/components/NearbyOfferCard";
 import { CategoryIcon } from "@/components/ui/CategoryIcon";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { EmptyState } from "@/components/ui/EmptyState";
@@ -59,6 +60,8 @@ export default function Home() {
       </div>
 
       <ActivationCard />
+
+      <NearbyOfferCard />
 
       {/* Plans near you, compact teaser into the Plans tab */}
       <section className="pt-4">
