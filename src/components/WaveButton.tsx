@@ -23,13 +23,13 @@ export function WaveButton({ userId, initial, chatId: initialChatId, size = "md"
     setBusy(true);
     try {
       const r = await apiPost<{ status: WaveState; chatId?: string }>("/api/waves", { toUserId: userId });
-      if (r.status === "connected" && r.chatId) { setChatId(r.chatId); setState("connected"); router.push(`/chats/${r.chatId}`); }
+      if (r.status === "connected" && r.chatId) { setChatId(r.chatId); setState("connected"); router.push(`/chats/dm_${r.chatId}`); }
       else setState("sent");
     } catch { /* ignore */ } finally { setBusy(false); }
   }
 
   if (state === "connected" && chatId)
-    return <Link href={`/chats/${chatId}`} className={cn(base, "border border-line-strong text-ink")}><MessageCircle size={ic} /> Message</Link>;
+    return <Link href={`/chats/dm_${chatId}`} className={cn(base, "border border-line-strong text-ink")}><MessageCircle size={ic} /> Message</Link>;
   if (state === "sent")
     return <span className={cn(base, "bg-surface-2 text-ink-soft")}><Check size={ic} /> Waved</span>;
   return (

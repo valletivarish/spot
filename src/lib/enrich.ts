@@ -35,6 +35,7 @@ export function userDTO(u: User, viewer?: User | null, followers?: number): User
     badges: u.badges ?? [],
     streak: u.streak ?? 0,
     roles: u.roles ?? [],
+    mode: u.mode,
     profileComplete: u.profileComplete ?? 0,
     following: u.following?.length ?? 0,
     followers,

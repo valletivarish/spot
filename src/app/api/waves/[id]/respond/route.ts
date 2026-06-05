@@ -22,7 +22,7 @@ export async function POST(req: Request, ctx: RouteContext<"/api/waves/[id]/resp
     const chatId = await acceptWave(cols, wave._id!, wave.fromId, wave.toId, wave.message);
     await cols.notifications.insertOne({
       _id: new ObjectId(), userId: wave.fromId, kind: "wave_accepted",
-      text: `${me.name} waved back. Say hi!`, href: `/chats/${chatId}`, read: false, createdAt: new Date(),
+      text: `${me.name} waved back. Say hi!`, href: `/chats/dm_${chatId}`, read: false, createdAt: new Date(),
     });
     return json({ status: "accepted", chatId });
   }

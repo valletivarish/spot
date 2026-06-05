@@ -21,6 +21,12 @@ export async function GET(_req: Request, ctx: RouteContext<"/api/chats/[key]">) 
   let title = "Chat";
   if (kind === "group") title = (await cols.groups.findOne({ _id: new ObjectId(refId) }))?.name ?? title;
   else if (kind === "activity") title = (await cols.activities.findOne({ _id: new ObjectId(refId) }))?.title ?? title;
+  else if (kind === "dm") {
+    const chat = await cols.chats.findOne({ _id: new ObjectId(refId) });
+    if (!chat || !chat.memberIds.some((id) => id.toString() === user._id!.toString())) return fail("Not found", 404);
+    const otherId = chat.memberIds.find((id) => id.toString() !== user._id!.toString());
+    title = (otherId ? await cols.users.findOne({ _id: otherId }) : null)?.name ?? "Chat";
+  }
 
   const d = await getDb();
   const raw = await d.collection("chatMessages").find({ chatKey: key }).sort({ createdAt: 1 }).limit(100).toArray();
