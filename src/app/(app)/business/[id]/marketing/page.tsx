@@ -9,6 +9,7 @@ import {
   Loader2, Clock, TriangleAlert, Ban, ScanLine,
 } from "lucide-react";
 import { fetcher, apiPost } from "@/lib/client";
+import { useFlag } from "@/components/app/AppContext";
 import { rs } from "@/lib/marketing";
 import { Button } from "@/components/ui/Button";
 import { Skeleton } from "@/components/ui/Skeleton";
@@ -21,6 +22,7 @@ type Data = {
 
 export default function MarketingCockpit() {
   const { id } = useParams<{ id: string }>();
+  const adsOn = useFlag("ads.enabled");
   const { data, mutate } = useSWR<Data>(`/api/businesses/${id}/marketing`, fetcher);
 
   return (
@@ -57,6 +59,7 @@ export default function MarketingCockpit() {
             <div className="grid grid-cols-2 gap-2.5">
               <Tool href={`/business/${id}/marketing/campaigns`} icon={Megaphone} label="Campaigns" sub="Offers across channels" tint="bg-coral-soft text-coral-ink" />
               <Tool href={`/business/${id}/marketing/growth`} icon={TrendingUp} label="Growth" sub="Walk-ins & wallet" tint="bg-green-soft text-green-ink" />
+              {adsOn && <Tool href={`/business/${id}/marketing/ads`} icon={Megaphone} label="Ads" sub="Geo-targeted, pay per tap" tint="bg-dusk-soft text-dusk" />}
             </div>
             <p className="mt-2 text-center text-xs text-ink-faint">More tools (WhatsApp, reviews, Google) are on the way.</p>
           </section>
