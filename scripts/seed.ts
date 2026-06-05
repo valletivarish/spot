@@ -126,7 +126,7 @@ const VIBE_DEFS = [
 async function main() {
   const d = await getDb();
   console.log("Connected. Clearing collections…");
-  for (const n of ["users", "venues", "activities", "groups", "posts", "comments", "vibes", "vibeMessages", "recaps", "chats", "messages", "reports", "blocks", "flags", "config", "audit", "businesses", "sponsorships", "notifications"])
+  for (const n of ["users", "venues", "activities", "groups", "posts", "comments", "vibes", "vibeMessages", "recaps", "chats", "messages", "reports", "blocks", "flags", "config", "audit", "businesses", "sponsorships", "offers", "redemptions", "notifications"])
     await d.collection(n).deleteMany({});
 
   const allUsers: any[] = [];
@@ -240,6 +240,11 @@ async function main() {
   }
 
   // Businesses (long-vision "marketing" layer — surfaced only when flagged)
+  const bizGeo = (city: string, nb: string) => {
+    const cd = CITY_DEFS.find((x) => x.city === city);
+    const n = cd?.nbs.find((x) => x.name === nb) ?? cd?.nbs[0];
+    return n ? { type: "Point" as const, coordinates: jitter(n.c) } : undefined;
+  };
   const businesses = [
     { name: "Cult.fit HSR", category: "gym", nb: "HSR Layout", city: "Bengaluru", tier: "pro" },
     { name: "Third Wave Coffee, Indiranagar", category: "cafe", nb: "Indiranagar", city: "Bengaluru", tier: "premium" },
@@ -249,8 +254,28 @@ async function main() {
     { name: "PlayPro Turf, Gachibowli", category: "box-cricket", nb: "Gachibowli", city: "Hyderabad", tier: "pro" },
     { name: "Hash Gaming, Hitech City", category: "gaming", nb: "Hitech City", city: "Hyderabad", tier: "free" },
     { name: "Pullela Gopichand Academy", category: "badminton", nb: "Gachibowli", city: "Hyderabad", tier: "pro" },
-  ].map((b) => ({ _id: new ObjectId(), name: b.name, category: b.category, neighborhood: b.nb, city: b.city, ownerId: undefined, verified: b.tier !== "free", photoSeed: slug(b.name), subscriptionTier: b.tier, createdAt: ago(rand(40000)) }));
+  ].map((b) => ({ _id: new ObjectId(), name: b.name, category: b.category, neighborhood: b.nb, city: b.city, ownerId: undefined as ObjectId | undefined, location: bizGeo(b.city, b.nb), walletBalanceCents: 0, verified: b.tier !== "free", photoSeed: slug(b.name), subscriptionTier: b.tier, createdAt: ago(rand(40000)) }));
+  // Live offers (new pay-per-walk-in model): give a few businesses an owner + ad wallet.
+  const OFFER_SEED = [
+    { name: "Cult.fit Madhapur", title: "First session free", deal: "Free first gym session + Rs 300 off your first month, valid this week.", rs: 30, cap: 100, claimed: 18, walkIns: 7 },
+    { name: "Roastery Coffee House", title: "Flat white + cookie Rs 149", deal: "Mon to Thu, 4 to 7pm. Show your code at the counter.", rs: 15, cap: 100, claimed: 26, walkIns: 12 },
+    { name: "PlayPro Turf, Gachibowli", title: "Free hour before 5pm", deal: "Tue, Wed and Thu only. Grab a slot before peak.", rs: 35, cap: 50, claimed: 9, walkIns: 4 },
+    { name: "Cult.fit HSR", title: "First class free", deal: "Walk in for a free first class this week.", rs: 30, cap: 100, claimed: 14, walkIns: 6 },
+    { name: "Third Wave Coffee, Indiranagar", title: "20% off weekday mornings", deal: "Before 11am, Mon to Fri.", rs: 15, cap: 100, claimed: 31, walkIns: 15 },
+  ];
+  const allOffers: any[] = [];
+  for (const o of OFFER_SEED) {
+    const biz = businesses.find((b) => b.name === o.name);
+    if (!biz) continue;
+    const owner = pick(allUsers.filter((u) => u.city === biz.city));
+    biz.ownerId = owner?._id;
+    biz.walletBalanceCents = 200000; // Rs 2000 prepaid
+    biz.verified = true;
+    const now = new Date();
+    allOffers.push({ _id: new ObjectId(), businessId: biz._id, title: o.title, deal: o.deal, category: biz.category, neighborhood: biz.neighborhood, city: biz.city, location: biz.location, radiusKm: 3, perRedemptionCents: o.rs * 100, validFrom: now, validTo: new Date(now.getTime() + 14 * 86400e3), redemptionCap: o.cap, claimedCount: o.claimed, redeemedCount: o.walkIns, status: "active", createdAt: ago(rand(2000)) });
+  }
   await d.collection("businesses").insertMany(businesses);
+  if (allOffers.length) await d.collection("offers").insertMany(allOffers);
 
   // Flags (control plane). LOCAL DEV: light up the long-vision layer too
   // (marketing / monetization / verticals / ai / growth / i18n) so those
