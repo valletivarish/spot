@@ -39,7 +39,7 @@ export default function SpotsPage() {
   const [time, setTime] = useState<(typeof TIMES)[number]["id"]>("week");
   const [women, setWomen] = useState(false);
   const [sort, setSort] = useState<"soonest" | "nearest" | "popular">("nearest");
-  const [radius, setRadius] = useState(50); // km; 0 = anywhere — nearest-first, near→far
+  const [radius, setRadius] = useState(50); // km; 0 = anywhere, nearest-first, near→far
 
   const qs = new URLSearchParams();
   qs.set("time", time);
@@ -57,7 +57,7 @@ export default function SpotsPage() {
 
   return (
     <div className="flex h-[calc(100dvh-0px)] flex-col">
-      <AppHeader title="Plans" subtitle="Real-world plans to join near you — games, trips, movies & more." />
+      <AppHeader title="Plans" subtitle="Real-world plans to join near you, games, trips, movies & more." />
 
       {/* Category chips */}
       <div className="no-scrollbar flex gap-2 overflow-x-auto px-4 py-2.5">
@@ -111,7 +111,7 @@ export default function SpotsPage() {
           ) : activities && activities.length ? (
             activities.map((a, i) => <ActivityCard key={a.id} activity={a} category={catOf(a.category)} index={i} />)
           ) : (
-            <EmptyState title="Nothing here yet" hint="Try a wider time window — or be the one who starts something."
+            <EmptyState title="Nothing here yet" hint="Try a wider time window, or be the one who starts something."
               action={<Link href="/create/spot"><Button>Create a Spot</Button></Link>} />
           )}
         </div>

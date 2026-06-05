@@ -183,14 +183,14 @@ function ValueEditor({ value, onChange, fieldKey }: { value: Json; onChange: (v:
   }
   if (Array.isArray(value)) return <ArrayEditor arr={value} onChange={onChange} />;
   if (value && typeof value === "object") return <ObjectEditor obj={value as Record<string, Json>} onChange={onChange} />;
-  return <span className="text-xs text-ink-faint">—</span>;
+  return <span className="text-xs text-ink-faint">, </span>;
 }
 
 const isComplex = (v: Json) =>
   (Array.isArray(v) && v.length > 0 && typeof v[0] === "object" && v[0] !== null) ||
   (!!v && typeof v === "object" && !Array.isArray(v));
 
-const HIDDEN_KEYS = new Set(["emoji"]); // vestigial data — app renders SVG glyph icons, never emoji
+const HIDDEN_KEYS = new Set(["emoji"]); // vestigial data, app renders SVG glyph icons, never emoji
 
 function ObjectEditor({ obj, onChange, bare }: { obj: Record<string, Json>; onChange: (v: Json) => void; bare?: boolean }) {
   return (
@@ -255,7 +255,7 @@ function ConfigTab() {
     setMsg(null);
     let payload: Json | null = draft;
     if (mode === "json") {
-      try { payload = JSON.parse(jsonText); } catch { setMsg({ ok: false, text: "Not valid JSON — fix it before saving" }); return; }
+      try { payload = JSON.parse(jsonText); } catch { setMsg({ ok: false, text: "Not valid JSON, fix it before saving" }); return; }
     }
     try {
       const r = await apiSend<{ version: number }>("/api/founder/config", "PUT", { ns, data: payload });
@@ -287,7 +287,7 @@ function ConfigTab() {
           {data?.overridden
             ? <span className="rounded bg-dusk-soft px-2 py-0.5 font-bold text-dusk">overridden · v{data.version}</span>
             : <span className="rounded bg-surface-2 px-2 py-0.5 font-bold text-ink-faint">default</span>}
-          <span className="text-ink-faint">Edits apply everywhere — no deploy.</span>
+          <span className="text-ink-faint">Edits apply everywhere, no deploy.</span>
         </div>
         <button onClick={mode === "form" ? toJson : toForm}
           className="flex shrink-0 items-center gap-1 rounded-full border border-line-strong px-2.5 py-1 font-bold text-ink-soft">

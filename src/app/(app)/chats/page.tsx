@@ -49,7 +49,7 @@ export default function ChatsPage() {
           ))}
         </div>
       ) : (
-        <EmptyState title="No conversations yet" hint="Join a Spot or a group — the chat starts here."
+        <EmptyState title="No conversations yet" hint="Join a Spot or a group, the chat starts here."
           action={<Link href="/spots"><Button>Find a Spot</Button></Link>} />
       )}
     </div>

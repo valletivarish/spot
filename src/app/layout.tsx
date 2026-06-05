@@ -17,7 +17,7 @@ const sans = Hanken_Grotesk({
 });
 
 export const metadata: Metadata = {
-  title: "Spot — Plans, not posts.",
+  title: "Spot, Plans, not posts.",
   description:
     "Find your people nearby. Discover real-world activities, join weekend games, build local communities. Show up. Be a regular.",
   manifest: "/manifest.webmanifest",

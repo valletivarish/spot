@@ -31,7 +31,7 @@ export function HostTools({ activity, onChange }: { activity: ActivityDTO; onCha
   }
   async function submitAttendance() {
     setBusy("att");
-    try { await apiPost(`/api/activities/${activity.id}/attendance`, { showedIds: [...showed] }); setMsg("Attendance saved — reputations updated."); setMarkOpen(false); onChange(); }
+    try { await apiPost(`/api/activities/${activity.id}/attendance`, { showedIds: [...showed] }); setMsg("Attendance saved, reputations updated."); setMarkOpen(false); onChange(); }
     catch { /* ignore */ } finally { setBusy(null); }
   }
   const toggle = (id: string) => setShowed((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });

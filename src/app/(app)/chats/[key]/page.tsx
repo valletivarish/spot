@@ -43,7 +43,7 @@ export default function ChatThread() {
         {!data ? (
           [0, 1, 2].map((i) => <Skeleton key={i} className="h-10 w-1/2" />)
         ) : data.messages.length === 0 ? (
-          <p className="mt-10 text-center text-sm text-ink-faint">Say hi — start the conversation.</p>
+          <p className="mt-10 text-center text-sm text-ink-faint">Say hi, start the conversation.</p>
         ) : (
           data.messages.map((m) => {
             const mine = m.authorId === user?.id;

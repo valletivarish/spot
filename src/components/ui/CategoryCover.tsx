@@ -2,7 +2,7 @@ import { cn } from "@/lib/utils";
 import { CategoryIcon } from "./CategoryIcon";
 
 /**
- * Category cover — a solid category colour with a single line-icon
+ * Category cover, a solid category colour with a single line-icon
  * watermark (no emoji). `id` renders the category glyph; `emoji` is a fallback.
  */
 export function CategoryCover({

@@ -75,7 +75,7 @@ export interface Venue {
 }
 
 // ---------------------------------------------------------------------------
-// Activities ("Spots") — the wedge
+// Activities ("Spots"), the wedge
 // ---------------------------------------------------------------------------
 
 export type RsvpStatus = "in" | "waitlist" | "out";

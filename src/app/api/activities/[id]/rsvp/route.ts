@@ -23,7 +23,7 @@ export async function POST(req: Request, ctx: RouteContext<"/api/activities/[id]
   const goingNow = rsvps.filter((r) => r.status === "in").reduce((n, r) => n + 1 + (r.plusOnes ?? 0), 0);
 
   if (status === "out") {
-    // leaving — promote the first waitlisted person if a spot opened
+    // leaving, promote the first waitlisted person if a spot opened
     const wl = rsvps.find((r) => r.status === "waitlist");
     if (wl && goingNow - 1 < a.capacity) wl.status = "in";
   } else {

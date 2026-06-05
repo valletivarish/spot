@@ -194,13 +194,13 @@ export default function SpotDetail() {
           open={shareOpen}
           onClose={() => setShareOpen(false)}
           title={a.title}
-          message={`${a.title} — ${day.dow} ${day.day} ${day.mon}, ${formatTimeRange(a.startAt, a.durationMins)} @ ${a.venueName ?? a.neighborhood}. ${a.spotsLeft > 0 ? `${a.spotsLeft} spots left` : "join the waitlist"}. Come with me on Spot`}
+          message={`${a.title}, ${day.dow} ${day.day} ${day.mon}, ${formatTimeRange(a.startAt, a.durationMins)} @ ${a.venueName ?? a.neighborhood}. ${a.spotsLeft > 0 ? `${a.spotsLeft} spots left` : "join the waitlist"}. Come with me on Spot`}
           url={typeof window !== "undefined" ? window.location.href : ""}
         />
 
         {a.groupId && (
           <Link href="/groups" className="mt-4 flex items-center justify-between rounded-2xl border border-line bg-surface-2 px-4 py-3">
-            <span className="flex items-center gap-2 text-sm font-semibold text-ink"><Repeat size={16} className="text-dusk" /> Part of a recurring group — meet every week</span>
+            <span className="flex items-center gap-2 text-sm font-semibold text-ink"><Repeat size={16} className="text-dusk" /> Part of a recurring group, meet every week</span>
             <ChevronRight size={18} className="text-ink-faint" />
           </Link>
         )}

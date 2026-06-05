@@ -1,6 +1,6 @@
 import { cn } from "@/lib/utils";
 
-/** The Spot brand mark — a warm coral pin. Used as logo, loader, map marker. */
+/** The Spot brand mark, a warm coral pin. Used as logo, loader, map marker. */
 export function SpotPin({
   size = 28,
   className,

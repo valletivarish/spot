@@ -73,7 +73,7 @@ export function relativeTime(iso: string | Date): string {
 }
 
 // Fixed locale + timezone so server (Node) and client (browser) render
-// identical strings — avoids React hydration mismatches. App is India-first.
+// identical strings, avoids React hydration mismatches. App is India-first.
 const TZ = "Asia/Kolkata";
 const timeFmt = new Intl.DateTimeFormat("en-US", { hour: "numeric", minute: "2-digit", timeZone: TZ });
 const dowFmt = new Intl.DateTimeFormat("en-US", { weekday: "short", timeZone: TZ });

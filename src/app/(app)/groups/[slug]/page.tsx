@@ -218,7 +218,7 @@ export default function GroupDetailPage() {
         open={shareOpen}
         onClose={() => setShareOpen(false)}
         title={group.name}
-        message={`Join "${group.name}" on Spot — ${group.neighborhood}${days ? `, ${days}` : ""}. ${group.memberCount} members already in`}
+        message={`Join "${group.name}" on Spot, ${group.neighborhood}${days ? `, ${days}` : ""}. ${group.memberCount} members already in`}
         url={typeof window !== "undefined" ? window.location.href : ""}
       />
 

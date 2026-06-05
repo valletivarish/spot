@@ -137,7 +137,7 @@ export default function ProfilePage() {
         <span className="grid size-10 place-items-center rounded-full bg-ink text-paper"><Sparkles size={18} /></span>
         <div className="flex-1">
           <p className="font-display font-bold text-ink">Your Spot Wrapped</p>
-          <p className="text-xs text-ink-soft">Your year in activities — relive &amp; share it</p>
+          <p className="text-xs text-ink-soft">Your year in activities, relive &amp; share it</p>
         </div>
         <ChevronRight size={18} className="text-ink-faint" />
       </Link>
@@ -157,7 +157,7 @@ export default function ProfilePage() {
             <span className="grid size-9 place-items-center rounded-full bg-ink text-paper"><SlidersHorizontal size={17} /></span>
             <div className="flex-1">
               <p className="text-sm font-bold text-ink">Founder console</p>
-              <p className="text-xs text-ink-soft">Feature flags, config &amp; the long-term vision — flip live, no deploy</p>
+              <p className="text-xs text-ink-soft">Feature flags, config &amp; the long-term vision, flip live, no deploy</p>
             </div>
             <ChevronRight size={18} className="text-ink-faint" />
           </Link>

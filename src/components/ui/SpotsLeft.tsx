@@ -2,7 +2,7 @@ import { cn } from "@/lib/utils";
 
 /**
  * Signature scarcity element. Renders a row of "spot" dots (taken vs open)
- * with a live count — the FOMO hook from strategy §2.5. Pure CSS, server-safe.
+ * with a live count, the FOMO hook from strategy §2.5. Pure CSS, server-safe.
  */
 export function SpotsLeft({
   capacity,

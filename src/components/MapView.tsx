@@ -6,7 +6,7 @@ import maplibregl from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import type { ActivityDTO } from "@/lib/dto";
 
-// CARTO Voyager — clean, modern basemap (free, no API key).
+// CARTO Voyager, clean, modern basemap (free, no API key).
 const OSM_STYLE = {
   version: 8 as const,
   sources: {

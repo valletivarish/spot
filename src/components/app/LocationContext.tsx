@@ -66,7 +66,7 @@ export function LocationProvider({ initial, children }: { initial?: Partial<Loc>
   }, []);
 
   // Restore last-known instantly. Auto-detect on app open (Zomato-style) ONLY if the
-  // user hasn't manually pinned a location — a manual choice always wins and persists.
+  // user hasn't manually pinned a location, a manual choice always wins and persists.
   useEffect(() => {
     let saved: Loc | null = null;
     try {
@@ -115,7 +115,7 @@ function LocationSheet() {
           </span>
           <div>
             <p className="text-sm font-bold text-coral-ink">Use my current location</p>
-            <p className="text-xs text-ink-soft">{status === "detecting" ? "Detecting…" : status === "denied" ? "Permission blocked — type below" : "Auto-detect via GPS"}</p>
+            <p className="text-xs text-ink-soft">{status === "detecting" ? "Detecting…" : status === "denied" ? "Permission blocked, type below" : "Auto-detect via GPS"}</p>
           </div>
         </button>
 

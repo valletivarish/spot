@@ -39,7 +39,7 @@ export async function PUT(req: Request) {
   const parsed = CONFIG_SCHEMAS[ns].safeParse(body.data);
   if (!parsed.success) {
     const msg = parsed.error.issues.slice(0, 3).map((i) => `${i.path.join(".") || "root"}: ${i.message}`).join("; ");
-    return fail(`Invalid config — ${msg}`, 422);
+    return fail(`Invalid config, ${msg}`, 422);
   }
   const last = await cols.config.findOne({ namespace: ns }, { sort: { version: -1 } });
   const version = (last?.version ?? 0) + 1;

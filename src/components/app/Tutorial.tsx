@@ -12,13 +12,13 @@ const STEPS = [
   {
     icon: <SpotPin size={34} />,
     title: "Welcome to Spot",
-    body: "Find real things to do with people near you — games, trips, movie nights — and plan them together. Here's the 20-second tour.",
+    body: "Find real things to do with people near you, games, trips, movie nights, and plan them together. Here's the 20-second tour.",
     tint: "bg-coral-soft text-coral",
   },
   {
     icon: <MapPin size={30} />,
     title: "Plans",
-    body: "Browse what's happening nearby — a cricket game, a movie, a weekend trip — and tap to join. Hit the + button to start your own.",
+    body: "Browse what's happening nearby, a cricket game, a movie, a weekend trip, and tap to join. Hit the + button to start your own.",
     tint: "bg-coral-soft text-coral-ink",
   },
   {

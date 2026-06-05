@@ -45,7 +45,7 @@ export const FLAG_DEFS: FlagDef[] = [
   // --- Growth ---
   { key: "growth.invite", label: "Invite / share", description: "WhatsApp share cards + deep links.", group: "growth", klass: "A", defaultEnabled: true },
   { key: "growth.ambassador", label: "City Captain program", description: "Ambassador roles + perks.", group: "growth", klass: "C", defaultEnabled: false },
-  // --- Marketing / monetization (OFF — flip later) ---
+  // --- Marketing / monetization (OFF, flip later) ---
   { key: "biz.profiles", label: "Business profiles", description: "Claimable venue/business pages.", group: "marketing", klass: "C", defaultEnabled: false },
   { key: "biz.claim", label: "Business claim", description: "Owners claim a listing.", group: "marketing", klass: "C", defaultEnabled: false },
   { key: "biz.subscriptions", label: "Business subscriptions", description: "Paid SMB tiers.", group: "marketing", klass: "B", defaultEnabled: false },

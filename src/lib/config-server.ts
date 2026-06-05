@@ -17,7 +17,7 @@ export async function getConfig<T = unknown>(ns: ConfigNamespace): Promise<T> {
     );
     if (doc?.data !== undefined && doc.data !== null) return doc.data as T;
   } catch {
-    // DB unavailable — fall back to JSON defaults.
+    // DB unavailable, fall back to JSON defaults.
   }
   return DEFAULTS[ns] as T;
 }

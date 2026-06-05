@@ -105,7 +105,7 @@ export default function VibeRoomPage() {
         open={share}
         onClose={() => setShare(false)}
         title={vibe.title}
-        message={`Join the "${vibe.title}" vibe on Spot — ${vibe.participantCount} people are in right now`}
+        message={`Join the "${vibe.title}" vibe on Spot, ${vibe.participantCount} people are in right now`}
         url={`${typeof window !== "undefined" ? window.location.origin : ""}/vibes/${id}`}
       />
       {/* Header */}

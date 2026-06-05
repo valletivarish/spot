@@ -24,7 +24,7 @@ export async function POST(req: Request, ctx: RouteContext<"/api/activities/[id]
   );
   await cols.activities.updateOne({ _id: a._id }, { $set: { rsvps, status: "completed" } });
 
-  // Update reputation once (on first marking) — attended vs no-show.
+  // Update reputation once (on first marking), attended vs no-show.
   if (firstTime) {
     for (const r of ins) {
       const did = showed.has(r.userId.toString());

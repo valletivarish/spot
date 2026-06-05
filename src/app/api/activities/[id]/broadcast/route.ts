@@ -3,7 +3,7 @@ import { db } from "@/lib/collections";
 import { getCurrentUser } from "@/lib/session";
 import { json, fail } from "@/lib/api";
 
-// Reminder/confirm ladder — night-before host broadcast to all attendees.
+// Reminder/confirm ladder, night-before host broadcast to all attendees.
 export async function POST(req: Request, ctx: RouteContext<"/api/activities/[id]/broadcast">) {
   const user = await getCurrentUser();
   if (!user) return fail("Sign in", 401);
@@ -20,7 +20,7 @@ export async function POST(req: Request, ctx: RouteContext<"/api/activities/[id]
   const cancel = action === "cancel";
   const text = cancel
     ? `"${a.title}" was cancelled by the host.`
-    : `Host confirmed: "${a.title}" is on — see you at ${a.venueName ?? a.neighborhood}!`;
+    : `Host confirmed: "${a.title}" is on, see you at ${a.venueName ?? a.neighborhood}!`;
 
   if (attendees.length) {
     await cols.notifications.insertMany(

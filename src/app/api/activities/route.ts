@@ -65,7 +65,7 @@ export async function POST(req: Request) {
   let groupId: ObjectId | undefined;
   const recurrence = b.recurrence ?? "none";
   if (recurrence !== "none") {
-    // Recurring activity anchors a group — create or reuse one.
+    // Recurring activity anchors a group, create or reuse one.
     const name = b.groupName || `${b.venueName ?? viewer.neighborhood} ${b.title}`;
     const gslug = slug(name);
     const existing = await cols.groups.findOne({ slug: gslug });

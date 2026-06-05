@@ -4,7 +4,7 @@ import { getCurrentUser } from "@/lib/session";
 import { json, fail } from "@/lib/api";
 import type { Activity } from "@/lib/types";
 
-// Host toolkit: one-tap "repeat next week" — clone this Spot +7 days.
+// Host toolkit: one-tap "repeat next week", clone this Spot +7 days.
 export async function POST(_req: Request, ctx: RouteContext<"/api/activities/[id]/duplicate">) {
   const user = await getCurrentUser();
   if (!user) return fail("Sign in", 401);

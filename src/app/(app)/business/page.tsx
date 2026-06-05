@@ -23,11 +23,11 @@ export default function BusinessDirectory() {
   if (!enabled) {
     return (
       <div>
-        <AppHeader title="Local" subtitle="Places & offers near you — always free for you." />
+        <AppHeader title="Local" subtitle="Places & offers near you, always free for you." />
         <EmptyState
           icon={<Lock size={30} className="text-ink-faint" />}
           title="Not live yet"
-          hint="The hyperlocal business layer ships with the app but stays off until communities are dense. A founder can flip it on in the console — no deploy."
+          hint="The hyperlocal business layer ships with the app but stays off until communities are dense. A founder can flip it on in the console, no deploy."
           action={<Link href="/founder"><Button variant="secondary">Open Founder Console</Button></Link>}
         />
       </div>
@@ -36,13 +36,13 @@ export default function BusinessDirectory() {
 
   return (
     <div className="pb-28">
-      <AppHeader title="Local" subtitle="Places & offers near you — always free for you." />
+      <AppHeader title="Local" subtitle="Places & offers near you, always free for you." />
       <div className="space-y-3 px-4 pt-3">
         <Link href="/business/new" className="flex items-center gap-3 rounded-2xl border border-dashed border-coral/40 bg-coral-soft/50 p-4 transition-colors hover:bg-coral-soft">
           <Megaphone className="text-coral" />
           <div className="flex-1">
             <p className="font-bold text-ink">For businesses · promote here</p>
-            <p className="text-xs text-ink-soft">Reach nearby customers — claim or add your spot, then pick a plan.</p>
+            <p className="text-xs text-ink-soft">Reach nearby customers, claim or add your spot, then pick a plan.</p>
           </div>
           <span className="rounded-full bg-coral px-3 py-1.5 text-xs font-bold text-white">List</span>
         </Link>

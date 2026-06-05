@@ -11,7 +11,7 @@ import { AvatarStack } from "./ui/Avatar";
 import { Tag } from "./ui/Tag";
 import { CategoryIcon } from "./ui/CategoryIcon";
 
-/** Ticket-stub activity card — the signature surface of the app. */
+/** Ticket-stub activity card, the signature surface of the app. */
 export function ActivityCard({
   activity,
   category,
@@ -37,7 +37,7 @@ export function ActivityCard({
         className="group block overflow-hidden rounded-2xl border border-line bg-surface shadow-[var(--shadow-sm)] transition-shadow hover:shadow-[var(--shadow-md)]"
       >
         <div className="flex">
-          {/* Left rail — solid category colour + date block */}
+          {/* Left rail, solid category colour + date block */}
           <div className="flex w-[84px] shrink-0 flex-col items-center justify-center gap-0.5 text-white" style={{ background: color }}>
             <CategoryIcon id={activity.category} size={24} className="drop-shadow" />
             <span className="mt-1 text-[10px] font-bold uppercase tracking-wide opacity-90">{day.dow}</span>

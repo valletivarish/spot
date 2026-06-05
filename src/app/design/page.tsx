@@ -138,7 +138,7 @@ export default function DesignPage() {
       <Section title="Typography">
         <h1 className="font-display text-4xl font-extrabold text-ink">Display / Bricolage</h1>
         <p className="mt-2 text-base text-ink-soft">
-          Body copy is Hanken Grotesk — friendly, legible, great numerals: 3 spots left · 1.2 km · 7:00 PM.
+          Body copy is Hanken Grotesk, friendly, legible, great numerals: 3 spots left · 1.2 km · 7:00 PM.
         </p>
         <p className="mt-1 font-mono text-sm text-ink-faint">mono · OTP 123456</p>
       </Section>

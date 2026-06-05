@@ -7,6 +7,7 @@ import { AppHeader } from "@/components/app/AppHeader";
 import { Button } from "@/components/ui/Button";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { DEFAULT_CATEGORIES } from "@/lib/config";
+import { CategoryIcon } from "@/components/ui/CategoryIcon";
 import { apiPost } from "@/lib/client";
 
 const DAYS = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
@@ -83,7 +84,7 @@ export default function NewGroupPage() {
                     : "bg-surface-2 text-ink hover:bg-surface"
                 }`}
               >
-                {cat.emoji} {cat.label}
+                <span className="inline-flex items-center gap-1.5"><CategoryIcon id={cat.id} size={14} /> {cat.label}</span>
               </button>
             ))}
           </div>

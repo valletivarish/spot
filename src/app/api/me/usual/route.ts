@@ -3,7 +3,7 @@ import { getCurrentUser } from "@/lib/session";
 import { json, fail } from "@/lib/api";
 import { activityDTO, userMapFor, metSetFor } from "@/lib/enrich";
 
-// "Your usual is filling up" — upcoming activities from groups you belong to.
+// "Your usual is filling up", upcoming activities from groups you belong to.
 export async function GET() {
   const user = await getCurrentUser();
   if (!user) return fail("Sign in", 401);

@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 import { resolveFlag, defaultFlagMap, FLAG_DEFS } from "./flags";
 import { DEFAULT_CATEGORIES, CONFIG_SCHEMAS, DEFAULTS } from "./config";
 
-describe("resolveFlag — hierarchical precedence", () => {
+describe("resolveFlag, hierarchical precedence", () => {
   const base = { key: "spots", defaultEnabled: true };
 
   it("uses defaultEnabled when no rules match", () => {

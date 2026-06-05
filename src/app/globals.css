@@ -126,7 +126,7 @@ body {
   text-rendering: optimizeLegibility;
 }
 
-/* Warm paper grain — subtle texture instead of flat color */
+/* Warm paper grain, subtle texture instead of flat color */
 body::before {
   content: "";
   position: fixed;
@@ -139,6 +139,8 @@ body::before {
 
 /* On screens wider than the mobile shell, deepen the backdrop so the centred app
    column reads as an intentional framed app rather than floating in a beige void. */
+:root.dark input[type="time"], :root.dark input[type="date"], :root.dark input[type="datetime-local"] { color-scheme: dark; }
+
 @media (min-width: 520px) {
   body { background: #e7ddcd; }
   :root.dark body { background: #0d0b09; }

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { ObjectId } from "mongodb";
 import { db } from "@/lib/collections";
 
-// Rich link preview (WhatsApp/Instagram) — title, venue, live spots-left.
+// Rich link preview (WhatsApp/Instagram), title, venue, live spots-left.
 // The dynamic og:image is auto-attached from ./opengraph-image.
 export async function generateMetadata(props: { params: Promise<{ id: string }> }): Promise<Metadata> {
   const { id } = await props.params;

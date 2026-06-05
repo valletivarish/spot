@@ -27,7 +27,7 @@ export function ActivationCard() {
     <div className="mx-4 mt-4 rounded-2xl border border-coral/30 bg-coral-soft/40 p-4">
       <div className="flex items-center justify-between">
         <span className="flex items-center gap-1.5 font-display text-sm font-bold text-ink">
-          <Sparkles size={15} className="text-coral" /> Get started — {doneN}/{steps.length}
+          <Sparkles size={15} className="text-coral" /> Get started, {doneN}/{steps.length}
         </span>
         <button onClick={() => setDismissed(true)} className="text-ink-faint" aria-label="Dismiss"><X size={15} /></button>
       </div>

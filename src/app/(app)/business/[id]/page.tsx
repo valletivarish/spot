@@ -46,13 +46,13 @@ export default function BusinessProfile() {
     if (paying) return;
     setMsg(null);
     setPaying(planId);
-    // simulated payment gateway (sandbox — going live is a credential swap + flag flip)
+    // simulated payment gateway (sandbox, going live is a credential swap + flag flip)
     await new Promise((r) => setTimeout(r, 900));
     try {
       await apiSend(`/api/businesses/${id}`, "PATCH", { subscriptionTier: planId });
       await mutate();
       const p = PLANS.find((x) => x.id === planId)!;
-      setMsg(p.price ? `Payment simulated — ${p.name} active. You'll be billed ₹${p.price.toLocaleString("en-IN")}/mo.` : "Switched to the Free plan.");
+      setMsg(p.price ? `Payment simulated, ${p.name} active. You'll be billed ₹${p.price.toLocaleString("en-IN")}/mo.` : "Switched to the Free plan.");
     } catch {
       setMsg("Couldn't update the plan.");
     } finally {
@@ -85,20 +85,20 @@ export default function BusinessProfile() {
           <Tag tone="green">{data.relatedCount} nearby activities</Tag>
         </div>
 
-        {/* CUSTOMER VIEW — clean info, no business jargon */}
+        {/* CUSTOMER VIEW, clean info, no business jargon */}
         {!b.isOwner && (
           <div className="mt-5 space-y-3">
             <div className="rounded-2xl border border-line bg-surface p-4">
               <p className="font-display font-bold text-ink">About</p>
               <p className="mt-1 text-sm leading-relaxed text-ink-soft">
                 {tier !== "free"
-                  ? `A ${plan.name} partner on Spot — popular with people around ${b.neighborhood}.`
+                  ? `A ${plan.name} partner on Spot, popular with people around ${b.neighborhood}.`
                   : `${c?.label ?? "Local"} spot in ${b.neighborhood}.`}
               </p>
               <p className="mt-2 flex items-center gap-1.5 text-sm font-semibold text-ink"><MapPin size={14} className="text-coral" /> {b.neighborhood}</p>
               <p className="mt-1 text-sm text-ink-soft">{data.relatedCount} Spot {data.relatedCount === 1 ? "plan happening" : "plans happening"} near here.</p>
             </div>
-            {/* Owner entry — subtle, not shouted at customers */}
+            {/* Owner entry, subtle, not shouted at customers */}
             {b.canClaim ? (
               <button onClick={claim} disabled={busy}
                 className="flex w-full items-center justify-center gap-1.5 rounded-2xl border border-dashed border-line-strong px-4 py-3 text-sm font-semibold text-ink-soft transition-colors hover:border-coral">
@@ -148,25 +148,25 @@ export default function BusinessProfile() {
                         ))}
                       </ul>
                       <Button block variant={current ? "secondary" : "primary"} className="mt-3" disabled={current || !!paying} onClick={() => choosePlan(p.id)}>
-                        {paying === p.id ? <><Loader2 className="animate-spin" size={16} /> Processing payment…</> : current ? "Current plan" : p.price ? `Upgrade — ₹${p.price.toLocaleString("en-IN")}/mo` : "Switch to Free"}
+                        {paying === p.id ? <><Loader2 className="animate-spin" size={16} /> Processing payment…</> : current ? "Current plan" : p.price ? `Upgrade, ₹${p.price.toLocaleString("en-IN")}/mo` : "Switch to Free"}
                       </Button>
                     </div>
                   );
                 })}
               </div>
               {msg && <p className="mt-2 text-sm font-semibold text-green-ink">{msg}</p>}
-              <p className="mt-2 text-center text-xs text-ink-faint">Payments are simulated in this build (sandbox). Going live is a credential swap — no rebuild.</p>
+              <p className="mt-2 text-center text-xs text-ink-faint">Payments are simulated in this build (sandbox). Going live is a credential swap, no rebuild.</p>
             </div>
 
             <div className="space-y-2">
               <div className={cn("flex items-center gap-3 rounded-2xl border border-line bg-surface p-4", tier === "free" && "opacity-60")}>
                 <Megaphone className="text-coral" />
-                <div className="flex-1"><p className="font-bold text-ink">Promote to nearby communities</p><p className="text-xs text-ink-soft">{tier !== "free" ? "Live — your listing is boosted to locals within 3 km." : "Upgrade to Pro to turn this on."}</p></div>
+                <div className="flex-1"><p className="font-bold text-ink">Promote to nearby communities</p><p className="text-xs text-ink-soft">{tier !== "free" ? "Live, your listing is boosted to locals within 3 km." : "Upgrade to Pro to turn this on."}</p></div>
                 {tier !== "free" && <Tag tone="green">On</Tag>}
               </div>
               <div className={cn("flex items-center gap-3 rounded-2xl border border-line bg-surface p-4", tier !== "premium" && "opacity-60")}>
                 <TrendingUp className="text-green" />
-                <div className="flex-1"><p className="font-bold text-ink">Sponsor a Spot or tournament</p><p className="text-xs text-ink-soft">{tier === "premium" ? "Available — put your brand on local games." : "Premium plan unlocks sponsorships."}</p></div>
+                <div className="flex-1"><p className="font-bold text-ink">Sponsor a Spot or tournament</p><p className="text-xs text-ink-soft">{tier === "premium" ? "Available, put your brand on local games." : "Premium plan unlocks sponsorships."}</p></div>
                 {tier === "premium" && <Tag tone="green">On</Tag>}
               </div>
             </div>

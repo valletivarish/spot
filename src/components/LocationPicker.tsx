@@ -153,7 +153,7 @@ export function LocationPicker({
 
         <div className="relative flex-1">
           <div ref={ref} className="absolute inset-0" />
-          {/* fixed centre pin — drag the map under it to place */}
+          {/* fixed centre pin, drag the map under it to place */}
           <div className="pointer-events-none absolute left-1/2 top-1/2 z-10 -translate-x-1/2 -translate-y-full">
             <MapPin size={40} className="text-coral drop-shadow-[0_4px_8px_rgba(0,0,0,0.3)]" fill="#FF5A3C" stroke="#fff" strokeWidth={2} />
           </div>

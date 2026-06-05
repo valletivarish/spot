@@ -4,7 +4,7 @@ import { json, fail } from "@/lib/api";
 import { userDTO, activityDTO, groupDTO, vibeDTO, userMapFor } from "@/lib/enrich";
 import { distanceKm } from "@/lib/utils";
 
-// Heuristic Scout — real data, no LLM. ML can be flag-swapped in later (ai.recommendations).
+// Heuristic Scout, real data, no LLM. ML can be flag-swapped in later (ai.recommendations).
 export async function GET(req: Request) {
   const user = await getCurrentUser();
   if (!user) return fail("Sign in", 401);
@@ -36,7 +36,7 @@ export async function GET(req: Request) {
     return json({ intent, groups: groups.map((g) => groupDTO(g, new Map(), user._id!.toString())) });
   }
 
-  // default: suggest a plan — soonest upcoming activity near the user matching interests
+  // default: suggest a plan, soonest upcoming activity near the user matching interests
   const acts = await cols.activities
     .find({ status: "active", startAt: { $gte: new Date() } })
     .sort({ startAt: 1 }).limit(60).toArray();

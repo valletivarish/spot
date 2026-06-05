@@ -53,14 +53,14 @@ export default function Home() {
         <p className="text-sm text-ink-soft">What&apos;s happening around {loc?.area || loc?.city || user?.neighborhood || "you"}.</p>
         {!!user?.streak && user.streak > 1 && (
           <span className="mt-2 inline-flex items-center gap-1 rounded-full bg-amber-soft px-2.5 py-1 text-xs font-bold text-[#9a5a16] dark:text-amber">
-            <Flame size={13} />{user.streak}-week streak — keep it alive
+            <Flame size={13} />{user.streak}-week streak, keep it alive
           </span>
         )}
       </div>
 
       <ActivationCard />
 
-      {/* Plans near you — compact teaser into the Plans tab */}
+      {/* Plans near you, compact teaser into the Plans tab */}
       <section className="pt-4">
         <div className="mb-2 flex items-center justify-between px-4">
           <h2 className="font-display text-base font-bold text-ink">Plans near you</h2>
@@ -94,7 +94,7 @@ export default function Home() {
 
       {vibesOn && <VibeRail vibes={vibes} />}
 
-      {/* The public feed — people showing their activities & plans */}
+      {/* The public feed, people showing their activities & plans */}
       <section className="mt-4 border-t-[6px] border-line/70 pt-3">
         <div className="flex items-center justify-between px-4">
           <h2 className="font-display text-base font-bold text-ink">From your neighborhood</h2>
