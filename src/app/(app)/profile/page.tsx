@@ -10,6 +10,7 @@ import { Avatar } from "@/components/ui/Avatar";
 import { Button } from "@/components/ui/Button";
 import { Tag } from "@/components/ui/Tag";
 import { ActivityCard } from "@/components/ActivityCard";
+import { MetRail } from "@/components/MetRail";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { DEFAULT_CATEGORIES } from "@/lib/config";
@@ -189,6 +190,9 @@ export default function ProfilePage() {
           </button>
         </div>
       </div>
+
+      {/* People you've met (co-attendance graph) */}
+      <MetRail />
 
       {/* Hosting Section */}
       <section className="mt-4 px-4 pb-4">
