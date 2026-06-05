@@ -4,7 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
-  ArrowLeft, Loader2, MapPin, Check,
+  ArrowLeft, Loader2, LocateFixed, Check,
   Utensils, Coffee, Beer, ChefHat, Croissant, Sandwich, Wine, Cookie, CupSoda, IceCream, Truck,
   Dumbbell, Scissors, ShoppingBag, Stethoscope, Store,
 } from "lucide-react";
@@ -38,12 +38,35 @@ export function RegisterForm({ defaultNeighborhood, defaultCity }: { defaultNeig
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
 
-  function pinLocation() {
+  // Pinpoint the shop and reverse-geocode it so Area + City fill in automatically
+  // (same OSM-primary, BigDataCloud-fallback path the diner app uses).
+  function useMyLocation() {
     if (!navigator.geolocation) { setErr("Location is not available on this device"); return; }
-    setGeoBusy(true);
+    setGeoBusy(true); setErr(null);
     navigator.geolocation.getCurrentPosition(
-      (p) => { setGeo({ lat: p.coords.latitude, lng: p.coords.longitude }); setGeoBusy(false); },
-      () => { setErr("Could not get your location, you can add the address instead"); setGeoBusy(false); },
+      async (p) => {
+        const lat = p.coords.latitude, lng = p.coords.longitude;
+        let area = "", detectedCity = "";
+        try {
+          try {
+            const j = await (await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lng}&zoom=16&addressdetails=1`, { headers: { Accept: "application/json" } })).json();
+            const a = j.address || {};
+            const clean = (v?: string) => (v ? v.replace(/\s+mandal$/i, "").trim() : "");
+            area = clean(a.neighbourhood || a.quarter || a.residential || a.hamlet || a.suburb || a.city_district || a.village);
+            detectedCity = a.city || a.town || a.municipality || a.state_district || a.county || "";
+          } catch { /* fall through */ }
+          if (!area) {
+            const j = await (await fetch(`https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${lat}&longitude=${lng}&localityLanguage=en`)).json();
+            area = j.locality || j.city || j.principalSubdivision || "";
+            detectedCity = detectedCity || j.city || j.principalSubdivision || "";
+          }
+        } catch { /* keep coords even if naming fails */ }
+        setGeo({ lat, lng });
+        if (area) setNeighborhood(area);
+        if (detectedCity) setCity(detectedCity);
+        setGeoBusy(false);
+      },
+      () => { setErr("Could not get your location, you can type your area instead"); setGeoBusy(false); },
       { enableHighAccuracy: true, timeout: 8000 }
     );
   }
@@ -113,25 +136,29 @@ export function RegisterForm({ defaultNeighborhood, defaultCity }: { defaultNeig
           </div>
         </div>
 
-        <div className="grid grid-cols-2 gap-3">
-          <div>
-            <label className="text-sm font-bold text-ink">Area</label>
-            <input value={neighborhood} onChange={(e) => setNeighborhood(e.target.value)} placeholder="Neighbourhood" className={inputCls} />
-          </div>
-          <div>
-            <label className="text-sm font-bold text-ink">City</label>
-            <input value={city} onChange={(e) => setCity(e.target.value)} placeholder="City" className={inputCls} />
+        <div>
+          <label className="text-sm font-bold text-ink">Location</label>
+          <p className="text-xs text-ink-soft">Pin your shop and we fill the area and city for you.</p>
+          <button type="button" onClick={useMyLocation} disabled={geoBusy}
+            className={cn("mt-1.5 flex w-full items-center justify-center gap-2 rounded-2xl border px-4 py-3 text-sm font-bold transition-colors", geo ? "border-green/40 bg-green-soft text-green-ink" : "border-coral/40 bg-coral-soft text-coral-ink")}>
+            {geoBusy ? <><Loader2 size={16} className="animate-spin" /> Locating you…</> : geo ? <><Check size={16} /> Location pinned{neighborhood ? ` · ${neighborhood}` : ""}</> : <><LocateFixed size={16} /> Use my current location</>}
+          </button>
+
+          <div className="mt-3 grid grid-cols-2 gap-3">
+            <div>
+              <label className="text-xs font-bold text-ink-soft">Area</label>
+              <input value={neighborhood} onChange={(e) => setNeighborhood(e.target.value)} placeholder="Auto-filled, or type" className={inputCls} />
+            </div>
+            <div>
+              <label className="text-xs font-bold text-ink-soft">City</label>
+              <input value={city} onChange={(e) => setCity(e.target.value)} placeholder="Auto-filled, or type" className={inputCls} />
+            </div>
           </div>
         </div>
 
         <div>
           <label className="text-sm font-bold text-ink">Address <span className="font-normal text-ink-faint">(optional)</span></label>
           <textarea value={address} onChange={(e) => setAddress(e.target.value)} rows={2} placeholder="Shop no, street, landmark" className={cn(inputCls, "resize-none")} />
-          <button type="button" onClick={pinLocation} disabled={geoBusy}
-            className={cn("mt-2 inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-bold", geo ? "border-green/40 bg-green-soft text-green-ink" : "border-line-strong text-ink-soft")}>
-            {geoBusy ? <Loader2 size={13} className="animate-spin" /> : geo ? <Check size={13} /> : <MapPin size={13} />}
-            {geo ? "Location pinned" : "Pin exact location"}
-          </button>
         </div>
 
         <div>
