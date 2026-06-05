@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import useSWR from "swr";
 import { useState } from "react";
@@ -102,6 +103,16 @@ export default function BusinessProfile() {
         )}
 
         {/* ---------- OWNER CONSOLE ---------- */}
+        {b.isOwner && (
+          <Link href={`/business/${id}/marketing`} className="mt-5 flex items-center gap-3 rounded-2xl border border-coral/30 bg-coral-soft/50 p-4">
+            <span className="grid size-10 place-items-center rounded-xl bg-coral text-white"><Megaphone size={18} /></span>
+            <div className="flex-1">
+              <p className="font-display font-bold text-ink">Open your marketing cockpit</p>
+              <p className="text-xs text-ink-soft">Campaigns, WhatsApp, reviews, Google, festivals, growth.</p>
+            </div>
+            <ArrowLeft size={18} className="rotate-180 text-ink-faint" />
+          </Link>
+        )}
         {b.isOwner && <OwnerConsole id={id} biz={b} offers={offers} onChange={() => mutate()} />}
       </div>
 

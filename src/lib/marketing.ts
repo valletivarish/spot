@@ -1,0 +1,143 @@
+// Reference data for the Spot Local for Business marketing suite.
+// Code-only (not config) per the founder rule; the whole suite is gated by biz.profiles.
+
+import type { CampaignType, Offer } from "./types";
+
+export type OfferMechanic = NonNullable<Offer["mechanic"]>;
+
+export const OFFER_MECHANICS: { id: OfferMechanic; label: string; hint: string; discount: boolean }[] = [
+  { id: "free_addon", label: "Free add-on", hint: "Free starter / dessert / chai with a main", discount: false },
+  { id: "combo", label: "Combo deal", hint: "Two items at a fixed friendly price", discount: false },
+  { id: "loyalty_stamp", label: "Loyalty stamp", hint: "5th visit free, builds regulars", discount: false },
+  { id: "time_window", label: "Happy window", hint: "Deal only 4 to 7pm, fills slow hours", discount: false },
+  { id: "percent_off", label: "Percent off", hint: "Use sparingly, protects your margin", discount: true },
+];
+
+export type ChannelId = "whatsapp" | "instagram" | "facebook" | "gbp" | "spot_feed";
+export const CHANNELS: { id: ChannelId; label: string }[] = [
+  { id: "spot_feed", label: "Spot feed" },
+  { id: "whatsapp", label: "WhatsApp" },
+  { id: "gbp", label: "Google" },
+  { id: "instagram", label: "Instagram" },
+  { id: "facebook", label: "Facebook" },
+];
+
+export type Template = {
+  key: string;
+  label: string;
+  type: CampaignType;
+  blurb: string;
+  defaultMechanic: OfferMechanic;
+  offerTitle: string;
+  offerDeal: string;
+  captionEn: string;
+  captionHi: string;
+  defaultChannels: ChannelId[];
+  perWalkInRupees: number;
+};
+
+// The "launch in under 2 minutes" template gallery.
+export const CAMPAIGN_TEMPLATES: Template[] = [
+  {
+    key: "launch", label: "Opening launch", type: "launch",
+    blurb: "Pack your first weeks with a launch offer + buzz across every channel.",
+    defaultMechanic: "free_addon", offerTitle: "Grand opening - free starter",
+    offerDeal: "Free signature starter with any main, opening week.",
+    captionEn: "We're open! Come taste {dish}. Free starter on us this week.",
+    captionHi: "Hum khul gaye hain! {dish} zaroor try karein. Is hafte starter free.",
+    defaultChannels: ["spot_feed", "whatsapp", "gbp", "instagram"], perWalkInRupees: 30,
+  },
+  {
+    key: "festival", label: "Festival special", type: "festival",
+    blurb: "Festivals drive 25 to 40% of yearly revenue. Plan it 4 weeks ahead.",
+    defaultMechanic: "combo", offerTitle: "Festival combo",
+    offerDeal: "Special festival thali / combo at a friendly price.",
+    captionEn: "Celebrate {festival} with us. Special festive menu, book your table.",
+    captionHi: "{festival} humare saath manaayein. Special festive menu, table book karein.",
+    defaultChannels: ["spot_feed", "whatsapp", "gbp", "instagram"], perWalkInRupees: 30,
+  },
+  {
+    key: "weekend_brunch", label: "Weekend brunch", type: "weekend_brunch",
+    blurb: "Own the weekend crowd with a time-windowed brunch deal.",
+    defaultMechanic: "time_window", offerTitle: "Weekend brunch deal",
+    offerDeal: "Bottomless filter coffee with any brunch, Sat & Sun 9am to 1pm.",
+    captionEn: "Weekend brunch sorted. {dish} + bottomless coffee, Sat & Sun.",
+    captionHi: "Weekend brunch ready. {dish} + unlimited coffee, Sat aur Sun.",
+    defaultChannels: ["spot_feed", "instagram", "gbp"], perWalkInRupees: 20,
+  },
+  {
+    key: "ipl", label: "Match night", type: "ipl",
+    blurb: "Turn match nights into full tables with a group combo.",
+    defaultMechanic: "combo", offerTitle: "Match night combo",
+    offerDeal: "Bucket + platter combo for the squad on match nights.",
+    captionEn: "Big match tonight! Bucket + platter combo. Get your table.",
+    captionHi: "Aaj bada match! Bucket + platter combo. Table pakka karein.",
+    defaultChannels: ["spot_feed", "whatsapp", "instagram"], perWalkInRupees: 35,
+  },
+  {
+    key: "winback", label: "Win back regulars", type: "winback",
+    blurb: "Bring back diners who haven't visited in 30+ days. Highest ROI.",
+    defaultMechanic: "free_addon", offerTitle: "We miss you - free dessert",
+    offerDeal: "Free dessert on your next visit. Just show your code.",
+    captionEn: "Been a while! Here's a free dessert on your next visit.",
+    captionHi: "Kaafi time ho gaya! Agli visit par dessert free.",
+    defaultChannels: ["whatsapp"], perWalkInRupees: 25,
+  },
+  {
+    key: "review_drive", label: "Review drive", type: "review_drive",
+    blurb: "A jump from 4.1 to 4.5 stars measurably lifts footfall. Ask happy diners.",
+    defaultMechanic: "loyalty_stamp", offerTitle: "Loved it? Leave a review",
+    offerDeal: "Leave us a Google review and get a loyalty stamp.",
+    captionEn: "Enjoyed your meal? A 30-second Google review means the world.",
+    captionHi: "Khaana pasand aaya? 30 second ka Google review bahut maayne rakhta hai.",
+    defaultChannels: ["whatsapp", "gbp"], perWalkInRupees: 15,
+  },
+  {
+    key: "menu_spotlight", label: "Menu spotlight", type: "menu_spotlight",
+    blurb: "Push one signature dish hard with a photo across channels.",
+    defaultMechanic: "free_addon", offerTitle: "Try our signature",
+    offerDeal: "Free chai/soft drink with our signature {dish} this week.",
+    captionEn: "Our {dish} is the talk of {area}. Free drink with it this week.",
+    captionHi: "Humara {dish} {area} mein famous hai. Is hafte iske saath drink free.",
+    defaultChannels: ["spot_feed", "instagram", "gbp"], perWalkInRupees: 20,
+  },
+];
+
+export const templateByKey = (key: string) => CAMPAIGN_TEMPLATES.find((t) => t.key === key);
+
+// 2026 India festival/occasion calendar (lead days = how far ahead to plan).
+export const FESTIVALS_2026: { key: string; label: string; date: string; leadDays: number; mechanic: OfferMechanic }[] = [
+  { key: "pongal", label: "Pongal / Sankranti", date: "2026-01-15", leadDays: 21, mechanic: "combo" },
+  { key: "republic", label: "Republic Day", date: "2026-01-26", leadDays: 14, mechanic: "combo" },
+  { key: "valentines", label: "Valentine's Day", date: "2026-02-14", leadDays: 21, mechanic: "combo" },
+  { key: "holi", label: "Holi", date: "2026-03-04", leadDays: 21, mechanic: "combo" },
+  { key: "ugadi", label: "Ugadi / Gudi Padwa", date: "2026-03-19", leadDays: 21, mechanic: "combo" },
+  { key: "eid", label: "Eid al-Fitr", date: "2026-03-21", leadDays: 28, mechanic: "combo" },
+  { key: "ipl", label: "IPL season", date: "2026-03-29", leadDays: 14, mechanic: "combo" },
+  { key: "onam", label: "Onam", date: "2026-08-26", leadDays: 28, mechanic: "combo" },
+  { key: "ganesh", label: "Ganesh Chaturthi", date: "2026-09-14", leadDays: 21, mechanic: "combo" },
+  { key: "dussehra", label: "Dussehra", date: "2026-10-20", leadDays: 21, mechanic: "combo" },
+  { key: "diwali", label: "Diwali", date: "2026-11-08", leadDays: 35, mechanic: "combo" },
+  { key: "christmas", label: "Christmas", date: "2026-12-25", leadDays: 28, mechanic: "combo" },
+  { key: "newyear", label: "New Year's Eve", date: "2026-12-31", leadDays: 28, mechanic: "time_window" },
+];
+
+// WhatsApp message templates (bilingual). Stubbed BSP now; credential swap later.
+export const WHATSAPP_TEMPLATES: { key: string; label: string; en: string; hi: string }[] = [
+  { key: "todays_special", label: "Today's special", en: "Hi {name}, today at {biz}: {deal}. Show code {code} at the counter. Reply STOP to opt out.", hi: "Hi {name}, aaj {biz} mein: {deal}. Counter par code {code} dikhaayein. STOP likhein band karne ke liye." },
+  { key: "festival", label: "Festival offer", en: "{name}, celebrate {festival} at {biz}: {deal}. Code {code}. Reply STOP to opt out.", hi: "{name}, {festival} {biz} mein manaayein: {deal}. Code {code}. STOP likhein." },
+  { key: "winback", label: "Win-back", en: "We miss you at {biz}, {name}! {deal} on your next visit. Code {code}. Reply STOP to opt out.", hi: "{biz} aapko miss karta hai, {name}! Agli visit par {deal}. Code {code}. STOP likhein." },
+  { key: "review_request", label: "Review request", en: "Thanks for visiting {biz}, {name}! A quick Google review would mean a lot: {link}", hi: "{biz} aane ke liye shukriya, {name}! Ek chhota Google review bahut maayne rakhta hai: {link}" },
+];
+
+// Local food-page influencer directory (sample; a real product would source these).
+export const INFLUENCERS: { handle: string; platform: "instagram" | "youtube"; followers: number; engagementRate: number; neighborhood: string; city: string; cuisineTags: string[]; rateBandRupees: number; barterOk: boolean }[] = [
+  { handle: "@hyderabadi_foodie", platform: "instagram", followers: 42000, engagementRate: 6.2, neighborhood: "Madhapur", city: "Hyderabad", cuisineTags: ["biryani", "cafe"], rateBandRupees: 8000, barterOk: true },
+  { handle: "@cafehopper.hyd", platform: "instagram", followers: 18500, engagementRate: 7.8, neighborhood: "Gachibowli", city: "Hyderabad", cuisineTags: ["cafe", "brunch"], rateBandRupees: 4000, barterOk: true },
+  { handle: "@spice.diaries", platform: "instagram", followers: 31000, engagementRate: 5.1, neighborhood: "Jubilee Hills", city: "Hyderabad", cuisineTags: ["fine-dine", "pub"], rateBandRupees: 12000, barterOk: false },
+  { handle: "@blr.bites", platform: "instagram", followers: 47000, engagementRate: 4.9, neighborhood: "Indiranagar", city: "Bengaluru", cuisineTags: ["pub", "cafe"], rateBandRupees: 10000, barterOk: false },
+  { handle: "@koramangala.eats", platform: "instagram", followers: 22000, engagementRate: 8.3, neighborhood: "Koramangala", city: "Bengaluru", cuisineTags: ["cafe", "dessert"], rateBandRupees: 5000, barterOk: true },
+  { handle: "@hsr.foodwalk", platform: "instagram", followers: 13000, engagementRate: 9.1, neighborhood: "HSR Layout", city: "Bengaluru", cuisineTags: ["street", "cafe"], rateBandRupees: 3000, barterOk: true },
+];
+
+export const rs = (paise: number) => `₹${Math.round(paise / 100).toLocaleString("en-IN")}`;
