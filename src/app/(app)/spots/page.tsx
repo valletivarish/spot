@@ -3,7 +3,8 @@
 import { useState } from "react";
 import Link from "next/link";
 import useSWR from "swr";
-import { List, Map as MapIcon, SlidersHorizontal, Venus, MapPin, UserPlus } from "lucide-react";
+import { motion, AnimatePresence } from "framer-motion";
+import { List, Map as MapIcon, SlidersHorizontal, Venus, UserPlus } from "lucide-react";
 import { fetcher } from "@/lib/client";
 import { useApp, useFlag } from "@/components/app/AppContext";
 import { useLocation } from "@/components/app/LocationContext";
@@ -40,6 +41,7 @@ export default function SpotsPage() {
   const [women, setWomen] = useState(false);
   const [meet, setMeet] = useState(false); // welcoming plans: open to all + spots left
   const [sort, setSort] = useState<"soonest" | "nearest" | "popular">("nearest");
+  const [showFilters, setShowFilters] = useState(false);
   const [radius, setRadius] = useState(50); // km; 0 = anywhere, nearest-first, near→far
 
   const qs = new URLSearchParams();
@@ -79,20 +81,15 @@ export default function SpotsPage() {
             className={cn("flex shrink-0 items-center gap-1 rounded-full border px-3 py-1.5 text-sm font-semibold", meet ? "border-coral bg-coral-soft text-coral-ink" : "border-line-strong text-ink-soft")}>
             <UserPlus size={14} /> Meet people
           </button>
-          {womenFlag && (
-            <button onClick={() => setWomen((w) => !w)}
-              className={cn("flex shrink-0 items-center gap-1 rounded-full border px-3 py-1.5 text-sm font-semibold", women ? "border-coral bg-coral-soft text-coral-ink" : "border-line-strong text-ink-soft")}>
-              <Venus size={14} /> Women
-            </button>
-          )}
-          <button onClick={() => setRadius((r) => (r === 5 ? 10 : r === 10 ? 25 : r === 25 ? 50 : r === 50 ? 0 : 5))}
-            className="flex shrink-0 items-center gap-1 rounded-full border border-line-strong px-3 py-1.5 text-sm font-semibold text-ink-soft">
-            <MapPin size={14} className="text-coral" /> {radius ? `${radius} km` : "Anywhere"}
-          </button>
-          <button onClick={() => setSort((s) => (s === "soonest" ? "nearest" : s === "nearest" ? "popular" : "soonest"))}
-            className="flex shrink-0 items-center gap-1 rounded-full border border-line-strong px-3 py-1.5 text-sm font-semibold text-ink-soft">
-            <SlidersHorizontal size={14} /> {sort}
-          </button>
+          {(() => {
+            const activeCount = (women ? 1 : 0) + (radius !== 50 ? 1 : 0) + (sort !== "nearest" ? 1 : 0);
+            return (
+              <button onClick={() => setShowFilters(true)}
+                className={cn("flex shrink-0 items-center gap-1 rounded-full border px-3 py-1.5 text-sm font-semibold", activeCount ? "border-coral bg-coral-soft text-coral-ink" : "border-line-strong text-ink-soft")}>
+                <SlidersHorizontal size={14} /> Filters{activeCount ? ` · ${activeCount}` : ""}
+              </button>
+            );
+          })()}
         </div>
         {mapEnabled && (
           <div className="flex shrink-0 overflow-hidden rounded-full border border-line-strong">
@@ -132,6 +129,46 @@ export default function SpotsPage() {
           )}
         </div>
       )}
+
+      {/* Filters sheet, the rest of the filters tucked away so the bar stays calm */}
+      <AnimatePresence>
+        {showFilters && (
+          <motion.div className="fixed inset-0 z-50 flex items-end justify-center" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+            <button aria-label="Close" className="absolute inset-0 bg-black/55" onClick={() => setShowFilters(false)} />
+            <motion.div initial={{ y: "100%" }} animate={{ y: 0 }} exit={{ y: "100%" }} transition={{ type: "spring", stiffness: 480, damping: 38 }}
+              className="relative z-10 w-full max-w-[480px] rounded-t-3xl border-t border-line bg-paper p-5 pb-8 safe-bottom">
+              <div className="mx-auto mb-4 h-1 w-10 rounded-full bg-line-strong" />
+              <h2 className="mb-4 font-display text-lg font-extrabold text-ink">Filters</h2>
+
+              {womenFlag && (
+                <div className="mb-5 flex items-center justify-between">
+                  <span className="flex items-center gap-1.5 text-sm font-bold text-ink"><Venus size={15} className="text-coral" /> Women only</span>
+                  <button onClick={() => setWomen((w) => !w)} aria-pressed={women}
+                    className={cn("relative h-6 w-11 shrink-0 rounded-full transition-colors", women ? "bg-coral" : "bg-line-strong")}>
+                    <span className={cn("absolute top-0.5 size-5 rounded-full bg-white shadow transition-all", women ? "left-[22px]" : "left-0.5")} />
+                  </button>
+                </div>
+              )}
+
+              <p className="mb-2 text-sm font-bold text-ink">Distance</p>
+              <div className="mb-5 flex flex-wrap gap-2">
+                {[5, 10, 25, 50, 0].map((r) => (
+                  <SheetChip key={r} active={radius === r} onClick={() => setRadius(r)}>{r ? `${r} km` : "Anywhere"}</SheetChip>
+                ))}
+              </div>
+
+              <p className="mb-2 text-sm font-bold text-ink">Sort by</p>
+              <div className="mb-6 flex flex-wrap gap-2">
+                {([["nearest", "Nearest"], ["soonest", "Soonest"], ["popular", "Filling up"]] as const).map(([id, label]) => (
+                  <SheetChip key={id} active={sort === id} onClick={() => setSort(id)}>{label}</SheetChip>
+                ))}
+              </div>
+
+              <Button block size="lg" onClick={() => setShowFilters(false)}>Show plans</Button>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }
@@ -139,8 +176,18 @@ export default function SpotsPage() {
 function Chip({ active, onClick, children }: { active: boolean; onClick: () => void; children: React.ReactNode }) {
   return (
     <button onClick={onClick}
-      className={cn("shrink-0 whitespace-nowrap rounded-full border px-3 py-1.5 text-sm font-semibold transition-colors",
+      className={cn("press shrink-0 whitespace-nowrap rounded-full border px-3 py-1.5 text-sm font-semibold transition-colors",
         active ? "border-coral bg-coral text-white" : "border-line-strong text-ink-soft")}>
+      {children}
+    </button>
+  );
+}
+
+function SheetChip({ active, onClick, children }: { active: boolean; onClick: () => void; children: React.ReactNode }) {
+  return (
+    <button onClick={onClick}
+      className={cn("press rounded-full border px-3.5 py-2 text-sm font-semibold transition-colors",
+        active ? "border-coral bg-coral-soft text-coral-ink" : "border-line-strong text-ink-soft")}>
       {children}
     </button>
   );
