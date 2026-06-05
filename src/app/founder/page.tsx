@@ -3,7 +3,7 @@
 import { useState, useEffect } from "react";
 import Link from "next/link";
 import useSWR from "swr";
-import { ArrowLeft, Check, RotateCcw, AlertTriangle, ChevronDown, Trash2, Plus, Braces, LayoutList, Store, Phone, MapPin, Ban, Clock, RefreshCw } from "lucide-react";
+import { ArrowLeft, Check, RotateCcw, AlertTriangle, ChevronDown, Trash2, Plus, Braces, LayoutList, Store, Phone, MapPin, Ban, Clock, RefreshCw, Megaphone } from "lucide-react";
 import { fetcher, apiSend } from "@/lib/client";
 import { bizCategory } from "@/lib/marketing";
 import { SpotPin } from "@/components/ui/SpotPin";
@@ -20,7 +20,7 @@ const NS = ["categories", "skillLevels", "filters", "nav", "copy"] as const;
 const KLASS_HINT: Record<string, string> = { A: "pure flag", B: "+ config", C: "+ ops", D: "+ content" };
 
 export default function FounderConsole() {
-  const [tab, setTab] = useState<"flags" | "config" | "businesses">("businesses");
+  const [tab, setTab] = useState<"flags" | "config" | "businesses" | "ads">("businesses");
   return (
     <div>
       <header className="sticky top-0 z-30 flex items-center gap-3 border-b border-line bg-paper px-4 py-3">
@@ -33,13 +33,13 @@ export default function FounderConsole() {
       </div>
 
       <div className="flex gap-2 px-4 py-3">
-        {(["businesses", "flags", "config"] as const).map((t) => (
+        {(["businesses", "ads", "flags", "config"] as const).map((t) => (
           <button key={t} onClick={() => setTab(t)}
             className={cn("rounded-full px-4 py-1.5 text-sm font-bold capitalize", tab === t ? "bg-ink text-paper" : "bg-surface-2 text-ink-soft")}>{t}</button>
         ))}
       </div>
 
-      {tab === "flags" ? <FlagsTab /> : tab === "config" ? <ConfigTab /> : <BusinessesTab />}
+      {tab === "flags" ? <FlagsTab /> : tab === "config" ? <ConfigTab /> : tab === "ads" ? <AdsTab /> : <BusinessesTab />}
     </div>
   );
 }
@@ -420,6 +420,82 @@ function BusinessesTab() {
                         </button>
                       );
                     })}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ---- Ad review queue (Spot Ads) ----
+const AD_STATUSES = ["pending", "active", "paused", "rejected", "all"] as const;
+type AdRow = { id: string; headline: string; body?: string; status: string; placements: string[]; rate: number; budget: number; business: string; neighborhood: string; rejectionReason?: string };
+const AD_PILL: Record<string, string> = { pending: "bg-amber-soft text-[#9a5a16]", active: "bg-green-soft text-green-ink", paused: "bg-surface-2 text-ink-soft", rejected: "bg-coral-soft text-coral-ink" };
+const AD_ACTIONS: Record<string, { action: string; label: string; icon: typeof Check; tone: string }[]> = {
+  pending: [{ action: "approve", label: "Approve", icon: Check, tone: "bg-green text-white" }, { action: "reject", label: "Reject", icon: Ban, tone: "bg-surface-2 text-coral-ink" }],
+  active: [{ action: "pause", label: "Pause", icon: Ban, tone: "bg-surface-2 text-ink-soft" }],
+  paused: [{ action: "resume", label: "Resume", icon: RefreshCw, tone: "bg-green text-white" }],
+  rejected: [{ action: "approve", label: "Approve", icon: Check, tone: "bg-green text-white" }],
+};
+
+function AdsTab() {
+  const [status, setStatus] = useState<(typeof AD_STATUSES)[number]>("pending");
+  const { data, mutate } = useSWR<{ counts: Record<string, number>; ads: AdRow[] }>(`/api/founder/ads?status=${status}`, fetcher);
+  const [busyId, setBusyId] = useState<string | null>(null);
+
+  async function review(id: string, action: string) {
+    let reason: string | undefined;
+    if (action === "reject") { reason = window.prompt("Reason for rejection (the advertiser sees this):")?.trim() || undefined; if (!reason) return; }
+    setBusyId(id);
+    try { await apiSend(`/api/founder/ads/${id}/review`, "POST", { action, reason }); await mutate(); }
+    finally { setBusyId(null); }
+  }
+
+  return (
+    <div className="px-4 pb-10">
+      <div className="no-scrollbar mb-3 flex gap-2 overflow-x-auto">
+        {AD_STATUSES.map((s) => (
+          <button key={s} onClick={() => setStatus(s)}
+            className={cn("flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-semibold capitalize", status === s ? "bg-coral text-white" : "bg-surface-2 text-ink-soft")}>
+            {s}{data?.counts && s !== "all" && data.counts[s] > 0 && (
+              <span className={cn("rounded-full px-1.5 text-[11px] font-bold", status === s ? "bg-white/25 text-white" : "bg-paper text-ink-faint")}>{data.counts[s]}</span>)}
+          </button>
+        ))}
+      </div>
+      {!data ? (
+        <div className="space-y-2">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-28 w-full" />)}</div>
+      ) : data.ads.length === 0 ? (
+        <div className="rounded-2xl border border-dashed border-line-strong p-6 text-center">
+          <Megaphone size={26} className="mx-auto text-ink-faint" />
+          <p className="mt-2 text-sm font-semibold text-ink">Nothing {status === "all" ? "here" : status}</p>
+          <p className="mt-0.5 text-xs text-ink-soft">Ads submitted by businesses land here for review (when Spot Ads is on).</p>
+        </div>
+      ) : (
+        <div className="space-y-2.5">
+          {data.ads.map((a) => {
+            const actions = AD_ACTIONS[a.status] ?? [];
+            return (
+              <div key={a.id} className="rounded-2xl border border-line bg-surface p-3.5">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="font-display font-bold leading-tight text-ink">{a.headline}</p>
+                    {a.body && <p className="line-clamp-1 text-xs text-ink-soft">{a.body}</p>}
+                    <p className="mt-0.5 text-xs text-ink-faint">{a.business} · {a.neighborhood} · {a.placements.join(", ")} · ₹{a.rate}/tap · ₹{a.budget} budget</p>
+                  </div>
+                  <span className={cn("shrink-0 rounded-full px-2 py-0.5 text-[11px] font-bold capitalize", AD_PILL[a.status] ?? "bg-surface-2 text-ink-soft")}>{a.status}</span>
+                </div>
+                {a.status === "rejected" && a.rejectionReason && <p className="mt-2 rounded-lg bg-coral-soft/60 px-2 py-1 text-xs font-semibold text-coral-ink">{a.rejectionReason}</p>}
+                {actions.length > 0 && (
+                  <div className="mt-3 flex gap-2">
+                    {actions.map((ac) => { const Icon = ac.icon; return (
+                      <button key={ac.action} disabled={busyId === a.id} onClick={() => review(a.id, ac.action)}
+                        className={cn("flex flex-1 items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-sm font-bold disabled:opacity-60", ac.tone)}>
+                        <Icon size={15} /> {ac.label}
+                      </button>); })}
                   </div>
                 )}
               </div>
