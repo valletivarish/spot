@@ -118,9 +118,17 @@ export default function SpotsPage() {
             activities.map((a, i) => <ActivityCard key={a.id} activity={a} category={catOf(a.category)} index={i} />)
           ) : (
             <EmptyState
-              title={meet ? "No open plans right now" : "Nothing here yet"}
-              hint={meet ? "Nothing open to join this moment. Start one and others will join you." : "Try a wider time window, or be the one who starts something."}
-              action={<Link href="/create/spot"><Button>Create a Spot</Button></Link>} />
+              title={meet ? "Nothing open this minute" : "Quiet around here right now"}
+              hint={meet
+                ? "No plans open to jump into this second. Start one and watch people join."
+                : "No plans match your filters yet. Widen the window, or be the one who starts the weekend."}
+              action={<Link href="/create/spot"><Button size="lg">Start a plan</Button></Link>}
+              secondary={(time !== "any" || cat || meet) ? (
+                <button onClick={() => { setTime("any"); setCat(null); setMeet(false); }} className="press text-sm font-bold text-coral-ink">
+                  See plans anytime
+                </button>
+              ) : undefined}
+            />
           )}
         </div>
       )}
