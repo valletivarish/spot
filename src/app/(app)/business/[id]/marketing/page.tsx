@@ -6,6 +6,7 @@ import useSWR from "swr";
 import {
   ArrowLeft, ChevronRight, Footprints, IndianRupee, Star, Users, Wallet,
   Megaphone, MessageCircle, MapPin, CalendarDays, Image as ImageIcon, Sparkles, TrendingUp, Ticket,
+  Clock, TriangleAlert, Ban,
 } from "lucide-react";
 import { fetcher } from "@/lib/client";
 import { rs } from "@/lib/marketing";
@@ -13,7 +14,7 @@ import { Skeleton } from "@/components/ui/Skeleton";
 
 type Card = { id: string; kind: string; title: string; hint: string; href: string };
 type Data = {
-  business: { id: string; name: string; foodType: string; neighborhood: string };
+  business: { id: string; name: string; foodType: string; neighborhood: string; status: string; rejectionReason?: string };
   kpis: { walkInsThisWeek: number; costPerWalkInCents: number; walletBalanceCents: number; newReviews: number; optInList: number };
   counts: { activeOffers: number; campaignsLive: number; contacts: number; broadcasts: number; influencerDeals: number; reviewsToReply: number };
   cards: Card[];
@@ -53,6 +54,24 @@ export default function MarketingCockpit() {
         <div className="space-y-3 p-4">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-24 w-full" />)}</div>
       ) : (
         <div className="space-y-5 px-4 pt-4">
+          {data.business.status !== "approved" && (
+            <Link href={`/for-business/status/${id}`}
+              className={`flex items-center gap-3 rounded-2xl border p-3.5 ${data.business.status === "rejected" ? "border-coral/30 bg-coral-soft/50" : data.business.status === "suspended" ? "border-line bg-surface-2" : "border-amber/30 bg-amber-soft"}`}>
+              <span className={`grid size-9 shrink-0 place-items-center rounded-xl ${data.business.status === "rejected" ? "bg-coral text-white" : data.business.status === "suspended" ? "bg-ink text-paper" : "bg-amber text-white"}`}>
+                {data.business.status === "rejected" ? <TriangleAlert size={17} /> : data.business.status === "suspended" ? <Ban size={17} /> : <Clock size={17} />}
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="text-sm font-bold text-ink">
+                  {data.business.status === "rejected" ? "Changes needed before you go live" : data.business.status === "suspended" ? "Your business is paused" : "Your business is under review"}
+                </p>
+                <p className="text-xs text-ink-soft">
+                  {data.business.status === "rejected" ? (data.business.rejectionReason ?? "Tap to update and resubmit.") : data.business.status === "suspended" ? "Contact the Spot team to restore it." : "Set things up now. Campaigns go live once you are approved."}
+                </p>
+              </div>
+              <ChevronRight size={18} className="shrink-0 text-ink-faint" />
+            </Link>
+          )}
+
           {/* Hero KPIs */}
           <div className="grid grid-cols-2 gap-3">
             <Kpi icon={<Footprints size={18} />} value={data.kpis.walkInsThisWeek} label="Walk-ins this week" />

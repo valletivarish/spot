@@ -74,6 +74,7 @@ export async function POST(req: Request) {
   const biz = await cols.businesses.findOne({ _id: new ObjectId(b.businessId) });
   if (!biz) return fail("Business not found", 404);
   if (biz.ownerId?.toString() !== user._id!.toString()) return fail("Only the owner can create offers", 403);
+  if (biz.status !== "approved") return fail("Your business is still under review. You can post offers once it is approved.", 403);
 
   const now = new Date();
   const offer = {

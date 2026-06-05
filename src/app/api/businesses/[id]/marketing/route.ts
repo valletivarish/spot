@@ -48,7 +48,7 @@ export async function GET(_req: Request, ctx: RouteContext<"/api/businesses/[id]
   if (contactsTotal === 0) cards.push({ id: "contacts", kind: "contacts", title: "Start collecting your customer list", hint: "Put a table QR to own your regulars.", href: `/business/${id}/marketing/contacts` });
 
   return json({
-    business: { id: bid.toString(), name: biz.name, foodType: biz.foodType ?? biz.category, neighborhood: biz.neighborhood },
+    business: { id: bid.toString(), name: biz.name, foodType: biz.foodType ?? biz.bizType ?? biz.category, neighborhood: biz.neighborhood, status: biz.status, rejectionReason: biz.rejectionReason },
     kpis: { walkInsThisWeek: walkIns, costPerWalkInCents, walletBalanceCents: biz.walletBalanceCents ?? 0, newReviews: reviewsToReply, optInList: optedIn },
     counts: { activeOffers, campaignsLive, contacts: contactsTotal, broadcasts, influencerDeals, reviewsToReply },
     cards,

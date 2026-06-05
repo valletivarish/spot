@@ -44,6 +44,8 @@ export async function POST(req: Request, ctx: RouteContext<"/api/businesses/[id]
   const r = await requireOwner(id);
   if ("err" in r) return r.err;
   const { cols, biz } = r;
+  // A business cannot spend money or reach diners until a founder approves it.
+  if (biz.status !== "approved") return fail("Your business is still under review. You can launch campaigns once it is approved.", 403);
 
   const b = await req.json().catch(() => ({}));
   const tpl = templateByKey(b.templateKey);

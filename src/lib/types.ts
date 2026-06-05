@@ -313,10 +313,15 @@ export interface AuditEntry {
 // Long-vision "marketing" layer (built, flag-gated OFF)
 // ---------------------------------------------------------------------------
 
+// Business lifecycle. A business is invisible to diners and cannot spend money or
+// go live until a founder approves it (role-gated "Spot for Business" portal).
+export type BusinessStatus = "pending" | "approved" | "rejected" | "suspended";
+
 export interface Business {
   _id?: Id;
   name: string;
-  category: string;
+  category: string; // legacy activity-category field (kept for back-compat)
+  bizType?: string; // BUSINESS_CATEGORIES id (food-first taxonomy) — the real classifier
   neighborhood: string;
   city: string;
   ownerId?: Id;
@@ -325,6 +330,16 @@ export interface Business {
   subscriptionTier?: "free" | "pro" | "premium"; // deprecated (old subscription model)
   walletBalanceCents?: number; // prepaid ad wallet (pay-per-redemption)
   location?: GeoPoint;
+  // --- registration / approval gate ---
+  status: BusinessStatus;
+  contactName?: string;
+  contactPhone?: string;
+  address?: string;
+  gstin?: string;
+  appliedAt?: Date;
+  reviewedAt?: Date;
+  reviewedBy?: Id;
+  rejectionReason?: string;
   // --- marketing suite (Spot Local for Business) ---
   foodType?: "cafe" | "restaurant" | "pub" | "cloudkitchen" | "bakery";
   gbpPlaceId?: string;

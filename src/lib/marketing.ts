@@ -22,6 +22,36 @@ export const CHANNELS: { id: ChannelId; label: string }[] = [
   { id: "facebook", label: "Facebook" },
 ];
 
+// Business taxonomy for the "Spot for Business" registration. Food-first, then
+// all-local. Code-only per the founder rule. `icon` is a lucide export name resolved
+// in the UI. Food businesses are the marketing product's primary segment.
+export type BusinessGroup = "food" | "local";
+export type BusinessCategory = { id: string; label: string; group: BusinessGroup; icon: string };
+
+export const BUSINESS_CATEGORIES: BusinessCategory[] = [
+  // food
+  { id: "restaurant", label: "Restaurant", group: "food", icon: "Utensils" },
+  { id: "cafe", label: "Café", group: "food", icon: "Coffee" },
+  { id: "pub", label: "Pub / Bar", group: "food", icon: "Beer" },
+  { id: "cloudkitchen", label: "Cloud kitchen", group: "food", icon: "ChefHat" },
+  { id: "bakery", label: "Bakery", group: "food", icon: "Croissant" },
+  { id: "qsr", label: "QSR / Fast food", group: "food", icon: "Sandwich" },
+  { id: "fine_dining", label: "Fine dining", group: "food", icon: "Wine" },
+  { id: "dessert", label: "Dessert / Sweets", group: "food", icon: "Cookie" },
+  { id: "juice_tea", label: "Juice / Tea / Coffee", group: "food", icon: "CupSoda" },
+  { id: "icecream", label: "Ice cream", group: "food", icon: "IceCream" },
+  { id: "foodtruck", label: "Food truck", group: "food", icon: "Truck" },
+  // all-local
+  { id: "gym", label: "Gym / Fitness", group: "local", icon: "Dumbbell" },
+  { id: "salon", label: "Salon / Spa", group: "local", icon: "Scissors" },
+  { id: "retail", label: "Retail / Store", group: "local", icon: "ShoppingBag" },
+  { id: "clinic", label: "Clinic / Wellness", group: "local", icon: "Stethoscope" },
+  { id: "other", label: "Other local", group: "local", icon: "Store" },
+];
+
+export const bizCategory = (id?: string) => BUSINESS_CATEGORIES.find((c) => c.id === id);
+export const isFoodBusiness = (id?: string) => bizCategory(id)?.group === "food";
+
 export type Template = {
   key: string;
   label: string;

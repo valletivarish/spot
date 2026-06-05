@@ -3,8 +3,9 @@
 import { useState, useEffect } from "react";
 import Link from "next/link";
 import useSWR from "swr";
-import { ArrowLeft, Check, RotateCcw, AlertTriangle, ChevronDown, Trash2, Plus, Braces, LayoutList } from "lucide-react";
+import { ArrowLeft, Check, RotateCcw, AlertTriangle, ChevronDown, Trash2, Plus, Braces, LayoutList, Store, Phone, MapPin, Ban, Clock, RefreshCw } from "lucide-react";
 import { fetcher, apiSend } from "@/lib/client";
+import { bizCategory } from "@/lib/marketing";
 import { SpotPin } from "@/components/ui/SpotPin";
 import { Button } from "@/components/ui/Button";
 import { Skeleton } from "@/components/ui/Skeleton";
@@ -19,7 +20,7 @@ const NS = ["categories", "skillLevels", "filters", "nav", "copy"] as const;
 const KLASS_HINT: Record<string, string> = { A: "pure flag", B: "+ config", C: "+ ops", D: "+ content" };
 
 export default function FounderConsole() {
-  const [tab, setTab] = useState<"flags" | "config">("flags");
+  const [tab, setTab] = useState<"flags" | "config" | "businesses">("businesses");
   return (
     <div>
       <header className="sticky top-0 z-30 flex items-center gap-3 border-b border-line bg-paper px-4 py-3">
@@ -32,13 +33,13 @@ export default function FounderConsole() {
       </div>
 
       <div className="flex gap-2 px-4 py-3">
-        {(["flags", "config"] as const).map((t) => (
+        {(["businesses", "flags", "config"] as const).map((t) => (
           <button key={t} onClick={() => setTab(t)}
             className={cn("rounded-full px-4 py-1.5 text-sm font-bold capitalize", tab === t ? "bg-ink text-paper" : "bg-surface-2 text-ink-soft")}>{t}</button>
         ))}
       </div>
 
-      {tab === "flags" ? <FlagsTab /> : <ConfigTab />}
+      {tab === "flags" ? <FlagsTab /> : tab === "config" ? <ConfigTab /> : <BusinessesTab />}
     </div>
   );
 }
@@ -315,6 +316,117 @@ function ConfigTab() {
         <Button onClick={save}><Check size={16} /> Save &amp; apply</Button>
         <Button variant="secondary" onClick={reset}><RotateCcw size={16} /> Reset</Button>
       </div>
+    </div>
+  );
+}
+
+// ---- Business approval queue (the money-control gate) ----
+const BIZ_STATUSES = ["pending", "approved", "rejected", "suspended", "all"] as const;
+type BizRow = {
+  id: string; name: string; bizType: string; status: string; neighborhood: string; city: string;
+  address?: string; contactName?: string; contactPhone?: string; gstin?: string; rejectionReason?: string;
+  owner?: { name: string; username: string } | null; appliedAt?: string | null;
+};
+const STATUS_PILL: Record<string, string> = {
+  pending: "bg-amber-soft text-[#9a5a16]",
+  approved: "bg-green-soft text-green-ink",
+  rejected: "bg-coral-soft text-coral-ink",
+  suspended: "bg-surface-2 text-ink-soft",
+};
+const ACTIONS: Record<string, { action: string; label: string; icon: typeof Check; tone: string }[]> = {
+  pending: [
+    { action: "approve", label: "Approve", icon: Check, tone: "bg-green text-white" },
+    { action: "reject", label: "Reject", icon: Ban, tone: "bg-surface-2 text-coral-ink" },
+  ],
+  approved: [{ action: "suspend", label: "Suspend", icon: Ban, tone: "bg-surface-2 text-ink-soft" }],
+  rejected: [{ action: "approve", label: "Approve", icon: Check, tone: "bg-green text-white" }],
+  suspended: [{ action: "restore", label: "Restore", icon: RefreshCw, tone: "bg-green text-white" }],
+};
+
+function BusinessesTab() {
+  const [status, setStatus] = useState<(typeof BIZ_STATUSES)[number]>("pending");
+  const { data, mutate } = useSWR<{ counts: Record<string, number>; businesses: BizRow[] }>(
+    `/api/founder/businesses?status=${status}`, fetcher
+  );
+  const [busyId, setBusyId] = useState<string | null>(null);
+
+  async function review(id: string, action: string) {
+    let reason: string | undefined;
+    if (action === "reject") {
+      reason = window.prompt("Reason for rejection (the owner sees this so they can fix and resubmit):")?.trim() || undefined;
+      if (!reason) return;
+    }
+    setBusyId(id);
+    try { await apiSend(`/api/founder/businesses/${id}/review`, "POST", { action, reason }); await mutate(); }
+    finally { setBusyId(null); }
+  }
+
+  return (
+    <div className="px-4 pb-10">
+      <div className="no-scrollbar mb-3 flex gap-2 overflow-x-auto">
+        {BIZ_STATUSES.map((s) => (
+          <button key={s} onClick={() => setStatus(s)}
+            className={cn("flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-semibold capitalize", status === s ? "bg-coral text-white" : "bg-surface-2 text-ink-soft")}>
+            {s}
+            {data?.counts && s !== "all" && data.counts[s] > 0 && (
+              <span className={cn("rounded-full px-1.5 text-[11px] font-bold", status === s ? "bg-white/25 text-white" : "bg-paper text-ink-faint")}>{data.counts[s]}</span>
+            )}
+          </button>
+        ))}
+      </div>
+
+      {!data ? (
+        <div className="space-y-2">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-32 w-full" />)}</div>
+      ) : data.businesses.length === 0 ? (
+        <div className="rounded-2xl border border-dashed border-line-strong p-6 text-center">
+          <Clock size={26} className="mx-auto text-ink-faint" />
+          <p className="mt-2 text-sm font-semibold text-ink">Nothing {status === "all" ? "here" : status}</p>
+          <p className="mt-0.5 text-xs text-ink-soft">New business registrations land here for your approval.</p>
+        </div>
+      ) : (
+        <div className="space-y-2.5">
+          {data.businesses.map((b) => {
+            const cat = bizCategory(b.bizType);
+            const actions = ACTIONS[b.status] ?? [];
+            return (
+              <div key={b.id} className="rounded-2xl border border-line bg-surface p-3.5">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-coral-soft text-coral-ink"><Store size={16} /></span>
+                    <div className="min-w-0">
+                      <p className="font-display font-bold leading-tight text-ink">{b.name}</p>
+                      <p className="text-xs text-ink-soft">{cat?.label ?? b.bizType} · {b.neighborhood || b.city || "—"}</p>
+                    </div>
+                  </div>
+                  <span className={cn("shrink-0 rounded-full px-2 py-0.5 text-[11px] font-bold capitalize", STATUS_PILL[b.status] ?? "bg-surface-2 text-ink-soft")}>{b.status}</span>
+                </div>
+
+                <div className="mt-2.5 space-y-1 text-xs text-ink-soft">
+                  <p className="flex items-center gap-1.5"><Phone size={12} className="text-ink-faint" /> {b.contactName ?? "—"}{b.contactPhone ? ` · ${b.contactPhone}` : ""}</p>
+                  {b.address && <p className="flex items-center gap-1.5"><MapPin size={12} className="text-ink-faint" /> {b.address}</p>}
+                  {b.gstin && <p className="font-mono text-[11px] tracking-wide text-ink-faint">GSTIN {b.gstin}</p>}
+                  {b.owner && <p className="text-ink-faint">Applicant @{b.owner.username}{b.appliedAt ? ` · ${new Date(b.appliedAt).toLocaleDateString("en-IN", { day: "numeric", month: "short" })}` : ""}</p>}
+                  {b.status === "rejected" && b.rejectionReason && <p className="rounded-lg bg-coral-soft/60 px-2 py-1 font-semibold text-coral-ink">Rejected: {b.rejectionReason}</p>}
+                </div>
+
+                {actions.length > 0 && (
+                  <div className="mt-3 flex gap-2">
+                    {actions.map((a) => {
+                      const Icon = a.icon;
+                      return (
+                        <button key={a.action} disabled={busyId === b.id} onClick={() => review(b.id, a.action)}
+                          className={cn("flex flex-1 items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-sm font-bold disabled:opacity-60", a.tone)}>
+                          <Icon size={15} /> {a.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 }

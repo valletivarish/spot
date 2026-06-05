@@ -245,37 +245,57 @@ async function main() {
     const n = cd?.nbs.find((x) => x.name === nb) ?? cd?.nbs[0];
     return n ? { type: "Point" as const, coordinates: jitter(n.c) } : undefined;
   };
+  // Food-first business taxonomy ids (matches BUSINESS_CATEGORIES in lib/marketing).
+  const CAT2BIZ: Record<string, string> = { gym: "gym", cafe: "cafe", "box-cricket": "other", gaming: "other", badminton: "other", restaurant: "restaurant", pub: "pub" };
   const businesses = [
-    { name: "Cult.fit HSR", category: "gym", nb: "HSR Layout", city: "Bengaluru", tier: "pro" },
     { name: "Third Wave Coffee, Indiranagar", category: "cafe", nb: "Indiranagar", city: "Bengaluru", tier: "premium" },
-    { name: "Play Arena", category: "box-cricket", nb: "HSR Layout", city: "Bengaluru", tier: "pro" },
-    { name: "Cult.fit Madhapur", category: "gym", nb: "Madhapur", city: "Hyderabad", tier: "pro" },
+    { name: "Truffles, Koramangala", category: "restaurant", nb: "Koramangala", city: "Bengaluru", tier: "pro" },
+    { name: "Toit Brewpub, Indiranagar", category: "pub", nb: "Indiranagar", city: "Bengaluru", tier: "pro" },
+    { name: "Cult.fit HSR", category: "gym", nb: "HSR Layout", city: "Bengaluru", tier: "pro" },
     { name: "Roastery Coffee House", category: "cafe", nb: "Madhapur", city: "Hyderabad", tier: "premium" },
-    { name: "PlayPro Turf, Gachibowli", category: "box-cricket", nb: "Gachibowli", city: "Hyderabad", tier: "pro" },
-    { name: "Hash Gaming, Hitech City", category: "gaming", nb: "Hitech City", city: "Hyderabad", tier: "free" },
-    { name: "Pullela Gopichand Academy", category: "badminton", nb: "Gachibowli", city: "Hyderabad", tier: "pro" },
-  ].map((b) => ({ _id: new ObjectId(), name: b.name, category: b.category, neighborhood: b.nb, city: b.city, ownerId: undefined as ObjectId | undefined, location: bizGeo(b.city, b.nb), walletBalanceCents: 0, verified: b.tier !== "free", photoSeed: slug(b.name), subscriptionTier: b.tier, createdAt: ago(rand(40000)) }));
+    { name: "Bawarchi Restaurant, RTC X Roads", category: "restaurant", nb: "Hitech City", city: "Hyderabad", tier: "pro" },
+    { name: "Prost Brew Pub, Gachibowli", category: "pub", nb: "Gachibowli", city: "Hyderabad", tier: "pro" },
+    { name: "Cult.fit Madhapur", category: "gym", nb: "Madhapur", city: "Hyderabad", tier: "pro" },
+  ].map((b) => ({ _id: new ObjectId(), name: b.name, category: b.category, bizType: CAT2BIZ[b.category] ?? "other", neighborhood: b.nb, city: b.city, ownerId: undefined as ObjectId | undefined, location: bizGeo(b.city, b.nb), walletBalanceCents: 0, verified: true, status: "approved" as const, contactName: "Manager", contactPhone: "90000 00000", photoSeed: slug(b.name), subscriptionTier: b.tier, appliedAt: ago(rand(40000)), reviewedAt: ago(rand(20000)), createdAt: ago(rand(40000)) }));
+
+  // A few PENDING food businesses so the founder approval queue is non-empty on first open.
+  const hydUsers = allUsers.filter((u) => u.city === "Hyderabad");
+  const pendingOwnerIds: ObjectId[] = [];
+  const pendingBusinesses = [
+    { name: "Sunrise Café, Sitaphalmandi", bizType: "cafe", nb: "Sitaphalmandi", city: "Hyderabad", contactName: "Ravi Kumar", contactPhone: "98765 43210", address: "12-3-45, Main Road, Sitaphalmandi" },
+    { name: "The Brew House, Madhapur", bizType: "pub", nb: "Madhapur", city: "Hyderabad", contactName: "Sneha Reddy", contactPhone: "91234 56780", address: "Road No 36, near Jubilee check post" },
+    { name: "Paradise Biryani Express", bizType: "qsr", nb: "Gachibowli", city: "Hyderabad", contactName: "Imran Khan", contactPhone: "99887 76655", gstin: "36ABCDE1234F1Z5", address: "DLF Cyber City, Gachibowli" },
+  ].map((b, i) => {
+    const owner = hydUsers[i % Math.max(1, hydUsers.length)];
+    if (owner?._id) pendingOwnerIds.push(owner._id);
+    return { _id: new ObjectId(), name: b.name, category: b.bizType, bizType: b.bizType, neighborhood: b.nb, city: b.city, ownerId: owner?._id, location: bizGeo(b.city, b.nb), walletBalanceCents: 0, verified: false, status: "pending" as const, contactName: b.contactName, contactPhone: b.contactPhone, address: b.address, gstin: (b as { gstin?: string }).gstin, photoSeed: slug(b.name), subscriptionTier: "free" as const, appliedAt: ago(rand(3000)), createdAt: ago(rand(3000)) };
+  });
   // Live offers (new pay-per-walk-in model): give a few businesses an owner + ad wallet.
   const OFFER_SEED = [
-    { name: "Cult.fit Madhapur", title: "First session free", deal: "Free first gym session + Rs 300 off your first month, valid this week.", rs: 30, cap: 100, claimed: 18, walkIns: 7 },
+    { name: "Truffles, Koramangala", title: "Free dessert with any main", deal: "Order any main course and the dessert is on us, all week.", rs: 30, cap: 100, claimed: 22, walkIns: 9 },
     { name: "Roastery Coffee House", title: "Flat white + cookie Rs 149", deal: "Mon to Thu, 4 to 7pm. Show your code at the counter.", rs: 15, cap: 100, claimed: 26, walkIns: 12 },
-    { name: "PlayPro Turf, Gachibowli", title: "Free hour before 5pm", deal: "Tue, Wed and Thu only. Grab a slot before peak.", rs: 35, cap: 50, claimed: 9, walkIns: 4 },
-    { name: "Cult.fit HSR", title: "First class free", deal: "Walk in for a free first class this week.", rs: 30, cap: 100, claimed: 14, walkIns: 6 },
+    { name: "Bawarchi Restaurant, RTC X Roads", title: "Family biryani combo", deal: "Biryani for four + drinks at a friendly fixed price.", rs: 35, cap: 80, claimed: 17, walkIns: 8 },
+    { name: "Toit Brewpub, Indiranagar", title: "Happy window 4 to 7pm", deal: "House brews at happy-hour pricing, weekdays.", rs: 25, cap: 100, claimed: 14, walkIns: 6 },
     { name: "Third Wave Coffee, Indiranagar", title: "20% off weekday mornings", deal: "Before 11am, Mon to Fri.", rs: 15, cap: 100, claimed: 31, walkIns: 15 },
   ];
   const allOffers: any[] = [];
+  const offerOwnerIds: ObjectId[] = [];
   for (const o of OFFER_SEED) {
     const biz = businesses.find((b) => b.name === o.name);
     if (!biz) continue;
     const owner = pick(allUsers.filter((u) => u.city === biz.city));
     biz.ownerId = owner?._id;
+    if (owner?._id) offerOwnerIds.push(owner._id);
     biz.walletBalanceCents = 200000; // Rs 2000 prepaid
     biz.verified = true;
     const now = new Date();
     allOffers.push({ _id: new ObjectId(), businessId: biz._id, title: o.title, deal: o.deal, category: biz.category, neighborhood: biz.neighborhood, city: biz.city, location: biz.location, radiusKm: 3, perRedemptionCents: o.rs * 100, validFrom: now, validTo: new Date(now.getTime() + 14 * 86400e3), redemptionCap: o.cap, claimedCount: o.claimed, redeemedCount: o.walkIns, status: "active", createdAt: ago(rand(2000)) });
   }
-  await d.collection("businesses").insertMany(businesses);
+  await d.collection("businesses").insertMany([...businesses, ...pendingBusinesses]);
   if (allOffers.length) await d.collection("offers").insertMany(allOffers);
+  // Grant the "business" role to every owner so the portal routes them correctly.
+  const allOwnerIds = [...offerOwnerIds, ...pendingOwnerIds];
+  if (allOwnerIds.length) await d.collection("users").updateMany({ _id: { $in: allOwnerIds } }, { $addToSet: { roles: "business" } });
 
   // Flags (control plane). LOCAL DEV: light up the long-vision layer too
   // (marketing / monetization / verticals / ai / growth / i18n) so those
@@ -297,7 +317,7 @@ async function main() {
   console.log("Seed complete (Bengaluru + Hyderabad):");
   console.log(`   ${allUsers.length} users (login: 9000000001 / 123456 → founder, Bengaluru)`);
   console.log(`   ${allVenues.length} venues, ${allActivities.length} activities, ${allGroups.length} groups`);
-  console.log(`   ${allPosts.length} posts, ${allVibes.length} vibes, ${allRecaps.length} recaps, ${businesses.length} businesses, ${FLAG_DEFS.length} flags`);
+  console.log(`   ${allPosts.length} posts, ${allVibes.length} vibes, ${allRecaps.length} recaps, ${businesses.length + pendingBusinesses.length} businesses (${pendingBusinesses.length} pending), ${FLAG_DEFS.length} flags`);
   process.exit(0);
 }
 

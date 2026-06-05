@@ -31,6 +31,9 @@ export function BottomNav() {
   const [createOpen, setCreateOpen] = useState(false);
   const isActive = (href: string) => (href === "/" ? path === "/" : path.startsWith(href));
 
+  // The owner's marketing cockpit shows its own business nav instead.
+  if (path.includes("/marketing")) return null;
+
   return (
     <>
       <CreateSheet open={createOpen} onClose={() => setCreateOpen(false)} />
