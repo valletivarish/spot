@@ -99,7 +99,7 @@ function CreateSheet({ open, onClose }: { open: boolean; onClose: () => void }) 
     <AnimatePresence onExitComplete={() => setLoading(null)}>
       {open && (
         <motion.div className="fixed inset-0 z-50 flex items-end justify-center" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-          <button aria-label="Close" className="absolute inset-0 bg-ink/40" onClick={onClose} />
+          <button aria-label="Close" className="absolute inset-0 bg-black/55" onClick={onClose} />
           <motion.div
             initial={{ y: "100%" }} animate={{ y: 0 }} exit={{ y: "100%" }} transition={spring}
             className="relative z-10 w-full max-w-[480px] rounded-t-3xl border-t border-line bg-paper p-5 pb-8 safe-bottom"

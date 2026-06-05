@@ -43,7 +43,7 @@ export function NearbyOfferCard() {
 
       {code && (
         <div className="fixed inset-0 z-[55] flex items-center justify-center p-6" role="dialog">
-          <button aria-label="Close" className="absolute inset-0 bg-ink/50" onClick={() => setCode(null)} />
+          <button aria-label="Close" className="absolute inset-0 bg-black/60" onClick={() => setCode(null)} />
           <div className="relative z-10 w-full max-w-[320px] rounded-3xl border border-line bg-paper p-6 text-center">
             <p className="text-sm font-semibold text-ink-soft">Show this at the counter</p>
             <p className="my-3 font-mono text-4xl font-extrabold tracking-[0.3em] text-coral">{code}</p>

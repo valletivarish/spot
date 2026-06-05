@@ -42,7 +42,7 @@ export default function Onboarding() {
       const r = await apiPost<{ user?: unknown; needsOnboarding?: boolean }>("/api/auth/verify", { phone, code });
       if (r.needsOnboarding) setStep("profile");
       else { router.push("/"); router.refresh(); }
-    } catch { setErr("That code didn't work. Try 123456."); } finally { setBusy(false); }
+    } catch { setErr("That code didn't work. Please try again."); } finally { setBusy(false); }
   }
 
   async function finish() {

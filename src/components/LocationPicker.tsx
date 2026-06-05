@@ -115,7 +115,7 @@ export function LocationPicker({
   if (!open) return null;
   return (
     <div className="fixed inset-0 z-[55] flex items-end justify-center" role="dialog">
-      <button aria-label="Close" className="absolute inset-0 bg-ink/40" onClick={onClose} />
+      <button aria-label="Close" className="absolute inset-0 bg-black/55" onClick={onClose} />
       <div className="relative z-10 flex h-[88vh] w-full max-w-[480px] flex-col overflow-hidden rounded-t-3xl bg-paper">
         <div className="flex items-center justify-between border-b border-line px-4 py-3">
           <h2 className="font-display text-lg font-extrabold text-ink">Set location</h2>
@@ -157,7 +157,7 @@ export function LocationPicker({
           <div className="pointer-events-none absolute left-1/2 top-1/2 z-10 -translate-x-1/2 -translate-y-full">
             <MapPin size={40} className="text-coral drop-shadow-[0_4px_8px_rgba(0,0,0,0.3)]" fill="#FF5A3C" stroke="#fff" strokeWidth={2} />
           </div>
-          <div className="pointer-events-none absolute left-1/2 top-1/2 z-0 size-2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-ink/40" />
+          <div className="pointer-events-none absolute left-1/2 top-1/2 z-0 size-2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-black/55" />
           <button
             onClick={useMyLocation}
             className="absolute bottom-3 right-3 z-10 flex items-center gap-1.5 rounded-full bg-surface px-3 py-2 text-sm font-bold text-ink shadow-[var(--shadow-md)]"

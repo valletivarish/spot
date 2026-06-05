@@ -55,7 +55,7 @@ export function CommentsSheet({
     <AnimatePresence>
       {open && (
         <motion.div className="fixed inset-0 z-[55] flex items-end justify-center" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} role="dialog">
-          <button aria-label="Close" className="absolute inset-0 bg-ink/40" onClick={onClose} />
+          <button aria-label="Close" className="absolute inset-0 bg-black/55" onClick={onClose} />
           <motion.div
             initial={{ y: "100%" }} animate={{ y: 0 }} exit={{ y: "100%" }}
             transition={{ type: "spring", stiffness: 460, damping: 34 }}

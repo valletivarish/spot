@@ -108,7 +108,7 @@ export default function BusinessProfile() {
       {/* claimed-code modal */}
       {code && (
         <div className="fixed inset-0 z-[55] flex items-center justify-center p-6" role="dialog">
-          <button aria-label="Close" className="absolute inset-0 bg-ink/50" onClick={() => setCode(null)} />
+          <button aria-label="Close" className="absolute inset-0 bg-black/60" onClick={() => setCode(null)} />
           <div className="relative z-10 w-full max-w-[320px] rounded-3xl border border-line bg-paper p-6 text-center">
             <p className="text-sm font-semibold text-ink-soft">Show this at the counter</p>
             <p className="my-3 font-mono text-4xl font-extrabold tracking-[0.3em] text-coral">{code}</p>
@@ -253,7 +253,7 @@ function CreateOfferSheet({ businessId, category, onClose, onCreated }: { busine
 
   return (
     <div className="fixed inset-0 z-[55] flex items-end justify-center" role="dialog">
-      <button aria-label="Close" className="absolute inset-0 bg-ink/40" onClick={onClose} />
+      <button aria-label="Close" className="absolute inset-0 bg-black/55" onClick={onClose} />
       <div className="relative z-10 max-h-[88vh] w-full max-w-[480px] overflow-y-auto rounded-t-3xl border-t border-line bg-paper p-5 pb-8 safe-bottom">
         <div className="mb-3 flex items-center justify-between">
           <h2 className="font-display text-lg font-extrabold text-ink">New offer</h2>

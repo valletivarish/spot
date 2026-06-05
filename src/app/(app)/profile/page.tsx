@@ -23,7 +23,7 @@ const catOf = (id: string) => DEFAULT_CATEGORIES.find((c) => c.id === id);
 export default function ProfilePage() {
   const { user } = useApp();
   const router = useRouter();
-  const [isDark, setIsDark] = useState(false);
+  const [isDark, setIsDark] = useState(() => typeof document !== "undefined" && document.documentElement.classList.contains("dark"));
   const bizOn = useFlag("biz.profiles");
   const isFounder = !!user?.roles?.includes("founder");
 

@@ -54,7 +54,7 @@ export function Tutorial() {
     <AnimatePresence>
       {open && (
         <motion.div className="fixed inset-0 z-[60] flex items-center justify-center p-5" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-          <button aria-label="Skip" className="absolute inset-0 bg-ink/50" onClick={done} />
+          <button aria-label="Skip" className="absolute inset-0 bg-black/60" onClick={done} />
           <motion.div
             initial={{ scale: 0.92, y: 16, opacity: 0 }} animate={{ scale: 1, y: 0, opacity: 1 }} exit={{ scale: 0.95, opacity: 0 }}
             transition={{ type: "spring", stiffness: 360, damping: 30 }}
