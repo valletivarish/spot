@@ -16,6 +16,7 @@ import { ActivationCard } from "@/components/app/ActivationCard";
 import { PostCard } from "@/components/PostCard";
 import { VibeRail } from "@/components/VibeRail";
 import { NearbyOfferCard } from "@/components/NearbyOfferCard";
+import { SponsoredCard } from "@/components/SponsoredCard";
 import { PeopleRail } from "@/components/PeopleRail";
 import { CategoryIcon } from "@/components/ui/CategoryIcon";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
@@ -67,6 +68,9 @@ export default function Home() {
       <ActivationCard />
 
       <NearbyOfferCard />
+
+      {/* Spot Ads sponsored placement (dark until ads.enabled) */}
+      <SponsoredCard />
 
       {/* Plans near you, compact teaser into the Plans tab */}
       <section className="pt-4">
