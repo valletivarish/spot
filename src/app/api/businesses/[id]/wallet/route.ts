@@ -2,6 +2,7 @@ import { ObjectId } from "mongodb";
 import { db } from "@/lib/collections";
 import { getCurrentUser } from "@/lib/session";
 import { json, fail } from "@/lib/api";
+import { recordTopup } from "@/lib/ledger";
 
 // Top up the business ad wallet. Simulated payment now (sandbox);
 // going live is a Razorpay/UPI credential swap behind pay.enabled, no rebuild.
@@ -24,5 +25,6 @@ export async function POST(req: Request, ctx: RouteContext<"/api/businesses/[id]
   // re-activate any offers that were paused on an empty wallet
   await cols.offers.updateMany({ businessId: b._id, status: "paused" }, { $set: { status: "active" } });
   const updated = await cols.businesses.findOne({ _id: b._id });
+  await recordTopup(cols, b._id!, amt, updated?.walletBalanceCents ?? amt);
   return json({ ok: true, walletBalanceCents: updated?.walletBalanceCents ?? amt });
 }

@@ -2,6 +2,7 @@ import { ObjectId } from "mongodb";
 import { db } from "@/lib/collections";
 import { getCurrentUser } from "@/lib/session";
 import { json, fail } from "@/lib/api";
+import { recordWalkIn } from "@/lib/ledger";
 
 // Staff types the customer's one-time code. We find the matching claim across THIS
 // business's offers, confirm it, and debit the wallet by that offer's per-redemption fee.
@@ -39,6 +40,7 @@ export async function POST(req: Request, ctx: RouteContext<"/api/businesses/[id]
   await cols.businesses.updateOne({ _id: biz._id }, { $inc: { walletBalanceCents: -offer.perRedemptionCents } });
 
   const updated = await cols.businesses.findOne({ _id: biz._id });
+  await recordWalkIn(cols, { biz, offer, redemption: { ...r, status: "redeemed" }, balanceAfterCents: updated?.walletBalanceCents ?? 0 });
   if ((updated?.walletBalanceCents ?? 0) < offer.perRedemptionCents) {
     await cols.offers.updateOne({ _id: offer._id, status: "active" }, { $set: { status: "paused" } });
   }

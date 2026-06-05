@@ -2,6 +2,7 @@ import { ObjectId } from "mongodb";
 import { db } from "@/lib/collections";
 import { getCurrentUser } from "@/lib/session";
 import { json, fail } from "@/lib/api";
+import { recordWalkIn } from "@/lib/ledger";
 
 // THE billing event: shop staff confirms the customer's one-time code.
 // Marks the redemption, increments the offer, and debits the business wallet
@@ -39,6 +40,8 @@ export async function POST(req: Request, ctx: RouteContext<"/api/offers/[id]/red
   await cols.businesses.updateOne({ _id: biz._id }, { $inc: { walletBalanceCents: -offer.perRedemptionCents } });
 
   const updated = await cols.businesses.findOne({ _id: biz._id });
+  // ledger + attribution: tie this rupee spend to the channel that drove the walk-in
+  await recordWalkIn(cols, { biz, offer, redemption: { ...r, status: "redeemed" }, balanceAfterCents: updated?.walletBalanceCents ?? 0 });
   // auto-pause when the wallet can no longer cover a redemption
   if ((updated?.walletBalanceCents ?? 0) < offer.perRedemptionCents) {
     await cols.offers.updateOne({ _id: offer._id, status: "active" }, { $set: { status: "paused" } });
