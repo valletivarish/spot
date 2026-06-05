@@ -69,7 +69,7 @@ export default function SpotDetail() {
   return (
     <div className="pb-10">
       <div className="relative">
-        <CategoryCover color={cat?.color ?? "#FF5A3C"} emoji={cat?.emoji ?? ""} id={a.category} className="h-44 w-full" rounded="rounded-none" />
+        <CategoryCover color={cat?.color ?? "#FF5A3C"} id={a.category} className="h-44 w-full" rounded="rounded-none" />
         <button onClick={() => router.back()} className="absolute left-3 top-3 grid size-10 place-items-center rounded-full bg-paper text-ink">
           <ArrowLeft size={20} />
         </button>

@@ -52,7 +52,7 @@ export default function BusinessDirectory() {
             const c = catOf(b.category);
             return (
               <Link key={b.id} href={`/business/${b.id}`} className="flex overflow-hidden rounded-2xl border border-line bg-surface shadow-[var(--shadow-sm)]">
-                <CategoryCover color={c?.color ?? "#FF5A3C"} emoji={c?.emoji ?? ""} id={b.category} className="h-auto w-24 shrink-0" rounded="rounded-none" />
+                <CategoryCover color={c?.color ?? "#FF5A3C"} id={b.category} className="h-auto w-24 shrink-0" rounded="rounded-none" />
                 <div className="flex-1 px-3.5 py-3">
                   <div className="flex items-center gap-1.5">
                     <Store size={14} className="text-ink-faint" />

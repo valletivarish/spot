@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, Sparkles, Loader2 } from "lucide-react";
+import { ArrowLeft, Sparkles, Loader2, Radio } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { fetcher } from "@/lib/client";
 import { DEFAULT_CATEGORIES } from "@/lib/config";
@@ -64,7 +64,7 @@ export default function ScoutPage() {
                 <Avatar name={u.name} seed={u.avatarSeed} size={44} verified={u.verification !== "none"} />
                 <div className="min-w-0 flex-1">
                   <p className="font-bold text-ink">{u.name}</p>
-                  <p className="text-xs text-ink-soft">{u.neighborhood} · {u.interests.slice(0, 3).map((i) => catOf(i)?.emoji).join(" ")}</p>
+                  <p className="text-xs text-ink-soft">{u.neighborhood} · {u.interests.slice(0, 3).map((i) => catOf(i)?.label).join(", ")}</p>
                 </div>
                 {!!u.shared && <Tag tone="green">{u.shared} shared</Tag>}
               </Link>
@@ -77,7 +77,7 @@ export default function ScoutPage() {
           <div className="grid grid-cols-2 gap-3">
             {res.vibes.map((v) => (
               <Link key={v.id} href={`/vibes/${v.id}`} className="rounded-2xl border border-line bg-surface p-3">
-                <span className="text-2xl">{v.emoji}</span>
+                <Radio size={20} className="text-coral" />
                 <p className="mt-1 line-clamp-2 text-sm font-semibold text-ink">{v.title}</p>
                 <p className="text-xs text-ink-faint">{v.participantCount} vibing</p>
               </Link>

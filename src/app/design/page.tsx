@@ -205,7 +205,7 @@ export default function DesignPage() {
       <Section title="Category covers">
         <div className="grid grid-cols-3 gap-2">
           {DEFAULT_CATEGORIES.slice(0, 6).map((c) => (
-            <CategoryCover key={c.id} color={c.color} emoji={c.emoji} label={c.label} className="h-20" />
+            <CategoryCover key={c.id} color={c.color} id={c.id} label={c.label} className="h-20" />
           ))}
         </div>
       </Section>
