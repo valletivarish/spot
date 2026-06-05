@@ -7,12 +7,12 @@ type Variant = "primary" | "green" | "secondary" | "ghost" | "danger";
 type Size = "sm" | "md" | "lg";
 
 const base =
-  "inline-flex items-center justify-center gap-2 font-semibold rounded-full select-none transition-colors disabled:opacity-50 disabled:pointer-events-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral/40";
+  "inline-flex items-center justify-center gap-2 font-semibold rounded-full select-none transition-[background-color,box-shadow,transform] duration-150 ease-out disabled:opacity-50 disabled:pointer-events-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral/40 focus-visible:ring-offset-2 focus-visible:ring-offset-paper";
 
 const variants: Record<Variant, string> = {
-  primary: "bg-coral text-white shadow-[var(--shadow-md)] hover:bg-coral-press active:bg-coral-press",
-  green: "bg-green text-white shadow-[var(--shadow-md)] hover:brightness-105",
-  secondary: "bg-surface text-ink border border-line-strong hover:bg-surface-2",
+  primary: "bg-coral text-white shadow-[var(--shadow-coral)] hover:bg-coral-press hover:-translate-y-px active:translate-y-0",
+  green: "bg-green text-white shadow-[var(--shadow-md)] hover:brightness-105 hover:-translate-y-px active:translate-y-0",
+  secondary: "bg-surface text-ink border border-line-strong shadow-[var(--shadow-xs)] hover:bg-surface-2 hover:border-coral/40",
   ghost: "bg-transparent text-ink-soft hover:bg-surface-2 hover:text-ink",
   danger: "bg-coral-soft text-coral-ink hover:brightness-95",
 };

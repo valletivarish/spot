@@ -29,11 +29,19 @@
   --dusk-soft: #ece8fc;
   --rose: #ff8fa3;
 
+  --shadow-xs: 0 1px 2px rgba(26, 23, 20, 0.05);
   --shadow-sm: 0 1px 2px rgba(26, 23, 20, 0.06), 0 2px 8px rgba(26, 23, 20, 0.04);
   --shadow-md: 0 4px 14px rgba(26, 23, 20, 0.08), 0 2px 6px rgba(26, 23, 20, 0.05);
   --shadow-lg: 0 12px 34px rgba(232, 67, 31, 0.10), 0 6px 14px rgba(26, 23, 20, 0.08);
   --shadow-shell: 0 0 0 1px var(--line);
   --shadow-shell-desktop: 0 0 0 1px var(--line), 0 30px 80px -24px rgba(26, 23, 20, 0.28);
+
+  /* Coral-tinted lift for primary CTAs, so the main action glows off the paper. */
+  --shadow-coral: 0 8px 22px -6px rgba(255, 90, 60, 0.5);
+
+  /* Motion language: one calm out-curve, one playful spring. Used app-wide. */
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
 .dark {
@@ -61,6 +69,7 @@
   --dusk-soft: #221f33;
   --rose: #ff9fb0;
 
+  --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.25);
   --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
   --shadow-md: 0 6px 18px rgba(0, 0, 0, 0.4);
   --shadow-lg: 0 14px 40px rgba(0, 0, 0, 0.5);
@@ -118,7 +127,14 @@
 
 * { border-color: var(--line); }
 
-html { -webkit-text-size-adjust: 100%; }
+html {
+  -webkit-text-size-adjust: 100%;
+  /* Kill the grey flash on tap, a small thing that makes mobile feel native. */
+  -webkit-tap-highlight-color: transparent;
+}
+@media (prefers-reduced-motion: no-preference) {
+  html { scroll-behavior: smooth; }
+}
 
 body {
   background: var(--paper);
@@ -127,6 +143,19 @@ body {
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
 }
+
+/* Premium defaults shared by both modes (the global design interface). */
+::selection { background: var(--coral-soft); color: var(--coral-ink); }
+
+:focus-visible { outline: 2px solid var(--coral); outline-offset: 2px; border-radius: 8px; }
+:focus:not(:focus-visible) { outline: none; }
+
+/* Tactile press: any element with .press dips slightly when pressed. */
+.press { transition: transform 0.13s var(--ease-out); }
+.press:active { transform: scale(0.97); }
+
+/* Tabular figures for the distances, times, prices and counts everywhere. */
+.tnum { font-variant-numeric: tabular-nums; }
 
 /* Warm paper grain, subtle texture instead of flat color */
 body::before {
@@ -148,7 +177,7 @@ body::before {
   :root.dark body { background: #0d0b09; }
 }
 
-h1, h2, h3, h4, .font-display { font-family: var(--font-display); letter-spacing: -0.02em; }
+h1, h2, h3, h4, .font-display { font-family: var(--font-display); letter-spacing: -0.02em; text-wrap: balance; }
 
 /* Utilities */
 .no-scrollbar::-webkit-scrollbar { display: none; }
