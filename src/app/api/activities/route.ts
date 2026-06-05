@@ -15,16 +15,32 @@ export async function GET(req: Request) {
   const viewer = await getCurrentUser();
   const cols = await db();
 
-  const filter: Record<string, unknown> = { status: "active", startAt: { $gte: new Date() } };
+  const filter: Record<string, unknown> = { status: "active" };
   if (q.get("category")) filter.category = q.get("category");
   if (q.get("skill")) filter.skillLevel = q.get("skill");
   if (q.get("womenOnly") === "true") filter.womenOnly = true;
   if (q.get("group")) filter.groupId = new ObjectId(q.get("group")!);
 
+  // Real calendar windows in IST (matches how the data is created), not a rolling
+  // 24h window. "Today" = the rest of today; "Weekend" = the actual Sat+Sun.
   const time = q.get("time") ?? "week";
+  const IST = 5.5 * 3600e3;
   const now = Date.now();
-  const days = time === "today" ? 1 : time === "weekend" || time === "week" ? 7 : 60;
-  (filter.startAt as Record<string, Date>).$lte = new Date(now + days * 86400e3);
+  const istMidToday = Math.floor((now + IST) / 86400e3) * 86400e3 - IST; // start of today, IST
+  const dow = new Date(istMidToday + 12 * 3600e3).getUTCDay(); // 0=Sun .. 6=Sat
+  let gte = now, lte: number;
+  if (time === "today") {
+    lte = istMidToday + 86400e3; // until end of today (IST)
+  } else if (time === "weekend") {
+    const satStart = dow === 0 ? istMidToday - 86400e3 : istMidToday + ((6 - dow + 7) % 7) * 86400e3;
+    gte = Math.max(now, satStart);
+    lte = satStart + 2 * 86400e3; // Sat 00:00 + 48h covers Sat & Sun (IST)
+  } else if (time === "any") {
+    lte = now + 60 * 86400e3;
+  } else {
+    lte = now + 7 * 86400e3; // this week
+  }
+  filter.startAt = { $gte: new Date(gte), $lte: new Date(lte) };
 
   let docs = await cols.activities.find(filter).sort({ startAt: 1 }).limit(200).toArray();
 
