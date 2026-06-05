@@ -242,6 +242,19 @@ export interface Message {
   createdAt: Date;
 }
 
+// A "wave" is a low-stakes intro request. No cold DMs: a wave must be accepted
+// before a 1:1 chat opens. One pending wave per direction per pair.
+export interface Wave {
+  _id?: Id;
+  fromId: Id;
+  toId: Id;
+  message?: string;
+  status: "pending" | "accepted" | "ignored";
+  chatId?: Id; // the DM chat created on accept
+  createdAt: Date;
+  respondedAt?: Date;
+}
+
 // ---------------------------------------------------------------------------
 // Safety
 // ---------------------------------------------------------------------------

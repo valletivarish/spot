@@ -1,7 +1,7 @@
 import { getDb } from "./db";
 import type {
   User, Activity, Group, Venue, Post, Comment, Vibe, VibeMessage, Recap,
-  Chat, Message, Report, Block, Flag, ConfigDoc, AuditEntry, Business,
+  Chat, Message, Wave, Report, Block, Flag, ConfigDoc, AuditEntry, Business,
   Sponsorship, Notification, Offer, Redemption,
   CustomerContact, OptInLedger, Segment, Campaign, CampaignTemplate, MessageTemplate,
   Broadcast, BroadcastJob, ReviewRequest, Review, GbpLocation, GbpPost, MenuItem,
@@ -23,6 +23,7 @@ export async function db() {
     recaps: d.collection<Recap>("recaps"),
     chats: d.collection<Chat>("chats"),
     messages: d.collection<Message>("messages"),
+    waves: d.collection<Wave>("waves"),
     reports: d.collection<Report>("reports"),
     blocks: d.collection<Block>("blocks"),
     flags: d.collection<Flag>("flags"),

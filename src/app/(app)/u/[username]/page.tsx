@@ -8,6 +8,7 @@ import { Avatar } from "@/components/ui/Avatar";
 import { Tag } from "@/components/ui/Tag";
 import { CategoryIcon } from "@/components/ui/CategoryIcon";
 import { FollowButton } from "@/components/FollowButton";
+import { WaveButton } from "@/components/WaveButton";
 import { ActivityCard } from "@/components/ActivityCard";
 import { GroupCard } from "@/components/GroupCard";
 import { EmptyState } from "@/components/ui/EmptyState";
@@ -31,6 +32,8 @@ export default function UserProfilePage() {
 
   const { data: profileData, isLoading } = useSWR<{
     user: UserDTO;
+    wave?: "none" | "sent" | "received" | "connected";
+    dmChatId?: string;
     activities: ActivityDTO[];
     groups: GroupDTO[];
   }>(`/api/users/${username}`, fetcher, { onError: () => null });
@@ -167,8 +170,9 @@ export default function UserProfilePage() {
               )}
 
               {currentUser?.username !== user.username && (
-                <div className="mt-4">
+                <div className="mt-4 flex items-center gap-2">
                   <FollowButton userId={user.id} username={user.username} initial={user.isFollowing} />
+                  <WaveButton userId={user.id} initial={profileData?.wave ?? "none"} chatId={profileData?.dmChatId} />
                 </div>
               )}
             </div>

@@ -14,6 +14,16 @@ export async function GET(req: Request, ctx: { params: Promise<{ username: strin
   const viewer = await getCurrentUser();
   const followers = await cols.users.countDocuments({ following: user._id });
 
+  // Wave/connection state between viewer and this user (drives the Wave button).
+  let wave: "none" | "sent" | "received" | "connected" = "none";
+  let dmChatId: string | undefined;
+  if (viewer && viewer._id!.toString() !== user._id!.toString()) {
+    const dm = await cols.chats.findOne({ kind: "dm", memberIds: { $all: [viewer._id!, user._id!], $size: 2 } });
+    if (dm) { wave = "connected"; dmChatId = dm._id!.toString(); }
+    else if (await cols.waves.findOne({ fromId: viewer._id!, toId: user._id!, status: "pending" })) wave = "sent";
+    else if (await cols.waves.findOne({ fromId: user._id!, toId: viewer._id!, status: "pending" })) wave = "received";
+  }
+
   // Fetch user's upcoming organized activities
   const activities = await cols.activities
     .find({
@@ -44,6 +54,7 @@ export async function GET(req: Request, ctx: { params: Promise<{ username: strin
 
   return json({
     user: userDTO(user, viewer, followers),
+    wave, dmChatId,
     activities: activities.map((a) => activityDTO(a, um, viewer)),
     groups: groups.map((g) => groupDTO(g, um, viewer?._id?.toString())),
   });

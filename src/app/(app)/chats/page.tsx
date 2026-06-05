@@ -9,6 +9,7 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { Button } from "@/components/ui/Button";
 import { Users, MapPin } from "lucide-react";
+import { WavesInbox } from "@/components/WavesInbox";
 import { avatarGradient, relativeTime, cn } from "@/lib/utils";
 
 type Chat = { id: string; kind: string; title: string; subtitle?: string; seed?: string; lastMessage?: string; lastMessageAt?: string };
@@ -22,6 +23,7 @@ export default function ChatsPage() {
   return (
     <div>
       <AppHeader title="Chats" subtitle="Your activity & community threads" />
+      <WavesInbox />
       <div className="no-scrollbar flex gap-2 px-4 py-2.5">
         {TABS.map((t) => (
           <button key={t.id} onClick={() => setTab(t.id)}
