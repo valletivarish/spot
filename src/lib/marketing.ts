@@ -54,55 +54,56 @@ export const isFoodBusiness = (id?: string) => bizCategory(id)?.group === "food"
 
 export type Template = {
   key: string;
-  label: string;
+  label: string;        // the occasion / goal (NOT a specific deal)
   type: CampaignType;
   groups: BusinessGroup[]; // which business kinds this template fits (food / local)
   blurb: string;
   defaultMechanic: OfferMechanic;
-  offerTitle: string;
-  offerDeal: string;
-  captionEn: string;
+  examples: string[];   // optional example offers, shown as tappable hints. The owner
+                        // always writes their own deal - we never presume what they sell.
+  captionEn: string;    // uses {offer} + {area} tokens, filled from the owner's input
   captionHi: string;
   defaultChannels: ChannelId[];
   perWalkInRupees: number;
 };
 
-// The "launch in under 2 minutes" template gallery. Each template declares which
-// business groups it fits so a gym never sees a "free starter" food offer.
+// The campaign gallery. A template provides the OCCASION + how you're charged +
+// channels + a few example ideas. The actual offer is always written by the owner,
+// because only they know their menu, pricing and what they want to give away.
 export const CAMPAIGN_TEMPLATES: Template[] = [
-  // ---- works for any business (neutral copy) ----
+  // ---- works for any business ----
   {
     key: "launch", label: "Opening launch", type: "launch", groups: ["food", "local"],
     blurb: "Pack your first weeks with a launch offer + buzz across every channel.",
-    defaultMechanic: "free_addon", offerTitle: "Opening week offer",
-    offerDeal: "A special welcome offer for new customers, all of opening week.",
-    captionEn: "We just opened in {area}! Come say hi, special offer all week.",
-    captionHi: "Hum {area} mein khul gaye hain! Aaiye, is hafte special offer.",
+    defaultMechanic: "free_addon",
+    examples: ["Free welcome treat", "10% off your first visit", "Buy 1 get 1"],
+    captionEn: "We just opened in {area}! Come say hi - {offer} all week.",
+    captionHi: "Hum {area} mein khul gaye hain! Aaiye - {offer} is hafte.",
     defaultChannels: ["spot_feed", "whatsapp", "gbp", "instagram"], perWalkInRupees: 30,
   },
   {
     key: "festival", label: "Festival special", type: "festival", groups: ["food", "local"],
     blurb: "Festivals drive a big share of yearly revenue. Plan a few weeks ahead.",
-    defaultMechanic: "combo", offerTitle: "Festival special",
-    offerDeal: "A special festive offer to bring people in over the festival.",
-    captionEn: "Celebrate {festival} with us, special offer this week.",
-    captionHi: "{festival} humare saath manaayein, is hafte special offer.",
+    defaultMechanic: "combo",
+    examples: ["Festival combo", "15% off for the festival", "Free festive gift"],
+    captionEn: "Celebrate {festival} with us - {offer}.",
+    captionHi: "{festival} humare saath manaayein - {offer}.",
     defaultChannels: ["spot_feed", "whatsapp", "gbp", "instagram"], perWalkInRupees: 30,
   },
   {
     key: "winback", label: "Win back regulars", type: "winback", groups: ["food", "local"],
     blurb: "Bring back customers who haven't visited in 30+ days. Highest ROI.",
-    defaultMechanic: "free_addon", offerTitle: "We miss you",
-    offerDeal: "A welcome-back offer on your next visit. Just show your code.",
-    captionEn: "Been a while! Here's something special on your next visit.",
-    captionHi: "Kaafi time ho gaya! Agli visit par kuch special.",
+    defaultMechanic: "free_addon",
+    examples: ["A treat on your return", "20% off your next visit"],
+    captionEn: "Been a while! {offer} on your next visit.",
+    captionHi: "Kaafi time ho gaya! Agli visit par {offer}.",
     defaultChannels: ["whatsapp"], perWalkInRupees: 25,
   },
   {
     key: "review_drive", label: "Review drive", type: "review_drive", groups: ["food", "local"],
     blurb: "A jump from 4.1 to 4.5 stars measurably lifts footfall. Ask happy customers.",
-    defaultMechanic: "loyalty_stamp", offerTitle: "Loved it? Leave a review",
-    offerDeal: "Leave us a Google review and get a small thank-you.",
+    defaultMechanic: "loyalty_stamp",
+    examples: ["Loyalty stamp for a review", "A small thank-you for a review"],
     captionEn: "Enjoyed your visit? A 30-second Google review means the world.",
     captionHi: "Accha laga? 30 second ka Google review bahut maayne rakhta hai.",
     defaultChannels: ["whatsapp", "gbp"], perWalkInRupees: 15,
@@ -110,57 +111,57 @@ export const CAMPAIGN_TEMPLATES: Template[] = [
   {
     key: "off_peak", label: "Off-peak deal", type: "off_peak", groups: ["food", "local"],
     blurb: "Fill your quiet hours with a time-windowed offer.",
-    defaultMechanic: "time_window", offerTitle: "Off-peak special",
-    offerDeal: "Special pricing during our quieter hours.",
-    captionEn: "Beat the rush! Special pricing during off-peak hours in {area}.",
-    captionHi: "Bheed se bachein! {area} mein off-peak hours mein special pricing.",
+    defaultMechanic: "time_window",
+    examples: ["Off-peak pricing", "Happy-hour rate", "Weekday afternoon deal"],
+    captionEn: "Beat the rush! {offer} during off-peak hours in {area}.",
+    captionHi: "Bheed se bachein! {area} mein off-peak hours mein {offer}.",
     defaultChannels: ["spot_feed", "whatsapp", "gbp"], perWalkInRupees: 20,
   },
-  // ---- food & drink only ----
+  // ---- food & drink ----
   {
     key: "weekend_brunch", label: "Weekend brunch", type: "weekend_brunch", groups: ["food"],
     blurb: "Own the weekend crowd with a time-windowed brunch deal.",
-    defaultMechanic: "time_window", offerTitle: "Weekend brunch deal",
-    offerDeal: "Bottomless filter coffee with any brunch, Sat & Sun 9am to 1pm.",
-    captionEn: "Weekend brunch sorted. {dish} + bottomless coffee, Sat & Sun.",
-    captionHi: "Weekend brunch ready. {dish} + unlimited coffee, Sat aur Sun.",
+    defaultMechanic: "time_window",
+    examples: ["Bottomless coffee with brunch", "Free dessert with brunch", "Brunch combo price"],
+    captionEn: "Weekend brunch sorted - {offer}, Sat & Sun.",
+    captionHi: "Weekend brunch ready - {offer}, Sat aur Sun.",
     defaultChannels: ["spot_feed", "instagram", "gbp"], perWalkInRupees: 20,
   },
   {
     key: "ipl", label: "Match night", type: "ipl", groups: ["food"],
     blurb: "Turn match nights into full tables with a group combo.",
-    defaultMechanic: "combo", offerTitle: "Match night combo",
-    offerDeal: "Bucket + platter combo for the squad on match nights.",
-    captionEn: "Big match tonight! Bucket + platter combo. Get your table.",
-    captionHi: "Aaj bada match! Bucket + platter combo. Table pakka karein.",
+    defaultMechanic: "combo",
+    examples: ["Group combo platter", "Pitcher + platter deal", "Squad combo"],
+    captionEn: "Big match tonight! {offer}. Get your table.",
+    captionHi: "Aaj bada match! {offer}. Table pakka karein.",
     defaultChannels: ["spot_feed", "whatsapp", "instagram"], perWalkInRupees: 35,
   },
   {
     key: "menu_spotlight", label: "Menu spotlight", type: "menu_spotlight", groups: ["food"],
-    blurb: "Push one signature dish hard with a photo across channels.",
-    defaultMechanic: "free_addon", offerTitle: "Try our signature",
-    offerDeal: "Free chai/soft drink with our signature {dish} this week.",
-    captionEn: "Our {dish} is the talk of {area}. Free drink with it this week.",
-    captionHi: "Humara {dish} {area} mein famous hai. Is hafte iske saath drink free.",
+    blurb: "Push one signature item hard with a photo across channels.",
+    defaultMechanic: "free_addon",
+    examples: ["Free drink with our signature dish", "Signature dish at a special price"],
+    captionEn: "{offer} - the talk of {area} this week.",
+    captionHi: "{offer} - is hafte {area} mein charcha mein.",
     defaultChannels: ["spot_feed", "instagram", "gbp"], perWalkInRupees: 20,
   },
-  // ---- other local (gym, salon, clinic, retail...) only ----
+  // ---- other local (gym, salon, clinic, retail...) ----
   {
     key: "first_visit", label: "First visit free", type: "first_visit", groups: ["local"],
     blurb: "Get new customers through the door with a free first session or visit.",
-    defaultMechanic: "free_addon", offerTitle: "First session free",
-    offerDeal: "Your first session, class or visit is on us for new customers.",
-    captionEn: "New to {area}? Your first session is on us. Come try us out.",
-    captionHi: "{area} mein naye hain? Pehla session free. Aake try karein.",
+    defaultMechanic: "free_addon",
+    examples: ["First session free", "Free trial class", "Free first consultation"],
+    captionEn: "New to {area}? {offer} for new customers. Come try us out.",
+    captionHi: "{area} mein naye hain? Naye customers ke liye {offer}. Aake try karein.",
     defaultChannels: ["spot_feed", "whatsapp", "gbp", "instagram"], perWalkInRupees: 30,
   },
   {
     key: "membership", label: "New member offer", type: "membership", groups: ["local"],
     blurb: "Convert trials into members with a first-month or package discount.",
-    defaultMechanic: "percent_off", offerTitle: "New member offer",
-    offerDeal: "Special pricing on your first month or package for new joiners.",
-    captionEn: "Join us this month and get a special new-member price.",
-    captionHi: "Is mahine join karein aur special new-member price paayein.",
+    defaultMechanic: "percent_off",
+    examples: ["20% off your first month", "Special package price", "Joining fee waived"],
+    captionEn: "Join us this month - {offer}.",
+    captionHi: "Is mahine join karein - {offer}.",
     defaultChannels: ["spot_feed", "whatsapp", "instagram"], perWalkInRupees: 35,
   },
 ];
@@ -172,6 +173,13 @@ export const templatesForBiz = (bizType?: string) => {
   const group = bizCategory(bizType)?.group ?? "food";
   return CAMPAIGN_TEMPLATES.filter((t) => t.groups.includes(group));
 };
+
+// Fill caption tokens from the owner's own input. Never invents a dish or deal.
+export const fillCaption = (tpl: string, vars: { offer?: string; area?: string; festival?: string }) =>
+  tpl
+    .replace(/\{offer\}/g, vars.offer?.trim() || "a special offer")
+    .replace(/\{area\}/g, vars.area?.trim() || "your area")
+    .replace(/\{festival\}/g, vars.festival?.trim() || "the festival");
 
 // 2026 India festival/occasion calendar (lead days = how far ahead to plan).
 export const FESTIVALS_2026: { key: string; label: string; date: string; leadDays: number; mechanic: OfferMechanic }[] = [

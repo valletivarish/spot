@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { ArrowLeft, Loader2, Check } from "lucide-react";
 import { apiPost } from "@/lib/client";
-import { templateByKey, OFFER_MECHANICS, CHANNELS, type ChannelId, type OfferMechanic } from "@/lib/marketing";
+import { templateByKey, fillCaption, OFFER_MECHANICS, CHANNELS, type ChannelId, type OfferMechanic } from "@/lib/marketing";
 import { Button } from "@/components/ui/Button";
 import { cn } from "@/lib/utils";
 
@@ -19,8 +19,9 @@ function Wizard() {
   const sp = useSearchParams();
   const tpl = templateByKey(sp.get("template") ?? "launch");
 
-  const [title, setTitle] = useState(tpl?.offerTitle ?? "");
-  const [deal, setDeal] = useState(tpl?.offerDeal ?? "");
+  // Offer text is always the owner's own words - we never pre-fill a fake deal.
+  const [title, setTitle] = useState("");
+  const [deal, setDeal] = useState("");
   const [mechanic, setMechanic] = useState<OfferMechanic>(tpl?.defaultMechanic ?? "free_addon");
   const [perWalkIn, setPerWalkIn] = useState(tpl?.perWalkInRupees ?? 20);
   const [cap, setCap] = useState(100);
@@ -30,7 +31,7 @@ function Wizard() {
   const [err, setErr] = useState<string | null>(null);
 
   const toggleChannel = (c: ChannelId) => setChannels((xs) => (xs.includes(c) ? xs.filter((x) => x !== c) : [...xs, c]));
-  const caption = (tpl?.captionEn ?? deal).replace("{dish}", "your signature").replace("{area}", "your area").replace("{festival}", "the festival");
+  const caption = fillCaption(tpl?.captionEn ?? "{offer}", { offer: title, area: "your area" });
 
   async function publish() {
     if (!title.trim() || !deal.trim()) { setErr("Add an offer title and the deal"); return; }
@@ -56,12 +57,24 @@ function Wizard() {
 
       <div className="space-y-5 px-4 pt-4">
         <div>
-          <label className="text-sm font-bold text-ink">Offer headline</label>
-          <input value={title} onChange={(e) => setTitle(e.target.value)} className="mt-1.5 w-full rounded-2xl border border-line-strong bg-surface px-4 py-3 font-semibold text-ink outline-none focus:border-coral" />
+          <label className="text-sm font-bold text-ink">Your offer</label>
+          <p className="text-xs text-ink-soft">In your own words. Only you know your menu and pricing.</p>
+          <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. Free filter coffee with any breakfast"
+            className="mt-1.5 w-full rounded-2xl border border-line-strong bg-surface px-4 py-3 font-semibold text-ink outline-none focus:border-coral" />
+          {tpl?.examples?.length ? (
+            <div className="no-scrollbar mt-2 flex gap-2 overflow-x-auto">
+              <span className="shrink-0 self-center text-[11px] font-bold uppercase tracking-wide text-ink-faint">Ideas</span>
+              {tpl.examples.map((ex) => (
+                <button key={ex} type="button" onClick={() => setTitle(ex)}
+                  className="shrink-0 rounded-full border border-line-strong px-3 py-1 text-xs font-semibold text-ink-soft hover:border-coral hover:text-coral">{ex}</button>
+              ))}
+            </div>
+          ) : null}
         </div>
         <div>
-          <label className="text-sm font-bold text-ink">The deal</label>
-          <textarea value={deal} onChange={(e) => setDeal(e.target.value)} rows={2} className="mt-1.5 w-full resize-none rounded-2xl border border-line-strong bg-surface px-4 py-3 text-ink outline-none focus:border-coral" />
+          <label className="text-sm font-bold text-ink">Details / fine print</label>
+          <textarea value={deal} onChange={(e) => setDeal(e.target.value)} rows={2} placeholder="e.g. Valid for new customers, weekdays before 11am, show your code at the counter."
+            className="mt-1.5 w-full resize-none rounded-2xl border border-line-strong bg-surface px-4 py-3 text-ink outline-none focus:border-coral" />
         </div>
 
         <div>

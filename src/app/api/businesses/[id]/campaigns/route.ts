@@ -2,7 +2,7 @@ import { ObjectId } from "mongodb";
 import { db } from "@/lib/collections";
 import { getCurrentUser } from "@/lib/session";
 import { flagsFor, json, fail } from "@/lib/api";
-import { templateByKey } from "@/lib/marketing";
+import { templateByKey, fillCaption } from "@/lib/marketing";
 import type { Campaign, Offer } from "@/lib/types";
 
 async function requireOwner(id: string) {
@@ -110,9 +110,10 @@ export async function POST(req: Request, ctx: RouteContext<"/api/businesses/[id]
     });
   }
   if (channels.includes("instagram") || channels.includes("facebook")) {
+    const vars = { offer: offer.title, area: biz.neighborhood };
     await cols.contentAssets.insertOne({
       _id: new ObjectId(), businessId: biz._id!, kind: "reel",
-      captionEn: tpl?.captionEn ?? offer.deal, captionHi: tpl?.captionHi ?? offer.deal,
+      captionEn: fillCaption(tpl?.captionEn ?? "{offer}", vars), captionHi: fillCaption(tpl?.captionHi ?? "{offer}", vars),
       status: "scheduled", scheduledAt: now, createdAt: now,
     });
   }
