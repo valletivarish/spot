@@ -2,8 +2,7 @@ import { getDb } from "./db";
 import type {
   User, Activity, Group, Venue, Post, Comment, Vibe, VibeMessage, Recap,
   Chat, Message, Report, Block, Flag, ConfigDoc, AuditEntry, Business,
-  Sponsorship, Notification,
-} from "./types";
+  Sponsorship, Notification, Offer, Redemption } from "./types";
 
 /** Typed collection accessors. One call per request is cheap (client cached). */
 export async function db() {
@@ -27,6 +26,8 @@ export async function db() {
     audit: d.collection<AuditEntry>("audit"),
     businesses: d.collection<Business>("businesses"),
     sponsorships: d.collection<Sponsorship>("sponsorships"),
+    offers: d.collection<Offer>("offers"),
+    redemptions: d.collection<Redemption>("redemptions"),
     notifications: d.collection<Notification>("notifications"),
   };
 }

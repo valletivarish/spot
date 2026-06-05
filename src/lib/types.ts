@@ -322,8 +322,44 @@ export interface Business {
   ownerId?: Id;
   verified: boolean;
   photoSeed: string;
-  subscriptionTier?: "free" | "pro" | "premium";
+  subscriptionTier?: "free" | "pro" | "premium"; // deprecated (old subscription model)
+  walletBalanceCents?: number; // prepaid ad wallet (pay-per-redemption)
+  location?: GeoPoint;
   createdAt: Date;
+}
+
+// A time-boxed offer a business promotes to nearby, interest-matched users.
+// Billing happens per verified redemption (pay-per-walk-in), not per listing.
+export interface Offer {
+  _id?: Id;
+  businessId: Id;
+  title: string;            // e.g. "First gym session free"
+  deal: string;             // human description / fine print
+  category: string;
+  neighborhood: string;
+  city: string;
+  location?: GeoPoint;
+  radiusKm: number;         // default 3
+  perRedemptionCents: number;
+  validFrom: Date;
+  validTo: Date;
+  redemptionCap: number;
+  claimedCount: number;
+  redeemedCount: number;
+  status: "active" | "paused" | "ended";
+  createdAt: Date;
+}
+
+// A customer claim of an offer; the staff-confirmed redeem is the single billing event.
+export interface Redemption {
+  _id?: Id;
+  offerId: Id;
+  businessId: Id;
+  userId: Id;
+  code: string;             // one-time code the customer shows; staff taps to confirm
+  status: "claimed" | "redeemed";
+  claimedAt: Date;
+  redeemedAt?: Date;
 }
 
 export interface Sponsorship {

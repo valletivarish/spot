@@ -16,14 +16,24 @@ export async function GET(_req: Request, ctx: RouteContext<"/api/businesses/[id]
   const related = await cols.activities
     .find({ category: b.category, neighborhood: b.neighborhood, startAt: { $gte: new Date() }, status: "active" })
     .limit(3).toArray();
+
+  const isOwner = !!user && b.ownerId?.toString() === user._id!.toString();
+  const myOffers = isOwner ? await cols.offers.find({ businessId: b._id }).sort({ createdAt: -1 }).toArray() : [];
+
   return json({
     business: {
       id: b._id!.toString(), name: b.name, category: b.category, neighborhood: b.neighborhood,
-      city: b.city, verified: b.verified, photoSeed: b.photoSeed, subscriptionTier: b.subscriptionTier,
-      claimed: !!b.ownerId, canClaim: !b.ownerId,
-      isOwner: !!user && b.ownerId?.toString() === user._id!.toString(),
+      city: b.city, verified: b.verified, photoSeed: b.photoSeed,
+      claimed: !!b.ownerId, canClaim: !b.ownerId, isOwner,
+      walletBalanceCents: isOwner ? (b.walletBalanceCents ?? 0) : undefined,
     },
     relatedCount: related.length,
+    offers: myOffers.map((o) => ({
+      id: o._id!.toString(), title: o.title, deal: o.deal, status: o.status,
+      claimedCount: o.claimedCount, redeemedCount: o.redeemedCount, redemptionCap: o.redemptionCap,
+      perRedemption: Math.round(o.perRedemptionCents) / 100,
+      validTo: o.validTo,
+    })),
   });
 }
 
