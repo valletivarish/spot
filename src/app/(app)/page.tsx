@@ -15,6 +15,7 @@ import { ActivationCard } from "@/components/app/ActivationCard";
 import { PostCard } from "@/components/PostCard";
 import { VibeRail } from "@/components/VibeRail";
 import { NearbyOfferCard } from "@/components/NearbyOfferCard";
+import { PeopleRail } from "@/components/PeopleRail";
 import { CategoryIcon } from "@/components/ui/CategoryIcon";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { EmptyState } from "@/components/ui/EmptyState";
@@ -94,6 +95,9 @@ export default function Home() {
           </div>
         )}
       </section>
+
+      {/* People near you - the meet-new-people nudge */}
+      <PeopleRail />
 
       {vibesOn && <VibeRail vibes={vibes} />}
 

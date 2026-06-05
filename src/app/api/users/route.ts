@@ -2,9 +2,11 @@ import { getCurrentUser } from "@/lib/session";
 import { db } from "@/lib/collections";
 import { json } from "@/lib/api";
 import { userDTO } from "@/lib/enrich";
+import { distanceKm } from "@/lib/utils";
 
 // People search / discovery. ?q= searches name/username/neighborhood/interests.
-// With no query, returns people in the viewer's city, ranked by shared interests.
+// With no query, returns nearby people ranked by shared interests then proximity,
+// and tells you WHY you match (shared interests + distance) so meeting feels less cold.
 export async function GET(req: Request) {
   const url = new URL(req.url);
   const q = (url.searchParams.get("q") ?? "").trim();
@@ -21,15 +23,19 @@ export async function GET(req: Request) {
     filter.city = viewer.city; // default surface: people in your city
   }
 
-  const docs = await cols.users.find(filter).limit(48).toArray();
+  const docs = await cols.users.find(filter).limit(60).toArray();
 
-  // Light relevance: people who share more of your interests float up.
   const mine = new Set(viewer?.interests ?? []);
-  docs.sort(
-    (a, b) =>
-      (b.interests?.filter((i) => mine.has(i)).length ?? 0) -
-      (a.interests?.filter((i) => mine.has(i)).length ?? 0)
-  );
+  const vloc = viewer?.location?.coordinates as [number, number] | undefined;
 
-  return json({ users: docs.map((u) => userDTO(u, viewer)) });
+  const users = docs
+    .map((u) => {
+      const shared = (u.interests ?? []).filter((i) => mine.has(i));
+      const dist = vloc && u.location ? distanceKm(vloc, u.location.coordinates as [number, number]) : undefined;
+      return { ...userDTO(u, viewer), sharedInterests: shared, distanceKm: dist };
+    })
+    // shared interests first (the strongest "you'd click" signal), then nearest
+    .sort((a, b) => b.sharedInterests.length - a.sharedInterests.length || (a.distanceKm ?? 1e9) - (b.distanceKm ?? 1e9));
+
+  return json({ users });
 }
