@@ -53,6 +53,13 @@ export interface User {
   cohorts: string[]; // arbitrary cohort tags for flag targeting
   roles: string[]; // ["founder","city_captain","neighborhood_lead"]
   following?: Id[]; // user ids this user follows (lightweight social graph)
+  // which interface the user is in. Chosen at login; shares the same account + graph.
+  mode?: "meet" | "dating";
+  // dating mode (intent-based, layered on the same people graph)
+  datingBio?: string;
+  seeking?: "women" | "men" | "everyone";
+  age?: number;
+  passedIds?: Id[]; // people passed in dating discover (kept out of the stack)
   createdAt: Date;
   profileComplete: number; // 0-100
 }

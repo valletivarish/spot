@@ -24,7 +24,7 @@ export function WavesInbox() {
     try {
       const r = await apiPost<{ chatId?: string }>(`/api/waves/${id}/respond`, { action });
       await mutate();
-      if (action === "accept" && r.chatId) router.push(`/chats/${r.chatId}`);
+      if (action === "accept" && r.chatId) router.push(`/chats/dm_${r.chatId}`);
     } finally { setBusy(null); }
   }
 

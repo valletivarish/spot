@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { MapPin, Moon, Sun, LogOut, Sparkles, ChevronRight, Star, Store, SlidersHorizontal } from "lucide-react";
+import { MapPin, Moon, Sun, LogOut, Sparkles, ChevronRight, Star, Store, SlidersHorizontal, Heart } from "lucide-react";
 import { useApp, useFlag } from "@/components/app/AppContext";
 import { CategoryIcon } from "@/components/ui/CategoryIcon";
 import { AppHeader } from "@/components/app/AppHeader";
@@ -142,6 +142,17 @@ export default function ProfilePage() {
         </div>
         <ChevronRight size={18} className="text-ink-faint" />
       </Link>
+
+      {/* Switch into Dating mode (same account + people graph) */}
+      <button onClick={async () => { try { await apiPost("/api/me/mode", { mode: "dating" }); } finally { router.push("/dating"); } }}
+        className="press mx-4 mt-4 flex w-[calc(100%-2rem)] items-center gap-3 rounded-2xl border border-rose/30 bg-rose/10 px-4 py-3.5 text-left">
+        <span className="grid size-9 shrink-0 place-items-center rounded-full bg-rose text-white"><Heart size={17} fill="currentColor" /></span>
+        <div className="min-w-0 flex-1">
+          <p className="text-sm font-bold text-ink">Try Dating mode</p>
+          <p className="text-xs text-ink-soft">Same you, a different vibe. Meet people one-to-one.</p>
+        </div>
+        <ChevronRight size={18} className="shrink-0 text-ink-faint" />
+      </button>
 
       {/* Discover & tools */}
       <div className="mx-4 mt-4 overflow-hidden rounded-2xl border border-line bg-surface shadow-[var(--shadow-sm)]">

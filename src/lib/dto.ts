@@ -23,6 +23,7 @@ export interface UserDTO {
   badges: string[];
   streak: number;
   roles: string[];
+  mode?: string;
   profileComplete: number;
   following?: number;
   followers?: number;

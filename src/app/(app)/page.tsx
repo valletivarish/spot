@@ -1,7 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import useSWR from "swr";
 import { ChevronRight, Flame } from "lucide-react";
 import { fetcher } from "@/lib/client";
@@ -30,6 +31,9 @@ const greeting = () => {
 
 export default function Home() {
   const { user } = useApp();
+  const router = useRouter();
+  // Dating-mode users land in their own interface by default.
+  useEffect(() => { if (user?.mode === "dating") router.replace("/dating"); }, [user?.mode, router]);
   const { loc } = useLocation();
   const vibesOn = useFlag("vibes");
   const [scope, setScope] = useState<"nearby" | "following" | "latest">("nearby");
