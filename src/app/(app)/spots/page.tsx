@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import useSWR from "swr";
-import { List, Map as MapIcon, SlidersHorizontal, Venus, MapPin } from "lucide-react";
+import { List, Map as MapIcon, SlidersHorizontal, Venus, MapPin, UserPlus } from "lucide-react";
 import { fetcher } from "@/lib/client";
 import { useApp, useFlag } from "@/components/app/AppContext";
 import { useLocation } from "@/components/app/LocationContext";
@@ -38,6 +38,7 @@ export default function SpotsPage() {
   const [cat, setCat] = useState<string | null>(null);
   const [time, setTime] = useState<(typeof TIMES)[number]["id"]>("week");
   const [women, setWomen] = useState(false);
+  const [meet, setMeet] = useState(false); // welcoming plans: open to all + spots left
   const [sort, setSort] = useState<"soonest" | "nearest" | "popular">("nearest");
   const [radius, setRadius] = useState(50); // km; 0 = anywhere, nearest-first, near→far
 
@@ -49,7 +50,8 @@ export default function SpotsPage() {
   if (radius) qs.set("radius", String(radius));
   if (loc?.lng) { qs.set("lng", String(loc.lng)); qs.set("lat", String(loc.lat)); }
   const { data } = useSWR<{ activities: ActivityDTO[] }>(`/api/activities?${qs}`, fetcher);
-  const activities = data?.activities;
+  // "Meet people" = welcoming plans anyone can join right now (open access + spots left).
+  const activities = meet ? data?.activities?.filter((a) => a.access === "public" && a.spotsLeft > 0) : data?.activities;
 
   const center = (loc?.lng
     ? [loc.lng, loc.lat]
@@ -73,6 +75,10 @@ export default function SpotsPage() {
       <div className="flex items-center gap-2 px-4 pb-2">
         <div className="no-scrollbar -mx-1 flex min-w-0 flex-1 items-center gap-2 overflow-x-auto px-1">
           <SegmentedControl options={TIMES.map((t) => ({ id: t.id, label: t.label }))} value={time} onChange={(v) => setTime(v as typeof time)} />
+          <button onClick={() => setMeet((m) => !m)}
+            className={cn("flex shrink-0 items-center gap-1 rounded-full border px-3 py-1.5 text-sm font-semibold", meet ? "border-coral bg-coral-soft text-coral-ink" : "border-line-strong text-ink-soft")}>
+            <UserPlus size={14} /> Meet people
+          </button>
           {womenFlag && (
             <button onClick={() => setWomen((w) => !w)}
               className={cn("flex shrink-0 items-center gap-1 rounded-full border px-3 py-1.5 text-sm font-semibold", women ? "border-coral bg-coral-soft text-coral-ink" : "border-line-strong text-ink-soft")}>
@@ -111,7 +117,9 @@ export default function SpotsPage() {
           ) : activities && activities.length ? (
             activities.map((a, i) => <ActivityCard key={a.id} activity={a} category={catOf(a.category)} index={i} />)
           ) : (
-            <EmptyState title="Nothing here yet" hint="Try a wider time window, or be the one who starts something."
+            <EmptyState
+              title={meet ? "No open plans right now" : "Nothing here yet"}
+              hint={meet ? "Nothing open to join this moment. Start one and others will join you." : "Try a wider time window, or be the one who starts something."}
               action={<Link href="/create/spot"><Button>Create a Spot</Button></Link>} />
           )}
         </div>
