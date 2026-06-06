@@ -29,7 +29,8 @@ export async function GET() {
 
   const d = await getDb();
   const passed = (me.passedIds ?? []).map((x) => String(x));
-  const exclude = new Set([String(me._id), ...passed]);
+  const blocked = ((me.blockedIds as string[]) ?? []).map((x) => String(x));
+  const exclude = new Set([String(me._id), ...passed, ...blocked]);
 
   // Everyone in the city is a candidate; dating is a lens over the same people graph.
   const seeking = me.seeking;
@@ -45,7 +46,7 @@ export async function GET() {
   const myLoc = (me.location as { lat: number; lng: number } | undefined) ?? undefined;
 
   const cards = rawDocs
-    .filter((u) => !exclude.has(String(u._id)))
+    .filter((u) => !exclude.has(String(u._id)) && !((u.blockedIds as string[]) ?? []).map(String).includes(String(me._id)))
     .map((u) => {
       const seed: string = u.avatarSeed ?? String(u._id);
       const age: number = typeof u.age === "number" ? u.age : 22 + (hashString(seed) % 13);

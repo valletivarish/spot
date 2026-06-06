@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Loader2, MapPin, CalendarDays, UsersRound, Flame, ArrowLeftRight, LogOut } from "lucide-react";
+import { Loader2, MapPin, CalendarDays, UsersRound, Flame, ArrowLeftRight, LogOut, Settings } from "lucide-react";
 
 type Me = {
   name: string;
@@ -89,6 +89,12 @@ export default function You() {
           className="press flex w-full items-center justify-center gap-2 rounded-2xl border border-rose/40 bg-rose-soft py-3 font-bold text-rose"
         >
           <ArrowLeftRight size={17} /> Switch to Dating
+        </button>
+        <button
+          onClick={() => router.push("/settings")}
+          className="press flex w-full items-center justify-center gap-2 rounded-2xl border border-line-strong py-3 font-semibold text-ink-soft"
+        >
+          <Settings size={17} /> Settings
         </button>
         <button
           onClick={logout}

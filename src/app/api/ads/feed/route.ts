@@ -3,43 +3,38 @@ import { ObjectId } from "mongodb";
 import { getDb } from "@/lib/db";
 import { getCurrentUser } from "@/lib/session";
 
-// One geo-matched, in-budget sponsored card for the signed-in user's city.
+// All geo-matched, in-budget sponsored cards for the user's city. The feed
+// interleaves and rotates through these so no single ad dominates.
 export async function GET() {
   const me = await getCurrentUser();
-  if (!me?._id) return NextResponse.json({ ad: null });
+  if (!me?._id) return NextResponse.json({ ads: [] });
   const d = await getDb();
   const city = me.city ?? "";
 
-  const ads = await d.collection("ads").find({ status: "active" }).toArray();
-  const eligible = ads.filter((a) => {
-    const inBudget = (a.spentCents ?? 0) < (a.budgetCents ?? 0);
-    const geo = !a.city || a.city === city; // no city = national/everywhere
-    return inBudget && geo;
-  });
-  if (eligible.length === 0) return NextResponse.json({ ad: null });
+  const raw = await d.collection("ads").find({ status: "active" }).toArray();
+  const eligible = raw.filter((a) => (a.spentCents ?? 0) < (a.budgetCents ?? 0) && (!a.city || a.city === city));
+  if (eligible.length === 0) return NextResponse.json({ ads: [] });
 
-  // rotate deterministically by user so it is stable per session, varied per user
-  const pick = eligible[Math.abs(hash(String(me._id))) % eligible.length];
-  const biz = await d.collection("businesses").findOne({ _id: new ObjectId(String(pick.businessId)) });
+  const bizIds = [...new Set(eligible.map((a) => String(a.businessId)))];
+  const bizs = await d.collection("businesses").find({ _id: { $in: bizIds.map((b) => new ObjectId(b)) } }).toArray();
+  const byId = new Map(bizs.map((b) => [String(b._id), b]));
 
-  // wallet must cover at least one click
-  if ((biz?.walletBalanceCents ?? 0) < (pick.rateCents ?? 0)) return NextResponse.json({ ad: null });
+  const ads = eligible
+    .filter((a) => (byId.get(String(a.businessId))?.walletBalanceCents ?? 0) >= (a.rateCents ?? 0))
+    .map((a) => {
+      const biz = byId.get(String(a.businessId));
+      return {
+        id: String(a._id),
+        headline: a.headline,
+        body: a.body ?? "",
+        ctaLabel: a.ctaLabel ?? "Learn more",
+        ctaHref: a.ctaHref ?? "/",
+        cover: `https://picsum.photos/seed/${encodeURIComponent(a.coverSeed ?? "ad")}/640/320`,
+        business: { name: biz?.name ?? "A local business", verified: Boolean(biz?.verified) },
+        local: Boolean(a.city),
+      };
+    })
+    .slice(0, 8);
 
-  return NextResponse.json({
-    ad: {
-      id: String(pick._id),
-      headline: pick.headline,
-      body: pick.body ?? "",
-      ctaLabel: pick.ctaLabel ?? "Learn more",
-      ctaHref: pick.ctaHref ?? "/",
-      cover: `https://picsum.photos/seed/${encodeURIComponent(pick.coverSeed ?? "ad")}/640/320`,
-      business: { name: biz?.name ?? "A local business", verified: Boolean(biz?.verified) },
-    },
-  });
-}
-
-function hash(s: string) {
-  let h = 0;
-  for (let i = 0; i < s.length; i++) h = (h << 5) - h + s.charCodeAt(i);
-  return h;
+  return NextResponse.json({ ads });
 }

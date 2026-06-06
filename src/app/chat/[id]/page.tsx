@@ -2,8 +2,8 @@
 
 import { useEffect, useRef, useState, useCallback } from "react";
 import { useParams, useRouter } from "next/navigation";
-import { motion } from "framer-motion";
-import { ArrowLeft, Send, Loader2 } from "lucide-react";
+import { motion, AnimatePresence } from "framer-motion";
+import { ArrowLeft, Send, Loader2, MoreVertical, Ban, Flag, Check } from "lucide-react";
 
 type Msg = { id: string; fromId: string; text: string; createdAt: string };
 type Data = {
@@ -19,7 +19,22 @@ export default function ChatThread() {
   const [data, setData] = useState<Data | null>(null);
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
+  const [menu, setMenu] = useState(false);
+  const [toast, setToast] = useState("");
   const endRef = useRef<HTMLDivElement>(null);
+
+  async function block() {
+    if (!data) return;
+    await fetch("/api/safety/block", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ targetId: data.other.id, action: "block" }) }).catch(() => {});
+    router.push(data.kind === "friends" ? "/meet" : "/dating");
+  }
+  async function report() {
+    if (!data) return;
+    await fetch("/api/safety/report", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ targetId: data.other.id, reason: "inappropriate" }) }).catch(() => {});
+    setMenu(false);
+    setToast("Thanks, we will look into it.");
+    setTimeout(() => setToast(""), 2500);
+  }
 
   useEffect(() => {
     fetch(`/api/chat/${id}`)
@@ -78,6 +93,9 @@ export default function ChatThread() {
           <p className="truncate font-display text-base font-semibold leading-tight text-ink">{data.other.name}</p>
           {data.other.neighborhood && <p className="truncate text-[11px] text-ink-faint">{data.other.neighborhood}</p>}
         </div>
+        <button onClick={() => setMenu(true)} className="press grid size-9 place-items-center rounded-full text-ink-soft" aria-label="More">
+          <MoreVertical size={20} />
+        </button>
       </header>
 
       <div className="flex-1 space-y-2 overflow-y-auto px-4 py-4">
@@ -133,6 +151,39 @@ export default function ChatThread() {
           </button>
         </div>
       </div>
+
+      <AnimatePresence>
+        {menu && (
+          <motion.div
+            initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+            onClick={() => setMenu(false)}
+            className="fixed inset-0 z-50 mx-auto flex max-w-[440px] items-end bg-bg/60 backdrop-blur-sm"
+          >
+            <motion.div
+              initial={{ y: 60 }} animate={{ y: 0 }} exit={{ y: 60 }}
+              transition={{ type: "spring", stiffness: 400, damping: 34 }}
+              onClick={(e) => e.stopPropagation()}
+              className="w-full rounded-t-3xl border-t border-line bg-surface p-3 pb-[max(1rem,env(safe-area-inset-bottom))]"
+            >
+              <button onClick={report} className="press flex w-full items-center gap-3 rounded-2xl px-4 py-3.5 text-left text-[15px] font-semibold text-ink">
+                <Flag size={18} className="text-ink-soft" /> Report {data.other.name}
+              </button>
+              <button onClick={block} className="press flex w-full items-center gap-3 rounded-2xl px-4 py-3.5 text-left text-[15px] font-semibold text-rose">
+                <Ban size={18} /> Block {data.other.name}
+              </button>
+              <button onClick={() => setMenu(false)} className="press mt-1 w-full rounded-2xl px-4 py-3.5 text-[15px] font-semibold text-ink-soft">Cancel</button>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {toast && (
+        <div className="fixed inset-x-0 bottom-24 z-50 mx-auto flex max-w-[440px] justify-center px-4">
+          <div className="flex items-center gap-2 rounded-full bg-ink px-4 py-2.5 text-sm font-semibold text-bg">
+            <Check size={15} /> {toast}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

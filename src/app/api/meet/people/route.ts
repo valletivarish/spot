@@ -18,9 +18,15 @@ export async function GET() {
   const myNbhd = me.neighborhood;
 
   const docs = await d.collection("users").find({}).limit(80).toArray();
+  const blocked = new Set(((me.blockedIds as string[]) ?? []).map(String));
 
   const people = docs
-    .filter((u) => String(u._id) !== String(me._id))
+    .filter(
+      (u) =>
+        String(u._id) !== String(me._id) &&
+        !blocked.has(String(u._id)) &&
+        !((u.blockedIds as string[]) ?? []).map(String).includes(String(me._id))
+    )
     .map((u) => {
       const interests: string[] = u.interests ?? [];
       const shared = interests.filter((i) => myInterests.has(i));

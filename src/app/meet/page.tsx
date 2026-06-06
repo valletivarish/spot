@@ -28,7 +28,7 @@ export default function Home() {
   const [vibes, setVibes] = useState<Vibe[]>([]);
   const [people, setPeople] = useState<Person[]>([]);
   const [recaps, setRecaps] = useState<Recap[]>([]);
-  const [ad, setAd] = useState<FeedAd | null>(null);
+  const [ads, setAds] = useState<FeedAd[]>([]);
   const [draft, setDraft] = useState("");
   const [posting, setPosting] = useState(false);
 
@@ -41,7 +41,7 @@ export default function Home() {
     fetch("/api/meet/vibes").then((r) => r.json()).then((d) => setVibes(d.vibes ?? [])).catch(() => {});
     fetch("/api/meet/people").then((r) => r.json()).then((d) => setPeople(d.people ?? [])).catch(() => {});
     fetch("/api/meet/recaps").then((r) => r.json()).then((d) => setRecaps(d.recaps ?? [])).catch(() => {});
-    fetch("/api/ads/feed").then((r) => r.json()).then((d) => setAd(d.ad ?? null)).catch(() => {});
+    fetch("/api/ads/feed").then((r) => r.json()).then((d) => setAds(d.ads ?? [])).catch(() => {});
   }, [load]);
 
   async function like(p: Post) {
@@ -179,7 +179,11 @@ export default function Home() {
           </div>
         ) : (
           <div className="space-y-3">
-            {feed.map((p, idx) => (
+            {feed.map((p, idx) => {
+              // interleave a sponsored card every 3 posts, rotating through eligible ads
+              const slot = idx >= 2 && (idx - 2) % 3 === 0 ? Math.floor((idx - 2) / 3) : -1;
+              const adForSlot = slot >= 0 && ads.length > 0 ? ads[slot % ads.length] : null;
+              return (
               <Fragment key={p.id}>
               <motion.article
                 initial={{ opacity: 0, y: 12 }}
@@ -210,9 +214,10 @@ export default function Home() {
                   </span>
                 </div>
               </motion.article>
-              {idx === 1 && ad && <SponsoredCard ad={ad} />}
+              {adForSlot && <SponsoredCard ad={adForSlot} />}
               </Fragment>
-            ))}
+              );
+            })}
           </div>
         )}
       </section>
