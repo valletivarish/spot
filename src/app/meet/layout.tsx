@@ -64,18 +64,20 @@ export default function MeetLayout({ children }: { children: React.ReactNode }) 
 
       <main className={`flex-1 ${showStrip ? "pb-40" : "pb-24"}`}>{children}</main>
 
-      <div className={`pointer-events-none fixed inset-x-0 z-40 mx-auto max-w-[440px] px-4 ${showStrip ? "bottom-[9rem]" : "bottom-[5.25rem]"}`}>
-        <div className="flex justify-end">
-          <Link
-            href="/meet/create"
-            aria-label="Start a plan"
-            className="press pointer-events-auto grid size-14 place-items-center rounded-full bg-mint text-white"
-            style={{ boxShadow: "var(--shadow-mint)" }}
-          >
-            <Plus size={26} />
-          </Link>
+      {showStrip && (
+        <div className="pointer-events-none fixed inset-x-0 bottom-[9rem] z-40 mx-auto max-w-[440px] px-4">
+          <div className="flex justify-end">
+            <Link
+              href="/meet/create"
+              aria-label="Start a plan"
+              className="press pointer-events-auto grid size-14 place-items-center rounded-full bg-mint text-white"
+              style={{ boxShadow: "var(--shadow-mint)" }}
+            >
+              <Plus size={26} />
+            </Link>
+          </div>
         </div>
-      </div>
+      )}
 
       <nav className="fixed inset-x-0 bottom-0 z-40 mx-auto max-w-[440px] px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2">
         {showStrip && <div className="mb-2">{<AdStrip />}</div>}
