@@ -60,7 +60,7 @@ export default function Home() {
   return (
     <div className="px-4 pt-4">
       {/* Composer */}
-      <div className="rounded-3xl border border-line bg-surface p-3" style={{ boxShadow: "var(--shadow-card)" }}>
+      <div className="rounded-3xl border border-line bg-surface p-3 transition-colors focus-within:border-mint-deep" style={{ boxShadow: "var(--shadow-card)" }}>
         <textarea
           value={draft}
           onChange={(e) => setDraft(e.target.value)}

@@ -59,6 +59,9 @@
   --mint-deep: #1fb673;
   --mint-soft: rgba(61, 220, 145, 0.14);
 
+  /* keyboard-focus accent, overridden per world */
+  --focus: var(--rose);
+
   --shadow-card: 0 2px 4px rgba(0, 0, 0, 0.3), 0 24px 60px -20px rgba(0, 0, 0, 0.7);
   --shadow-rose: 0 14px 40px -12px rgba(255, 71, 111, 0.55);
   --shadow-mint: 0 14px 40px -12px rgba(61, 220, 145, 0.45);
@@ -84,6 +87,7 @@
   --mint: #0fae5f;
   --mint-deep: #0a8b4b;
   --mint-soft: #d6f3e3;
+  --focus: var(--mint);
 
   --shadow-card: 0 1px 2px rgba(18, 40, 28, 0.06), 0 16px 36px -18px rgba(18, 40, 28, 0.2);
   --shadow-pop: 0 8px 22px -8px rgba(18, 40, 28, 0.18);
@@ -117,8 +121,13 @@ body {
   color: #fff;
 }
 
-:focus-visible {
-  outline: 2px solid var(--rose);
+/* Keyboard-focus ring for interactive controls only. Text fields show focus via
+   their own border, so they are excluded to avoid a stray box around inputs. */
+a:focus-visible,
+button:focus-visible,
+[role="button"]:focus-visible,
+[tabindex]:focus-visible {
+  outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
 
