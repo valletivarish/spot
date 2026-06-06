@@ -1,5 +1,6 @@
 "use client";
 
+import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
 import { Heart, Users, ArrowUpRight } from "lucide-react";
@@ -30,6 +31,14 @@ const SIDES = [
 
 export default function Entry() {
   const router = useRouter();
+  const [city, setCity] = useState("");
+
+  useEffect(() => {
+    fetch("/api/me/profile")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => d?.city && setCity(d.city))
+      .catch(() => {});
+  }, []);
 
   async function choose(mode: string, href: string) {
     try {
@@ -60,7 +69,7 @@ export default function Entry() {
           </span>
           <span className="font-display text-xl font-semibold tracking-tight text-ink">Spot</span>
         </div>
-        <span className="text-[11px] font-medium uppercase tracking-[0.22em] text-ink-faint">Bengaluru</span>
+        {city && <span className="text-[11px] font-medium uppercase tracking-[0.22em] text-ink-faint">{city}</span>}
       </motion.header>
 
       <motion.h1

@@ -65,6 +65,35 @@
   --shadow-pop: 0 10px 30px -8px rgba(0, 0, 0, 0.6);
 }
 
+/*
+  Friends = day. A scoped LIGHT theme so the Friends world feels nothing like
+  the Dating night. Wrap a subtree in .theme-day to flip every token to daylight.
+*/
+.theme-day {
+  color-scheme: light;
+  --bg: #eef2ee;
+  --bg-2: #ffffff;
+  --surface: #ffffff;
+  --surface-2: #e7ece8;
+  --ink: #13201a;
+  --ink-soft: #54635b;
+  --ink-faint: #8a978f;
+  --line: rgba(18, 40, 28, 0.09);
+  --line-strong: rgba(18, 40, 28, 0.17);
+
+  --mint: #0fae5f;
+  --mint-deep: #0a8b4b;
+  --mint-soft: #d6f3e3;
+
+  --shadow-card: 0 1px 2px rgba(18, 40, 28, 0.06), 0 16px 36px -18px rgba(18, 40, 28, 0.2);
+  --shadow-pop: 0 8px 22px -8px rgba(18, 40, 28, 0.18);
+  --shadow-mint: 0 12px 28px -10px rgba(15, 174, 95, 0.4);
+}
+.theme-day.grain::before,
+.theme-day .grain::before {
+  opacity: 0.025;
+}
+
 * {
   -webkit-tap-highlight-color: transparent;
 }
