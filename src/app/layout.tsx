@@ -1,52 +1,40 @@
 import type { Metadata, Viewport } from "next";
-import { Bricolage_Grotesque, Hanken_Grotesk } from "next/font/google";
-import { GeistMono } from "geist/font/mono";
+import { Fraunces, Instrument_Sans } from "next/font/google";
 import "./globals.css";
-import { ThemeInit } from "@/components/app/ThemeInit";
 
-const display = Bricolage_Grotesque({
+const display = Fraunces({
   subsets: ["latin"],
-  variable: "--font-bricolage",
+  variable: "--font-fraunces",
   display: "swap",
+  axes: ["opsz", "SOFT"],
 });
 
-const sans = Hanken_Grotesk({
+const sans = Instrument_Sans({
   subsets: ["latin"],
-  variable: "--font-hanken",
+  variable: "--font-instrument",
   display: "swap",
 });
 
 export const metadata: Metadata = {
-  title: "Spot, Plans, not posts.",
-  description:
-    "Find your people nearby. Discover real-world activities, join weekend games, build local communities. Show up. Be a regular.",
+  title: "Spot",
+  description: "Two sides of your city. Meet people, or meet someone.",
   manifest: "/manifest.webmanifest",
-  appleWebApp: { capable: true, statusBarStyle: "default", title: "Spot" },
+  appleWebApp: { capable: true, statusBarStyle: "black-translucent", title: "Spot" },
 };
 
 export const viewport: Viewport = {
-  themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#fbf6ef" },
-    { media: "(prefers-color-scheme: dark)", color: "#14110e" },
-  ],
+  themeColor: "#120d0c",
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
   maximumScale: 1,
 };
 
-export default function RootLayout({
-  children,
-}: Readonly<{ children: React.ReactNode }>) {
+export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html
-      lang="en"
-      className={`${display.variable} ${sans.variable} ${GeistMono.variable}`}
-      suppressHydrationWarning
-    >
-      <body className="min-h-dvh" suppressHydrationWarning>
-        <ThemeInit />
-        <div className="relative z-10 mx-auto flex min-h-dvh w-full max-w-[480px] flex-col bg-paper shadow-[var(--shadow-shell)] sm:shadow-[var(--shadow-shell-desktop)]">
+    <html lang="en" className={`${display.variable} ${sans.variable}`} suppressHydrationWarning>
+      <body className="min-h-dvh bg-bg">
+        <div className="grain relative z-0 mx-auto flex min-h-dvh w-full max-w-[440px] flex-col overflow-hidden bg-bg">
           {children}
         </div>
       </body>

@@ -1,14 +1,17 @@
+import { NextResponse } from "next/server";
+import { ObjectId } from "mongodb";
+import { getDb } from "@/lib/db";
 import { getCurrentUser } from "@/lib/session";
-import { db } from "@/lib/collections";
-import { json, fail } from "@/lib/api";
 
-// Switch the user between the Friends/Meet interface and the Dating interface.
 export async function POST(req: Request) {
-  const me = await getCurrentUser();
-  if (!me) return fail("Sign in", 401);
-  const { mode } = await req.json().catch(() => ({}));
-  if (mode !== "meet" && mode !== "dating") return fail("Unknown mode");
-  const cols = await db();
-  await cols.users.updateOne({ _id: me._id! }, { $set: { mode } });
-  return json({ ok: true, mode });
+  const user = await getCurrentUser();
+  if (!user?._id) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  const body = await req.json().catch(() => ({}));
+  const mode = body?.mode;
+  if (mode !== "meet" && mode !== "dating") {
+    return NextResponse.json({ error: "bad mode" }, { status: 400 });
+  }
+  const d = await getDb();
+  await d.collection("users").updateOne({ _id: new ObjectId(String(user._id)) }, { $set: { mode } });
+  return NextResponse.json({ ok: true, mode });
 }

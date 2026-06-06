@@ -1,42 +1,119 @@
+import { NextResponse } from "next/server";
+import { ObjectId } from "mongodb";
+import { getDb } from "@/lib/db";
 import { getCurrentUser } from "@/lib/session";
-import { db } from "@/lib/collections";
-import { json } from "@/lib/api";
-import { userDTO } from "@/lib/enrich";
-import { distanceKm } from "@/lib/utils";
+import { DEFAULT_CATEGORIES } from "@/lib/config";
+import { hashString } from "@/lib/utils";
+import { portraitFor } from "@/lib/photos";
 
-// The dating discover stack: nearby people, nearest first, excluding yourself and
-// anyone you've already passed, liked or matched with. Honours the "seeking" filter.
+const CAT_LABEL: Record<string, string> = Object.fromEntries(
+  (DEFAULT_CATEGORIES as { id: string; label: string }[]).map((c) => [c.id, c.label])
+);
+const pretty = (id: string) =>
+  CAT_LABEL[id] ?? id.replace(/-/g, " ").replace(/\b\w/g, (m) => m.toUpperCase());
+
+function haversineKm(a?: { lat: number; lng: number }, b?: { lat: number; lng: number }) {
+  if (!a || !b) return null;
+  const R = 6371;
+  const dLat = ((b.lat - a.lat) * Math.PI) / 180;
+  const dLng = ((b.lng - a.lng) * Math.PI) / 180;
+  const s =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos((a.lat * Math.PI) / 180) * Math.cos((b.lat * Math.PI) / 180) * Math.sin(dLng / 2) ** 2;
+  return Math.round(2 * R * Math.asin(Math.sqrt(s)) * 10) / 10;
+}
+
 export async function GET() {
   const me = await getCurrentUser();
-  if (!me) return json({ candidates: [] });
-  const cols = await db();
-  const myId = me._id!.toString();
+  if (!me?._id) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
 
-  const [waves, dms] = await Promise.all([
-    cols.waves.find({ fromId: me._id! }).project({ toId: 1 }).toArray(),
-    cols.chats.find({ kind: "dm", memberIds: me._id! }).project({ memberIds: 1 }).toArray(),
-  ]);
-  const exclude = new Set<string>([myId, ...(me.passedIds ?? []).map((id) => id.toString())]);
-  for (const w of waves) exclude.add(w.toId.toString());
-  for (const c of dms) for (const m of c.memberIds) exclude.add(m.toString());
+  const d = await getDb();
+  const passed = (me.passedIds ?? []).map((x) => String(x));
+  const exclude = new Set([String(me._id), ...passed]);
 
-  const filter: Record<string, unknown> = { _id: { $ne: me._id } };
-  if (me.city) filter.city = me.city;
-  if (me.seeking === "women") filter.gender = "female";
-  else if (me.seeking === "men") filter.gender = "male";
+  // Everyone in the city is a candidate; dating is a lens over the same people graph.
+  const seeking = me.seeking;
+  const genderFilter =
+    seeking === "women" ? { gender: "female" } : seeking === "men" ? { gender: "male" } : {};
 
-  const docs = await cols.users.find(filter).limit(80).toArray();
-  const vloc = me.location?.coordinates as [number, number] | undefined;
-  const candidates = docs
-    .filter((u) => !exclude.has(u._id!.toString()))
-    .map((u) => ({
-      ...userDTO(u, me),
-      datingBio: u.datingBio,
-      age: u.age,
-      distanceKm: vloc && u.location ? distanceKm(vloc, u.location.coordinates as [number, number]) : undefined,
-    }))
-    .sort((a, b) => (a.distanceKm ?? 1e9) - (b.distanceKm ?? 1e9))
-    .slice(0, 20);
+  const rawDocs = await d
+    .collection("users")
+    .find({ ...genderFilter })
+    .limit(60)
+    .toArray();
 
-  return json({ candidates });
+  const myLoc = (me.location as { lat: number; lng: number } | undefined) ?? undefined;
+
+  const cards = rawDocs
+    .filter((u) => !exclude.has(String(u._id)))
+    .map((u) => {
+      const seed: string = u.avatarSeed ?? String(u._id);
+      const age: number = typeof u.age === "number" ? u.age : 22 + (hashString(seed) % 13);
+      const dist = haversineKm(myLoc, u.location as { lat: number; lng: number } | undefined);
+      const interests: string[] = (u.interests ?? []).slice(0, 4).map(pretty);
+      return {
+        id: String(u._id),
+        name: u.name as string,
+        age,
+        neighborhood: (u.neighborhood as string) ?? "Nearby",
+        distanceKm: dist,
+        interests,
+        bio: (u.datingBio as string) || (u.bio as string) || "",
+        photo: portraitFor(seed, u.gender as string),
+        verified: Boolean(u.verification && u.verification !== "none"),
+      };
+    })
+    .slice(0, 14);
+
+  return NextResponse.json({ cards });
+}
+
+export async function POST(req: Request) {
+  // Record a like or pass. A like that is mutual becomes a match.
+  const me = await getCurrentUser();
+  if (!me?._id) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  const { targetId, action } = await req.json().catch(() => ({}));
+  if (!targetId || (action !== "like" && action !== "pass")) {
+    return NextResponse.json({ error: "bad request" }, { status: 400 });
+  }
+  const d = await getDb();
+  const myId = String(me._id);
+
+  if (action === "pass") {
+    await d.collection("users").updateOne(
+      { _id: new ObjectId(myId) },
+      { $addToSet: { passedIds: new ObjectId(String(targetId)) } }
+    );
+    return NextResponse.json({ ok: true });
+  }
+
+  // like -> store, check reciprocity
+  await d.collection("datingLikes").updateOne(
+    { fromId: myId, toId: String(targetId) },
+    { $set: { fromId: myId, toId: String(targetId), createdAt: new Date() } },
+    { upsert: true }
+  );
+  const reciprocal = await d
+    .collection("datingLikes")
+    .findOne({ fromId: String(targetId), toId: myId });
+
+  let matched = false;
+  if (reciprocal) {
+    matched = true;
+    const pair = [myId, String(targetId)].sort();
+    await d.collection("datingMatches").updateOne(
+      { pair },
+      { $set: { pair, createdAt: new Date() } },
+      { upsert: true }
+    );
+  }
+
+  const other = await d.collection("users").findOne({ _id: new ObjectId(String(targetId)) });
+  return NextResponse.json({
+    ok: true,
+    matched,
+    match: matched && other
+      ? { id: String(other._id), name: other.name, photo: portraitFor(other.avatarSeed ?? String(other._id), other.gender as string) }
+      : null,
+  });
 }

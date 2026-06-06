@@ -1,0 +1,43 @@
+import { NextResponse } from "next/server";
+import { ObjectId } from "mongodb";
+import { getDb } from "@/lib/db";
+import { getCurrentUser } from "@/lib/session";
+import { DEFAULT_CATEGORIES } from "@/lib/config";
+import { hashString } from "@/lib/utils";
+import { portraitFor } from "@/lib/photos";
+
+const CAT: Record<string, string> = Object.fromEntries(
+  (DEFAULT_CATEGORIES as { id: string; label: string }[]).map((c) => [c.id, c.label])
+);
+const pretty = (id: string) => CAT[id] ?? id.replace(/-/g, " ").replace(/\b\w/g, (m) => m.toUpperCase());
+
+export async function GET() {
+  const me = await getCurrentUser();
+  if (!me?._id) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  const seed = me.avatarSeed ?? String(me._id);
+  return NextResponse.json({
+    name: me.name,
+    age: typeof me.age === "number" ? me.age : 22 + (hashString(seed) % 13),
+    neighborhood: me.neighborhood ?? "Nearby",
+    city: me.city ?? "",
+    bio: me.datingBio || me.bio || "",
+    seeking: me.seeking ?? "everyone",
+    interests: (me.interests ?? []).map(pretty),
+    photo: portraitFor(seed, me.gender),
+    verified: Boolean(me.verification && me.verification !== "none"),
+  });
+}
+
+export async function PATCH(req: Request) {
+  const me = await getCurrentUser();
+  if (!me?._id) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  const body = await req.json().catch(() => ({}));
+  const set: Record<string, unknown> = {};
+  if (typeof body.bio === "string") set.datingBio = body.bio.slice(0, 280);
+  if (typeof body.age === "number" && body.age >= 18 && body.age <= 99) set.age = Math.round(body.age);
+  if (["women", "men", "everyone"].includes(body.seeking)) set.seeking = body.seeking;
+  if (Object.keys(set).length === 0) return NextResponse.json({ error: "nothing to update" }, { status: 400 });
+  const d = await getDb();
+  await d.collection("users").updateOne({ _id: new ObjectId(String(me._id)) }, { $set: set });
+  return NextResponse.json({ ok: true });
+}

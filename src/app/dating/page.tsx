@@ -1,0 +1,258 @@
+"use client";
+
+import { useState, useEffect, useCallback } from "react";
+import Link from "next/link";
+import { motion, useMotionValue, useTransform, animate, AnimatePresence, type PanInfo } from "framer-motion";
+import { Heart, X, BadgeCheck, MapPin, RotateCcw, Loader2, Sparkles } from "lucide-react";
+
+type Card = {
+  id: string;
+  name: string;
+  age: number;
+  neighborhood: string;
+  distanceKm: number | null;
+  interests: string[];
+  bio: string;
+  photo: string;
+  verified: boolean;
+};
+
+function CardFace({ card, dim = false }: { card: Card; dim?: boolean }) {
+  return (
+    <div className="absolute inset-0 overflow-hidden rounded-[var(--radius-card)] bg-surface-2" style={{ boxShadow: "var(--shadow-card)" }}>
+      <img src={card.photo} alt={card.name} className="h-full w-full object-cover" draggable={false} />
+      <div className="photo-scrim absolute inset-0" />
+      {dim && <div className="absolute inset-0 bg-bg/40" />}
+      <div className="absolute inset-x-0 bottom-0 p-5">
+        <div className="flex items-end gap-2">
+          <h2 className="font-display text-[2rem] font-normal leading-none text-white">{card.name}</h2>
+          <span className="tnum pb-0.5 text-2xl font-light text-white/90">{card.age}</span>
+          {card.verified && <BadgeCheck size={20} className="mb-1 text-rose" fill="currentColor" />}
+        </div>
+        <p className="mt-2 flex items-center gap-1.5 text-sm text-white/85">
+          <MapPin size={14} className="text-rose" />
+          {card.neighborhood}
+          {card.distanceKm != null && <span className="tnum text-white/60">{` · ${card.distanceKm} km away`}</span>}
+        </p>
+        {card.bio && <p className="mt-2 line-clamp-2 max-w-[34ch] text-[13.5px] leading-snug text-white/75">{card.bio}</p>}
+        {card.interests.length > 0 && (
+          <div className="mt-3 flex flex-wrap gap-1.5">
+            {card.interests.map((t) => (
+              <span key={t} className="rounded-full border border-white/25 bg-white/10 px-2.5 py-1 text-[11px] font-semibold text-white backdrop-blur">
+                {t}
+              </span>
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+export default function DatingDiscover() {
+  const [cards, setCards] = useState<Card[] | null>(null);
+  const [i, setI] = useState(0);
+  const [match, setMatch] = useState<{ name: string; photo: string } | null>(null);
+  const [myPhoto, setMyPhoto] = useState("");
+
+  const x = useMotionValue(0);
+  const rotate = useTransform(x, [-240, 240], [-15, 15]);
+  const likeOp = useTransform(x, [30, 130], [0, 1]);
+  const nopeOp = useTransform(x, [-130, -30], [1, 0]);
+
+  useEffect(() => {
+    fetch("/api/dating/discover")
+      .then((r) => r.json())
+      .then((d) => setCards(d.cards ?? []))
+      .catch(() => setCards([]));
+    fetch("/api/me/profile")
+      .then((r) => r.json())
+      .then((d) => setMyPhoto(d.photo ?? ""))
+      .catch(() => {});
+  }, []);
+
+  const commit = useCallback(
+    async (card: Card, action: "like" | "pass") => {
+      try {
+        const r = await fetch("/api/dating/discover", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ targetId: card.id, action }),
+        });
+        const data = await r.json();
+        if (data.matched && data.match) setMatch({ name: data.match.name, photo: data.match.photo });
+      } catch {}
+    },
+    []
+  );
+
+  const fling = useCallback(
+    (card: Card, action: "like" | "pass") => {
+      const dir = action === "like" ? 1 : -1;
+      animate(x, dir * 640, { duration: 0.34, ease: [0.16, 1, 0.3, 1] });
+      window.setTimeout(() => {
+        x.set(0);
+        setI((v) => v + 1);
+        commit(card, action);
+      }, 280);
+    },
+    [x, commit]
+  );
+
+  function onDragEnd(_e: unknown, info: PanInfo) {
+    const top = cards?.[i];
+    if (!top) return;
+    if (info.offset.x > 120 || info.velocity.x > 700) fling(top, "like");
+    else if (info.offset.x < -120 || info.velocity.x < -700) fling(top, "pass");
+    else animate(x, 0, { type: "spring", stiffness: 320, damping: 32 });
+  }
+
+  if (cards === null) {
+    return (
+      <div className="grid h-[80dvh] place-items-center">
+        <Loader2 className="animate-spin text-rose" />
+      </div>
+    );
+  }
+
+  const top = cards[i];
+  const next = cards[i + 1];
+  const after = cards[i + 2];
+  const done = !top;
+
+  return (
+    <div className="flex flex-col px-4 pt-[max(1rem,env(safe-area-inset-top))]">
+      <header className="flex items-center justify-between pb-3">
+        <div className="flex items-center gap-2">
+          <span className="grid size-7 place-items-center rounded-full bg-rose text-white">
+            <Heart size={13} fill="currentColor" />
+          </span>
+          <h1 className="font-display text-2xl font-semibold tracking-tight text-ink">Discover</h1>
+        </div>
+        <span className="text-[11px] font-medium uppercase tracking-[0.18em] text-ink-faint">people near you</span>
+      </header>
+
+      <div className="relative mx-auto h-[calc(100dvh-16rem)] max-h-[600px] w-full max-w-[400px]">
+        {done ? (
+          <div className="absolute inset-0 grid place-items-center rounded-[var(--radius-card)] border border-line bg-surface text-center">
+            <div className="px-8">
+              <span className="mx-auto grid size-14 place-items-center rounded-full bg-rose-soft text-rose">
+                <Sparkles size={26} />
+              </span>
+              <h2 className="mt-4 font-display text-xl font-semibold text-ink">That is everyone for now</h2>
+              <p className="mt-1.5 text-sm text-ink-soft">New people join every day. Check back this evening.</p>
+              <button
+                onClick={() => {
+                  setI(0);
+                  setCards(null);
+                  fetch("/api/dating/discover").then((r) => r.json()).then((d) => setCards(d.cards ?? []));
+                }}
+                className="press mt-5 inline-flex items-center gap-2 rounded-full bg-ink px-5 py-2.5 text-sm font-semibold text-bg"
+              >
+                <RotateCcw size={15} /> Refresh
+              </button>
+            </div>
+          </div>
+        ) : (
+          <>
+            {after && (
+              <div className="absolute inset-0 scale-[0.9] translate-y-3">
+                <CardFace card={after} dim />
+              </div>
+            )}
+            {next && (
+              <div className="absolute inset-0 scale-[0.95] translate-y-1.5">
+                <CardFace card={next} dim />
+              </div>
+            )}
+            <motion.div
+              key={top.id}
+              className="absolute inset-0 cursor-grab touch-none active:cursor-grabbing"
+              style={{ x, rotate }}
+              drag="x"
+              dragSnapToOrigin
+              dragElastic={0.55}
+              onDragEnd={onDragEnd}
+              initial={{ scale: 0.97, opacity: 0.6 }}
+              animate={{ scale: 1, opacity: 1 }}
+              transition={{ duration: 0.25, ease: [0.16, 1, 0.3, 1] }}
+            >
+              <CardFace card={top} />
+              <motion.div
+                style={{ opacity: likeOp }}
+                className="pointer-events-none absolute left-5 top-6 -rotate-12 rounded-xl border-[3px] border-mint px-3 py-1 text-2xl font-black uppercase tracking-wide text-mint"
+              >
+                Like
+              </motion.div>
+              <motion.div
+                style={{ opacity: nopeOp }}
+                className="pointer-events-none absolute right-5 top-6 rotate-12 rounded-xl border-[3px] border-rose px-3 py-1 text-2xl font-black uppercase tracking-wide text-rose"
+              >
+                Nope
+              </motion.div>
+            </motion.div>
+          </>
+        )}
+      </div>
+
+      {!done && (
+        <div className="flex items-center justify-center gap-6 py-5">
+          <button
+            onClick={() => fling(top, "pass")}
+            className="press grid size-[58px] place-items-center rounded-full border border-line-strong bg-surface text-ink-soft"
+            style={{ boxShadow: "var(--shadow-pop)" }}
+            aria-label="Pass"
+          >
+            <X size={26} strokeWidth={2.5} />
+          </button>
+          <button
+            onClick={() => fling(top, "like")}
+            className="press grid size-[72px] place-items-center rounded-full bg-rose text-white"
+            style={{ boxShadow: "var(--shadow-rose)" }}
+            aria-label="Like"
+          >
+            <Heart size={32} fill="currentColor" />
+          </button>
+        </div>
+      )}
+
+      <AnimatePresence>
+        {match && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-50 mx-auto flex max-w-[440px] flex-col items-center justify-center bg-bg/92 px-8 backdrop-blur-md"
+          >
+            <motion.div
+              initial={{ scale: 0.8, opacity: 0, y: 16 }}
+              animate={{ scale: 1, opacity: 1, y: 0 }}
+              transition={{ duration: 0.5, ease: [0.34, 1.56, 0.64, 1] }}
+              className="flex flex-col items-center text-center"
+            >
+              <p className="text-[12px] font-bold uppercase tracking-[0.3em] text-rose">It is a match</p>
+              <h2 className="mt-2 font-display text-4xl font-light italic text-ink">You and {match.name}</h2>
+              <div className="relative mt-7 h-28">
+                <img src={match.photo} alt="" className="absolute -left-12 size-24 rounded-full border-4 border-bg object-cover" />
+                <img src={myPhoto} alt="" className="absolute -right-12 size-24 rounded-full border-4 border-bg object-cover" />
+                <span className="absolute left-1/2 top-1/2 grid size-12 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-rose text-white" style={{ boxShadow: "var(--shadow-rose)" }}>
+                  <Heart size={22} fill="currentColor" />
+                </span>
+              </div>
+              <Link
+                href="/dating/matches"
+                className="press mt-9 w-full rounded-full bg-rose py-3.5 text-center font-semibold text-white"
+                style={{ boxShadow: "var(--shadow-rose)" }}
+              >
+                Send a message
+              </Link>
+              <button onClick={() => setMatch(null)} className="mt-3 text-sm font-medium text-ink-soft">
+                Keep swiping
+              </button>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}

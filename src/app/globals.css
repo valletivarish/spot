@@ -1,82 +1,14 @@
 @import "tailwindcss";
 
-/* Class-based dark mode (founder/user can toggle .dark on <html>). */
-@custom-variant dark (&:where(.dark, .dark *));
-
-/* ----- Daylight palette: warm, daylight, anti-"dark social app" -------- */
-:root {
-  --paper: #fbf6ef;
-  --surface: #fffdfb;
-  --surface-2: #f4ece1;
-  --ink: #1a1714;
-  --ink-soft: #6b625a;
-  --ink-faint: #786e68;
-  --line: rgba(26, 23, 20, 0.09);
-  --line-strong: rgba(26, 23, 20, 0.16);
-
-  --coral: #ff5a3c;
-  --coral-press: #e8431f;
-  --coral-soft: #ffe7e0;
-  --coral-ink: #c8351c;
-
-  --green: #0e9e6e;
-  --green-soft: #d8f3e8;
-  --green-ink: #0a7d57;
-
-  --amber: #f2933c;
-  --amber-soft: #fdebd6;
-  --dusk: #7c6be8;
-  --dusk-soft: #ece8fc;
-  --rose: #ff8fa3;
-
-  --shadow-xs: 0 1px 2px rgba(26, 23, 20, 0.05);
-  --shadow-sm: 0 1px 2px rgba(26, 23, 20, 0.06), 0 2px 8px rgba(26, 23, 20, 0.04);
-  --shadow-md: 0 4px 14px rgba(26, 23, 20, 0.08), 0 2px 6px rgba(26, 23, 20, 0.05);
-  --shadow-lg: 0 12px 34px rgba(232, 67, 31, 0.10), 0 6px 14px rgba(26, 23, 20, 0.08);
-  --shadow-shell: 0 0 0 1px var(--line);
-  --shadow-shell-desktop: 0 0 0 1px var(--line), 0 30px 80px -24px rgba(26, 23, 20, 0.28);
-
-  /* Coral-tinted lift for primary CTAs, so the main action glows off the paper. */
-  --shadow-coral: 0 8px 22px -6px rgba(255, 90, 60, 0.5);
-
-  /* Motion language: one calm out-curve, one playful spring. Used app-wide. */
-  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
-  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
-}
-
-.dark {
-  --paper: #14110e;
-  --surface: #1e1a16;
-  --surface-2: #272220;
-  --ink: #f6efe6;
-  --ink-soft: #b9aea1;
-  --ink-faint: #7d7367;
-  --line: rgba(246, 239, 230, 0.10);
-  --line-strong: rgba(246, 239, 230, 0.18);
-
-  --coral: #ff6f54;
-  --coral-press: #ff5a3c;
-  --coral-soft: #3a201a;
-  --coral-ink: #ff9580;
-
-  --green: #21b885;
-  --green-soft: #152c25;
-  --green-ink: #43d6a3;
-
-  --amber: #f7a85a;
-  --amber-soft: #33271a;
-  --dusk: #9a8cf0;
-  --dusk-soft: #221f33;
-  --rose: #ff9fb0;
-
-  --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.25);
-  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
-  --shadow-md: 0 6px 18px rgba(0, 0, 0, 0.4);
-  --shadow-lg: 0 14px 40px rgba(0, 0, 0, 0.5);
-}
+/*
+  Spot v2 - "Two sides of one city."
+  A cinematic, warm-dark world. Dating = sultry ember/rose. Friends = fresh mint daylight.
+  Deliberately nothing like the old warm-paper light app.
+*/
 
 @theme inline {
-  --color-paper: var(--paper);
+  --color-bg: var(--bg);
+  --color-bg-2: var(--bg-2);
   --color-surface: var(--surface);
   --color-surface-2: var(--surface-2);
   --color-ink: var(--ink);
@@ -85,131 +17,144 @@
   --color-line: var(--line);
   --color-line-strong: var(--line-strong);
 
-  --color-coral: var(--coral);
-  --color-coral-press: var(--coral-press);
-  --color-coral-soft: var(--coral-soft);
-  --color-coral-ink: var(--coral-ink);
-  --color-green: var(--green);
-  --color-green-soft: var(--green-soft);
-  --color-green-ink: var(--green-ink);
-  --color-amber: var(--amber);
-  --color-amber-soft: var(--amber-soft);
-  --color-dusk: var(--dusk);
-  --color-dusk-soft: var(--dusk-soft);
   --color-rose: var(--rose);
+  --color-rose-deep: var(--rose-deep);
+  --color-rose-soft: var(--rose-soft);
+  --color-ember: var(--ember);
 
-  --font-display: var(--font-bricolage), ui-sans-serif, system-ui, sans-serif;
-  --font-sans: var(--font-hanken), ui-sans-serif, system-ui, sans-serif;
-  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+  --color-mint: var(--mint);
+  --color-mint-deep: var(--mint-deep);
+  --color-mint-soft: var(--mint-soft);
 
-  --radius-xl: 1.5rem;
-  --radius-2xl: 1.75rem;
+  --font-display: var(--font-fraunces), Georgia, serif;
+  --font-sans: var(--font-instrument), ui-sans-serif, system-ui, sans-serif;
 
-  --shadow-card: var(--shadow-md);
-  --shadow-float: var(--shadow-lg);
-
-  --animate-fade-up: fade-up 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
-  --animate-pop: pop 0.32s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+  --radius-card: 30px;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
-@keyframes fade-up {
-  from { opacity: 0; transform: translateY(12px); }
-  to { opacity: 1; transform: translateY(0); }
-}
-@keyframes pop {
-  0% { opacity: 0; transform: scale(0.8); }
-  100% { opacity: 1; transform: scale(1); }
-}
-@keyframes skeleton-pulse {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0.5; }
-}
-/* Location "ping" ring, used on empty states and the brand pin. On-brand depth
-   without a gradient. */
-@keyframes ping-ring {
-  0% { transform: scale(0.85); opacity: 0.6; }
-  100% { transform: scale(1.7); opacity: 0; }
-}
-.ping-ring { animation: ping-ring 2.6s var(--ease-out) infinite; }
-.ping-ring-2 { animation: ping-ring 2.6s var(--ease-out) infinite; animation-delay: 1.3s; }
+:root {
+  color-scheme: dark;
 
-* { border-color: var(--line); }
+  /* base - deep warm espresso, never cold slate */
+  --bg: #120d0c;
+  --bg-2: #1b1413;
+  --surface: #221a18;
+  --surface-2: #2c2220;
+  --ink: #f8f1ea;
+  --ink-soft: #c3b6ac;
+  --ink-faint: #8d7f76;
+  --line: rgba(255, 244, 235, 0.08);
+  --line-strong: rgba(255, 244, 235, 0.16);
 
-html {
-  -webkit-text-size-adjust: 100%;
-  /* Kill the grey flash on tap, a small thing that makes mobile feel native. */
+  /* dating - ember & rose */
+  --rose: #ff476f;
+  --rose-deep: #e22a55;
+  --rose-soft: rgba(255, 71, 111, 0.14);
+  --ember: #ffb27a;
+
+  /* friends - fresh mint */
+  --mint: #3ddc91;
+  --mint-deep: #1fb673;
+  --mint-soft: rgba(61, 220, 145, 0.14);
+
+  --shadow-card: 0 2px 4px rgba(0, 0, 0, 0.3), 0 24px 60px -20px rgba(0, 0, 0, 0.7);
+  --shadow-rose: 0 14px 40px -12px rgba(255, 71, 111, 0.55);
+  --shadow-mint: 0 14px 40px -12px rgba(61, 220, 145, 0.45);
+  --shadow-pop: 0 10px 30px -8px rgba(0, 0, 0, 0.6);
+}
+
+* {
   -webkit-tap-highlight-color: transparent;
 }
-@media (prefers-reduced-motion: no-preference) {
-  html { scroll-behavior: smooth; }
+
+html {
+  scroll-behavior: smooth;
+  -webkit-text-size-adjust: 100%;
 }
 
 body {
-  background: var(--paper);
+  background: var(--bg);
   color: var(--ink);
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
+  overscroll-behavior-y: none;
 }
 
-/* Premium defaults shared by both modes (the global design interface). */
-::selection { background: var(--coral-soft); color: var(--coral-ink); }
+::selection {
+  background: var(--rose);
+  color: #fff;
+}
 
-:focus-visible { outline: 2px solid var(--coral); outline-offset: 2px; border-radius: 8px; }
-:focus:not(:focus-visible) { outline: none; }
+:focus-visible {
+  outline: 2px solid var(--rose);
+  outline-offset: 2px;
+}
 
-/* Tactile press: any element with .press dips slightly when pressed. */
-.press { transition: transform 0.13s var(--ease-out); }
-.press:active { transform: scale(0.97); }
+h1, h2, h3, .font-display {
+  font-family: var(--font-display);
+  letter-spacing: -0.02em;
+}
 
-/* Tabular figures for the distances, times, prices and counts everywhere. */
-.tnum { font-variant-numeric: tabular-nums; }
+.tnum {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum";
+}
 
-/* Warm paper grain, subtle texture instead of flat color */
-body::before {
+.text-balance {
+  text-wrap: balance;
+}
+
+/* tactile press for any interactive element */
+.press {
+  transition: transform 0.12s var(--ease-out);
+}
+.press:active {
+  transform: scale(0.96);
+}
+
+/* the grain that gives the dark base its film texture */
+.grain::before {
   content: "";
   position: fixed;
   inset: 0;
+  z-index: 1;
   pointer-events: none;
-  z-index: 0;
-  opacity: 0.4;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.035'/%3E%3C/svg%3E");
+  opacity: 0.04;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
 }
 
-/* On screens wider than the mobile shell, deepen the backdrop so the centred app
-   column reads as an intentional framed app rather than floating in a beige void. */
-:root.dark input[type="time"], :root.dark input[type="date"], :root.dark input[type="datetime-local"] { color-scheme: dark; }
-
-@media (min-width: 520px) {
-  body { background: #e7ddcd; }
-  :root.dark body { background: #0d0b09; }
+/* photo legibility scrim for portrait cards */
+.photo-scrim {
+  background: linear-gradient(
+    to top,
+    rgba(8, 5, 5, 0.92) 0%,
+    rgba(8, 5, 5, 0.55) 26%,
+    rgba(8, 5, 5, 0) 52%
+  );
 }
 
-h1, h2, h3, h4, .font-display { font-family: var(--font-display); letter-spacing: -0.02em; text-wrap: balance; }
-
-/* Utilities */
-.no-scrollbar::-webkit-scrollbar { display: none; }
-.no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
-
-.card {
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-xl);
-  box-shadow: var(--shadow-card);
+@keyframes rise {
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.rise {
+  animation: rise 0.6s var(--ease-out) both;
 }
 
-.skeleton {
-  background: var(--surface-2);
-  animation: skeleton-pulse 1.4s ease-in-out infinite;
+@keyframes float-soft {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-7px); }
 }
 
-/* Ticket-stub perforation used by ActivityCard */
-.perforation {
-  border-left: 2px dashed var(--line-strong);
+@keyframes pulse-ring {
+  0% { transform: scale(0.9); opacity: 0.7; }
+  70% { transform: scale(1.6); opacity: 0; }
+  100% { opacity: 0; }
 }
 
-.safe-bottom { padding-bottom: max(env(safe-area-inset-bottom), 0px); }
-
-@media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation-duration: 0.001ms !important; transition-duration: 0.001ms !important; }
-}
+/* hide scrollbars on horizontal rails */
+.no-bar::-webkit-scrollbar { display: none; }
+.no-bar { -ms-overflow-style: none; scrollbar-width: none; }
