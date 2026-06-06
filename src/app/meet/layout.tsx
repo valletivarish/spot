@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { Home, CalendarDays, Radio, UsersRound, MessageCircle, Users, ArrowLeftRight, Plus } from "lucide-react";
 
@@ -15,6 +16,11 @@ const TABS = [
 export default function MeetLayout({ children }: { children: React.ReactNode }) {
   const path = usePathname();
   const router = useRouter();
+  const [photo, setPhoto] = useState("");
+
+  useEffect(() => {
+    fetch("/api/me/profile").then((r) => r.json()).then((d) => d?.photo && setPhoto(d.photo)).catch(() => {});
+  }, []);
 
   async function toDating() {
     try {
@@ -30,12 +36,16 @@ export default function MeetLayout({ children }: { children: React.ReactNode }) 
   return (
     <div className="theme-day relative z-10 flex min-h-dvh flex-col bg-bg text-ink">
       <header className="sticky top-0 z-30 flex items-center justify-between border-b border-line bg-bg/85 px-4 py-2.5 backdrop-blur-xl pt-[max(0.625rem,env(safe-area-inset-top))]">
-        <div className="flex items-center gap-2">
-          <span className="grid size-7 place-items-center rounded-full bg-mint text-white">
-            <Users size={14} strokeWidth={2.5} />
-          </span>
+        <Link href="/meet/you" className="press flex items-center gap-2">
+          {photo ? (
+            <img src={photo} alt="You" className="size-7 rounded-full object-cover" />
+          ) : (
+            <span className="grid size-7 place-items-center rounded-full bg-mint text-white">
+              <Users size={14} strokeWidth={2.5} />
+            </span>
+          )}
           <span className="font-display text-lg font-semibold tracking-tight text-ink">Friends</span>
-        </div>
+        </Link>
         <button
           onClick={toDating}
           className="press flex items-center gap-1.5 rounded-full border border-rose/40 bg-rose-soft px-3 py-1.5 text-xs font-bold text-rose"

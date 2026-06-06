@@ -67,9 +67,14 @@ export default function DatingDiscover() {
   }
 
   const x = useMotionValue(0);
-  const rotate = useTransform(x, [-240, 240], [-15, 15]);
-  const likeOp = useTransform(x, [30, 130], [0, 1]);
-  const nopeOp = useTransform(x, [-130, -30], [1, 0]);
+  const rotate = useTransform(x, [-240, 240], [-16, 16]);
+  const cardOpacity = useMotionValue(1);
+  const likeOp = useTransform(x, [25, 120], [0, 1]);
+  const nopeOp = useTransform(x, [-120, -25], [1, 0]);
+  const likeScale = useTransform(x, [20, 120], [0.6, 1]);
+  const nopeScale = useTransform(x, [-120, -20], [1, 0.6]);
+  const nextScale = useTransform(x, [-170, 0, 170], [1, 0.94, 1]);
+  const nextOpacity = useTransform(x, [-170, 0, 170], [1, 0.55, 1]);
 
   useEffect(() => {
     fetch("/api/dating/discover")
@@ -100,14 +105,16 @@ export default function DatingDiscover() {
   const fling = useCallback(
     (card: Card, action: "like" | "pass") => {
       const dir = action === "like" ? 1 : -1;
-      animate(x, dir * 640, { duration: 0.34, ease: [0.16, 1, 0.3, 1] });
+      animate(x, dir * 720, { duration: 0.32, ease: [0.16, 1, 0.3, 1] });
+      animate(cardOpacity, 0, { duration: 0.3 });
       window.setTimeout(() => {
         x.set(0);
+        cardOpacity.set(1);
         setI((v) => v + 1);
         commit(card, action);
-      }, 280);
+      }, 300);
     },
-    [x, commit]
+    [x, cardOpacity, commit]
   );
 
   function onDragEnd(_e: unknown, info: PanInfo) {
@@ -172,32 +179,34 @@ export default function DatingDiscover() {
               </div>
             )}
             {next && (
-              <div className="absolute inset-0 scale-[0.95] translate-y-1.5">
+              <motion.div className="absolute inset-0 translate-y-1.5" style={{ scale: nextScale, opacity: nextOpacity }}>
                 <CardFace card={next} dim />
-              </div>
+              </motion.div>
             )}
             <motion.div
               key={top.id}
               className="absolute inset-0 cursor-grab touch-none active:cursor-grabbing"
-              style={{ x, rotate }}
+              style={{ x, rotate, opacity: cardOpacity }}
               drag="x"
               dragSnapToOrigin
               dragElastic={0.55}
               onDragEnd={onDragEnd}
-              initial={{ scale: 0.97, opacity: 0.6 }}
-              animate={{ scale: 1, opacity: 1 }}
-              transition={{ duration: 0.25, ease: [0.16, 1, 0.3, 1] }}
+              initial={{ scale: 0.96, y: 8, opacity: 0.5 }}
+              animate={{ scale: 1, y: 0, opacity: 1 }}
+              transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1] }}
             >
               <CardFace card={top} />
+              <motion.div style={{ opacity: likeOp }} className="pointer-events-none absolute inset-0 rounded-[var(--radius-card)] bg-mint/25" />
+              <motion.div style={{ opacity: nopeOp }} className="pointer-events-none absolute inset-0 rounded-[var(--radius-card)] bg-rose/30" />
               <motion.div
-                style={{ opacity: likeOp }}
-                className="pointer-events-none absolute left-5 top-6 -rotate-12 rounded-xl border-[3px] border-mint px-3 py-1 text-2xl font-black uppercase tracking-wide text-mint"
+                style={{ opacity: likeOp, scale: likeScale }}
+                className="pointer-events-none absolute left-6 top-8 -rotate-[18deg] rounded-2xl border-4 border-mint px-4 py-1.5 text-3xl font-black uppercase tracking-wider text-mint"
               >
                 Like
               </motion.div>
               <motion.div
-                style={{ opacity: nopeOp }}
-                className="pointer-events-none absolute right-5 top-6 rotate-12 rounded-xl border-[3px] border-rose px-3 py-1 text-2xl font-black uppercase tracking-wide text-rose"
+                style={{ opacity: nopeOp, scale: nopeScale }}
+                className="pointer-events-none absolute right-6 top-8 rotate-[18deg] rounded-2xl border-4 border-rose px-4 py-1.5 text-3xl font-black uppercase tracking-wider text-rose"
               >
                 Nope
               </motion.div>
