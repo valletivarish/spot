@@ -10,6 +10,20 @@ const CAT: Record<string, string> = Object.fromEntries(
 );
 const pretty = (id: string) => CAT[id] ?? id.replace(/-/g, " ").replace(/\b\w/g, (m) => m.toUpperCase());
 
+const DAY_LABEL: Record<string, string> = { sun: "Sun", mon: "Mon", tue: "Tue", wed: "Wed", thu: "Thu", fri: "Fri", sat: "Sat" };
+function fmtTime(t?: string) {
+  if (!t || !t.includes(":")) return "";
+  const [h, m] = t.split(":").map(Number);
+  const am = h < 12;
+  const hr = h % 12 === 0 ? 12 : h % 12;
+  return `${hr}:${String(m).padStart(2, "0")} ${am ? "AM" : "PM"}`;
+}
+function whenLabel(dt: Date) {
+  const day = new Intl.DateTimeFormat("en-IN", { weekday: "short", day: "numeric", month: "short", timeZone: "Asia/Kolkata" }).format(dt);
+  const time = new Intl.DateTimeFormat("en-IN", { hour: "numeric", minute: "2-digit", hour12: true, timeZone: "Asia/Kolkata" }).format(dt);
+  return `${day} · ${time}`;
+}
+
 export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
   const me = await getCurrentUser();
   if (!me?._id) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
@@ -25,6 +39,30 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   const users = await d.collection("users").find({ _id: { $in: ids.map((x) => new ObjectId(x)) } }).toArray();
   const byId = new Map(users.map((u) => [String(u._id), u]));
 
+  // Recurring cadence + next 4 weeks of real, RSVP-able sessions linked to this group.
+  const days = (g.recurringDays as string[]) ?? [];
+  const cadence = days.length ? `${days.map((dy) => DAY_LABEL[dy] ?? dy).join(" & ")} · ${fmtTime(g.recurringTime as string)}` : "";
+  const now = Date.now();
+  const horizon = new Date(now + 28 * 24 * 3600 * 1000);
+  const acts = await d
+    .collection("activities")
+    .find({ groupId: g._id, startAt: { $gte: new Date(now - 2 * 3600 * 1000), $lte: horizon } })
+    .sort({ startAt: 1 })
+    .limit(8)
+    .toArray();
+  const sessions = acts.map((a) => {
+    const going = ((a.rsvps as { status: string }[]) ?? []).filter((r) => r.status === "in").length;
+    const cap = (a.capacity as number) ?? 0;
+    return {
+      id: String(a._id),
+      title: a.title as string,
+      when: whenLabel(new Date(a.startAt as string | Date)),
+      venue: (a.venueName as string) ?? "",
+      going,
+      spotsLeft: Math.max(0, cap - going),
+    };
+  });
+
   return NextResponse.json({
     id: String(g._id),
     name: g.name,
@@ -33,6 +71,8 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
     description: g.description ?? "",
     womenOnly: Boolean(g.womenOnly),
     memberCount: members.length,
+    cadence,
+    sessions,
     joined: members.some((m) => m.userId === myId),
     members: members.slice(0, 24).map((m) => {
       const u = byId.get(m.userId);

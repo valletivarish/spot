@@ -2,8 +2,9 @@
 
 import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
-import { ArrowLeft, Loader2, MapPin, UsersRound, Check } from "lucide-react";
+import { ArrowLeft, Loader2, MapPin, UsersRound, Check, Repeat, CalendarDays, Clock } from "lucide-react";
 
+type Session = { id: string; title: string; when: string; venue: string; going: number; spotsLeft: number };
 type Detail = {
   id: string;
   name: string;
@@ -12,6 +13,8 @@ type Detail = {
   description: string;
   womenOnly: boolean;
   memberCount: number;
+  cadence: string;
+  sessions: Session[];
   joined: boolean;
   members: { id: string; name: string; role: string; photo: string }[];
 };
@@ -91,6 +94,47 @@ export default function GroupDetail() {
           "Join group"
         )}
       </button>
+
+      {(g.cadence || g.sessions.length > 0) && (
+        <section className="mt-6">
+          <h2 className="mb-2 text-[11px] font-bold uppercase tracking-[0.18em] text-ink-faint">Schedule</h2>
+          {g.cadence && (
+            <div className="mb-2.5 flex items-center gap-2 rounded-2xl bg-mint-soft px-3.5 py-2.5">
+              <Repeat size={15} className="shrink-0 text-mint-deep" />
+              <p className="text-[13px] font-bold text-mint-deep">Meets {g.cadence}</p>
+            </div>
+          )}
+          {g.sessions.length > 0 ? (
+            <div className="space-y-2">
+              {g.sessions.map((s) => (
+                <button
+                  key={s.id}
+                  onClick={() => router.push(`/meet/plans/${s.id}`)}
+                  className="press flex w-full items-center gap-3 rounded-2xl border border-line bg-surface p-3 text-left"
+                  style={{ boxShadow: "var(--shadow-card)" }}
+                >
+                  <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-surface-2 text-mint-deep">
+                    <CalendarDays size={20} />
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate font-display text-[15px] font-semibold text-ink">{s.title}</p>
+                    <p className="mt-0.5 flex items-center gap-1 truncate text-[12px] text-ink-soft">
+                      <Clock size={11} className="text-mint-deep" /> {s.when}
+                      {s.venue ? <span className="truncate text-ink-faint">{` · ${s.venue}`}</span> : null}
+                    </p>
+                  </div>
+                  <div className="shrink-0 text-right">
+                    <p className="tnum font-display text-lg font-semibold leading-none text-mint-deep">{s.spotsLeft}</p>
+                    <p className="text-[9px] font-semibold uppercase tracking-wide text-ink-faint">left</p>
+                  </div>
+                </button>
+              ))}
+            </div>
+          ) : (
+            <p className="rounded-2xl border border-line bg-surface px-3.5 py-3 text-[13px] text-ink-soft">No sessions in the next 4 weeks. Check back soon.</p>
+          )}
+        </section>
+      )}
 
       <h2 className="mb-2 mt-6 text-[11px] font-bold uppercase tracking-[0.18em] text-ink-faint">Members</h2>
       <div className="grid grid-cols-4 gap-3">
