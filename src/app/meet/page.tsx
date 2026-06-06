@@ -1,13 +1,13 @@
 "use client";
 
-import { useEffect, useState, useCallback, Fragment } from "react";
+import { useEffect, useState, useCallback } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
 import { Heart, MessageCircle, Loader2, Radio, ChevronRight, Send, Camera } from "lucide-react";
 import { LocationPill } from "@/components/LocationPill";
-import { SponsoredCard, type FeedAd } from "@/components/SponsoredCard";
-import { AdBanner } from "@/components/AdBanner";
+import type { FeedAd } from "@/components/SponsoredCard";
+import { AdCarousel } from "@/components/AdCarousel";
 
 type Post = {
   id: string;
@@ -92,10 +92,10 @@ export default function Home() {
         </div>
       </div>
 
-      {/* Top sponsored banner - visible without scrolling */}
+      {/* Priority ad carousel - auto-rotating, every advertiser gets a slot */}
       {ads.length > 0 && (
         <div className="mt-3">
-          <AdBanner ad={ads[0]} />
+          <AdCarousel ads={ads} />
         </div>
       )}
 
@@ -187,13 +187,9 @@ export default function Home() {
           </div>
         ) : (
           <div className="space-y-3">
-            {feed.map((p, idx) => {
-              // interleave a sponsored card every 3 posts, rotating through eligible ads
-              const slot = idx >= 2 && (idx - 2) % 3 === 0 ? Math.floor((idx - 2) / 3) : -1;
-              const adForSlot = slot >= 0 && ads.length > 0 ? ads[(slot + 1) % ads.length] : null;
-              return (
-              <Fragment key={p.id}>
+            {feed.map((p, idx) => (
               <motion.article
+                key={p.id}
                 initial={{ opacity: 0, y: 12 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.4, delay: Math.min(idx * 0.04, 0.3), ease: [0.16, 1, 0.3, 1] }}
@@ -222,10 +218,7 @@ export default function Home() {
                   </span>
                 </div>
               </motion.article>
-              {adForSlot && <SponsoredCard ad={adForSlot} />}
-              </Fragment>
-              );
-            })}
+            ))}
           </div>
         )}
       </section>
