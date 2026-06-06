@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
 import { Loader2, MapPin, Clock, Users, Repeat, CalendarDays } from "lucide-react";
 
@@ -19,6 +20,7 @@ type Plan = {
 };
 
 export default function Plans() {
+  const router = useRouter();
   const [plans, setPlans] = useState<Plan[] | null>(null);
 
   useEffect(() => {
@@ -54,6 +56,7 @@ export default function Plans() {
           {plans.map((p, idx) => (
             <motion.button
               key={p.id}
+              onClick={() => router.push(`/meet/plans/${p.id}`)}
               initial={{ opacity: 0, y: 14 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.45, delay: Math.min(idx * 0.05, 0.4), ease: [0.16, 1, 0.3, 1] }}

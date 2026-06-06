@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
 import { Loader2, MapPin, UsersRound, Check } from "lucide-react";
 
@@ -16,7 +17,18 @@ type Group = {
 };
 
 export default function Groups() {
+  const router = useRouter();
   const [groups, setGroups] = useState<Group[] | null>(null);
+
+  async function joinToggle(g: Group) {
+    const next = !g.joined;
+    setGroups((cur) => cur?.map((x) => (x.id === g.id ? { ...x, joined: next, memberCount: x.memberCount + (next ? 1 : -1) } : x)) ?? cur);
+    await fetch(`/api/meet/groups/${g.id}`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ action: next ? "join" : "leave" }),
+    }).catch(() => {});
+  }
 
   useEffect(() => {
     fetch("/api/meet/groups")
@@ -42,10 +54,11 @@ export default function Groups() {
         {groups.map((g, idx) => (
           <motion.div
             key={g.id}
+            onClick={() => router.push(`/meet/groups/${g.id}`)}
             initial={{ opacity: 0, y: 14 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.45, delay: Math.min(idx * 0.05, 0.4), ease: [0.16, 1, 0.3, 1] }}
-            className="rounded-3xl border border-line bg-surface p-4"
+            className="press cursor-pointer rounded-3xl border border-line bg-surface p-4"
             style={{ boxShadow: "var(--shadow-card)" }}
           >
             <div className="flex items-start gap-3">
@@ -66,6 +79,10 @@ export default function Groups() {
             </div>
             <p className="mt-2.5 line-clamp-2 text-[13px] leading-snug text-ink-soft">{g.description}</p>
             <button
+              onClick={(e) => {
+                e.stopPropagation();
+                joinToggle(g);
+              }}
               className={`press mt-3 w-full rounded-full py-2.5 text-[13px] font-bold ${
                 g.joined ? "bg-surface-2 text-ink-soft" : "bg-mint text-white"
               }`}

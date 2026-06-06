@@ -31,7 +31,7 @@ export async function GET() {
       const capacity = (a.capacity as number) ?? 0;
       return {
         id: String(a._id),
-        title: a.name as string,
+        title: a.title as string,
         category: pretty(a.category as string),
         neighborhood: (a.neighborhood as string) ?? "Nearby",
         venue: (a.venueName as string) ?? "",
