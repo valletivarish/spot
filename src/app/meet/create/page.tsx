@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, Loader2 } from "lucide-react";
 import { DEFAULT_CATEGORIES } from "@/lib/config";
+import { VenueInput } from "@/components/VenueInput";
 
 const SKILLS = ["all-levels", "beginner", "intermediate", "advanced"];
 const cats = (DEFAULT_CATEGORIES as { id: string; label: string }[]) ?? [];
@@ -14,6 +15,7 @@ export default function CreatePlan() {
   const [category, setCategory] = useState(cats[0]?.id ?? "cafe");
   const [startAt, setStartAt] = useState("");
   const [venueName, setVenue] = useState("");
+  const [coords, setCoords] = useState<{ lat: number; lng: number } | null>(null);
   const [capacity, setCapacity] = useState(8);
   const [skillLevel, setSkill] = useState("all-levels");
   const [womenOnly, setWomen] = useState(false);
@@ -28,7 +30,7 @@ export default function CreatePlan() {
       const r = await fetch("/api/meet/plans", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ title, category, startAt: new Date(startAt).toISOString(), venueName, capacity, skillLevel, womenOnly }),
+        body: JSON.stringify({ title, category, startAt: new Date(startAt).toISOString(), venueName, capacity, skillLevel, womenOnly, lat: coords?.lat, lng: coords?.lng }),
       });
       const d = await r.json();
       if (d.id) router.push(`/meet/plans/${d.id}`);
@@ -66,7 +68,18 @@ export default function CreatePlan() {
         </div>
         <div>
           <label className="mb-1.5 block text-[12px] font-bold uppercase tracking-wide text-ink-faint">Where</label>
-          <input value={venueName} onChange={(e) => setVenue(e.target.value)} placeholder="Play Arena, HSR" className={field} maxLength={120} />
+          <VenueInput
+            value={venueName}
+            onChange={(v) => {
+              setVenue(v);
+              setCoords(null);
+            }}
+            onPick={(p) => {
+              setVenue(p.name);
+              setCoords({ lat: p.lat, lng: p.lng });
+            }}
+            placeholder="Play Arena, HSR"
+          />
         </div>
         <div className="flex gap-3">
           <div className="flex-1">

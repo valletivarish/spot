@@ -9,6 +9,8 @@ import { LocationPill } from "@/components/LocationPill";
 import type { FeedAd } from "@/components/SponsoredCard";
 import { AdCarousel } from "@/components/AdCarousel";
 import { fileToResizedDataUrl } from "@/lib/img";
+import { LikeBurst } from "@/components/LikeBurst";
+import { VenueInput } from "@/components/VenueInput";
 
 type Poll = { options: string[]; counts: number[]; total: number; myVote: number | null };
 type Post = {
@@ -41,6 +43,7 @@ export default function Home() {
   const [pollOpts, setPollOpts] = useState<string[]>(["", ""]);
   const [venue, setVenue] = useState("");
   const [posting, setPosting] = useState(false);
+  const [burst, setBurst] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
   async function pickImage(e: React.ChangeEvent<HTMLInputElement>) {
@@ -66,6 +69,10 @@ export default function Home() {
   }, [load]);
 
   async function like(p: Post) {
+    if (!p.likedByMe) {
+      setBurst(p.id);
+      setTimeout(() => setBurst((b) => (b === p.id ? null : b)), 600);
+    }
     setFeed((cur) =>
       cur?.map((x) => (x.id === p.id ? { ...x, likedByMe: !x.likedByMe, likeCount: x.likeCount + (x.likedByMe ? -1 : 1) } : x)) ?? cur
     );
@@ -156,14 +163,8 @@ export default function Home() {
           </div>
         )}
         {mode === "checkin" && (
-          <div className="mt-2 flex items-center gap-2 rounded-xl border border-line-strong bg-surface-2 px-3 py-2">
-            <MapPin size={15} className="shrink-0 text-mint-deep" />
-            <input
-              value={venue}
-              onChange={(e) => setVenue(e.target.value.slice(0, 80))}
-              placeholder="Where are you? (venue or spot)"
-              className="w-full bg-transparent text-[14px] text-ink outline-none placeholder:text-ink-faint"
-            />
+          <div className="mt-2">
+            <VenueInput value={venue} onChange={setVenue} placeholder="Where are you? (venue or spot)" />
           </div>
         )}
         <input ref={fileRef} type="file" accept="image/*" onChange={pickImage} className="hidden" />
@@ -313,9 +314,14 @@ export default function Home() {
                   </div>
                 </div>
                 {p.venue && (
-                  <span className="mt-2.5 inline-flex items-center gap-1.5 rounded-full bg-mint-soft px-2.5 py-1 text-[12px] font-bold text-mint-deep">
+                  <a
+                    href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${p.venue} ${p.neighborhood}`)}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="press mt-2.5 inline-flex items-center gap-1.5 rounded-full bg-mint-soft px-2.5 py-1 text-[12px] font-bold text-mint-deep"
+                  >
                     <MapPin size={12} /> {p.venue}
-                  </span>
+                  </a>
                 )}
                 {p.text && <p className="mt-2.5 text-[15px] leading-relaxed text-ink">{p.text}</p>}
                 {p.image && <img src={p.image} alt="" className="mt-2.5 w-full rounded-2xl object-cover" />}
@@ -355,7 +361,12 @@ export default function Home() {
                 })()}
                 <div className="mt-3 flex items-center gap-5 text-ink-faint">
                   <button onClick={() => like(p)} className="press flex items-center gap-1.5 text-[13px] font-semibold">
-                    <Heart size={17} className={p.likedByMe ? "text-rose" : ""} fill={p.likedByMe ? "currentColor" : "none"} />
+                    <span className="relative grid place-items-center">
+                      {burst === p.id && <LikeBurst color="var(--rose)" />}
+                      <motion.span animate={burst === p.id ? { scale: [1, 1.35, 1] } : { scale: 1 }} transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}>
+                        <Heart size={17} className={p.likedByMe ? "text-rose" : ""} fill={p.likedByMe ? "currentColor" : "none"} />
+                      </motion.span>
+                    </span>
                     <span className={`tnum ${p.likedByMe ? "text-rose" : ""}`}>{p.likeCount}</span>
                   </button>
                   <span className="flex items-center gap-1.5 text-[13px] font-semibold">

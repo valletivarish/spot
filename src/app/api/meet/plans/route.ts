@@ -59,6 +59,10 @@ export async function POST(req: Request) {
   }
   const d = await getDb();
   const myId = String(me._id);
+  const lat = Number(b.lat);
+  const lng = Number(b.lng);
+  const location =
+    Number.isFinite(lat) && Number.isFinite(lng) ? { type: "Point", coordinates: [lng, lat] } : me.location ?? null;
   const doc = {
     title: String(b.title).trim().slice(0, 120),
     description: String(b.description ?? "").slice(0, 600),
@@ -67,7 +71,7 @@ export async function POST(req: Request) {
     venueName: String(b.venueName ?? "").slice(0, 120),
     neighborhood: me.neighborhood ?? "",
     city: me.city ?? "",
-    location: me.location ?? null,
+    location,
     startAt: new Date(b.startAt),
     durationMins: Number(b.durationMins) || 60,
     capacity: Math.min(50, Math.max(2, Number(b.capacity) || 8)),
