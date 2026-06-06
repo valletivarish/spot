@@ -34,10 +34,16 @@ export default function Entry() {
 
   useEffect(() => {
     fetch("/api/me/profile")
-      .then((r) => (r.ok ? r.json() : null))
+      .then((r) => {
+        if (!r.ok) {
+          router.replace("/welcome");
+          return null;
+        }
+        return r.json();
+      })
       .then((d) => d?.city && setCity(d.city))
       .catch(() => {});
-  }, []);
+  }, [router]);
 
   async function choose(mode: string, href: string) {
     try {

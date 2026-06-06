@@ -1,0 +1,26 @@
+import { NextResponse } from "next/server";
+import { ObjectId } from "mongodb";
+import { getDb } from "@/lib/db";
+import { getCurrentUser } from "@/lib/session";
+
+export async function POST(req: Request) {
+  const me = await getCurrentUser();
+  if (!me?._id) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  const b = await req.json().catch(() => ({}));
+  const name = String(b.name ?? "").trim();
+  if (!name) return NextResponse.json({ error: "name required" }, { status: 400 });
+  const interests: string[] = Array.isArray(b.interests) ? b.interests.slice(0, 12) : [];
+
+  const set: Record<string, unknown> = {
+    name: name.slice(0, 60),
+    interests,
+    skills: interests.map((c) => ({ category: c, level: "all-levels" })),
+    profileComplete: 100,
+  };
+  if (["female", "male", "nonbinary", "unspecified"].includes(b.gender)) set.gender = b.gender;
+  if (typeof b.age === "number" && b.age >= 18 && b.age <= 99) set.age = Math.round(b.age);
+
+  const d = await getDb();
+  await d.collection("users").updateOne({ _id: new ObjectId(String(me._id)) }, { $set: set });
+  return NextResponse.json({ ok: true });
+}
