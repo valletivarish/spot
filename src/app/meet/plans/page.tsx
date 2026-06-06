@@ -3,9 +3,10 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
-import { Loader2, MapPin, Clock, Users, Repeat, CalendarDays, Map as MapIcon, List } from "lucide-react";
+import { Loader2, MapPin, Clock, Users, Repeat, CalendarDays, Map as MapIcon, List, Building2 } from "lucide-react";
 import { SponsoredPlan } from "@/components/SponsoredPlan";
 import { PlansMap } from "@/components/PlansMap";
+import { Billboard3DMap } from "@/components/Billboard3DMap";
 
 type Plan = {
   id: string;
@@ -26,7 +27,7 @@ type Plan = {
 export default function Plans() {
   const router = useRouter();
   const [plans, setPlans] = useState<Plan[] | null>(null);
-  const [view, setView] = useState<"list" | "map">("list");
+  const [view, setView] = useState<"list" | "map" | "3d">("list");
 
   useEffect(() => {
     fetch("/api/meet/plans")
@@ -55,6 +56,7 @@ export default function Plans() {
           {([
             { k: "list", label: "List", Icon: List },
             { k: "map", label: "Map", Icon: MapIcon },
+            { k: "3d", label: "3D", Icon: Building2 },
           ] as const).map((t) => (
             <button
               key={t.k}
@@ -80,6 +82,10 @@ export default function Plans() {
       ) : view === "map" ? (
         <div className="mt-4">
           <PlansMap plans={plans} onPick={(id) => router.push(`/meet/plans/${id}`)} />
+        </div>
+      ) : view === "3d" ? (
+        <div className="mt-4">
+          <Billboard3DMap plans={plans} onPickPlan={(id) => router.push(`/meet/plans/${id}`)} />
         </div>
       ) : (
         <div className="mt-5 space-y-3">
