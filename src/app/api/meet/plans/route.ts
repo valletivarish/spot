@@ -46,3 +46,37 @@ export async function GET() {
 
   return NextResponse.json({ plans });
 }
+
+export async function POST(req: Request) {
+  const me = await getCurrentUser();
+  if (!me?._id) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  const b = await req.json().catch(() => ({}));
+  if (!b.title || !String(b.title).trim() || !b.startAt) {
+    return NextResponse.json({ error: "title and time required" }, { status: 400 });
+  }
+  const d = await getDb();
+  const myId = String(me._id);
+  const doc = {
+    title: String(b.title).trim().slice(0, 120),
+    description: String(b.description ?? "").slice(0, 600),
+    category: b.category ?? "cafe",
+    organizerId: myId,
+    venueName: String(b.venueName ?? "").slice(0, 120),
+    neighborhood: me.neighborhood ?? "",
+    city: me.city ?? "",
+    location: me.location ?? null,
+    startAt: new Date(b.startAt),
+    durationMins: Number(b.durationMins) || 60,
+    capacity: Math.min(50, Math.max(2, Number(b.capacity) || 8)),
+    skillLevel: b.skillLevel ?? "all-levels",
+    womenOnly: Boolean(b.womenOnly),
+    access: "public",
+    recurrence: "once",
+    rsvps: [{ userId: myId, status: "in", at: new Date() }],
+    status: "active",
+    createdAt: new Date(),
+    groupId: null,
+  };
+  const r = await d.collection("activities").insertOne(doc);
+  return NextResponse.json({ id: String(r.insertedId) });
+}

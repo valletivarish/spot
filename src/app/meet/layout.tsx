@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { Home, CalendarDays, Radio, UsersRound, MessageCircle, Users, ArrowLeftRight } from "lucide-react";
+import { Home, CalendarDays, Radio, UsersRound, MessageCircle, Users, ArrowLeftRight, Plus } from "lucide-react";
 
 const TABS = [
   { href: "/meet", label: "Home", Icon: Home },
@@ -45,6 +45,19 @@ export default function MeetLayout({ children }: { children: React.ReactNode }) 
       </header>
 
       <main className="flex-1 pb-24">{children}</main>
+
+      <div className="pointer-events-none fixed inset-x-0 bottom-[5.25rem] z-40 mx-auto max-w-[440px] px-4">
+        <div className="flex justify-end">
+          <Link
+            href="/meet/create"
+            aria-label="Start a plan"
+            className="press pointer-events-auto grid size-14 place-items-center rounded-full bg-mint text-white"
+            style={{ boxShadow: "var(--shadow-mint)" }}
+          >
+            <Plus size={26} />
+          </Link>
+        </div>
+      </div>
 
       <nav className="fixed inset-x-0 bottom-0 z-40 mx-auto max-w-[440px] px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2">
         <div className="flex items-center justify-between rounded-full border border-line bg-bg-2/90 px-2 py-2 backdrop-blur-xl" style={{ boxShadow: "var(--shadow-pop)" }}>
