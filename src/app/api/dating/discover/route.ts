@@ -29,7 +29,7 @@ export async function GET() {
 
   const d = await getDb();
   const passed = (me.passedIds ?? []).map((x) => String(x));
-  const blocked = ((me.blockedIds as string[]) ?? []).map((x) => String(x));
+  const blocked = (me.blockedIds ?? []).map((x) => String(x));
   const exclude = new Set([String(me._id), ...passed, ...blocked]);
 
   // Everyone in the city is a candidate; dating is a lens over the same people graph.

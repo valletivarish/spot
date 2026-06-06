@@ -18,7 +18,7 @@ export async function GET() {
   const myNbhd = me.neighborhood;
 
   const docs = await d.collection("users").find({}).limit(80).toArray();
-  const blocked = new Set(((me.blockedIds as string[]) ?? []).map(String));
+  const blocked = new Set((me.blockedIds ?? []).map((x) => String(x)));
 
   const people = docs
     .filter(

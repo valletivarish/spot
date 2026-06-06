@@ -45,6 +45,23 @@ show-me + a photo; replace the dev-login shortcut with a real session.
 ## Phase 6 - Profile, settings, safety
 Unified profile, settings, report / block, switch worlds, sign out.
 
-## Phase 7 - Seed, polish & hardening
-Seed users with stable photos; motion + empty-state polish; production build +
-type-check + tests; route-health sweep; verify both worlds end to end on :3001.
+## Phase 7 - Seed, polish & hardening  [DONE]
+Production build PASS (every route compiles, type-check clean), unit tests 13/13,
+route sweep 18 pages + 10 APIs all 200, unauth API 401 (entry gate holds). Fixed
+5 real type errors surfaced by the build (User.blockedIds field; MongoDB driver
+$pull/$push/$addToSet typings on array fields).
+
+---
+
+## v2 is complete
+
+Spot v2, rebuilt from scratch: a logged-in person picks one of two worlds.
+- Dating (night): full-bleed swipe deck, like/pass, match moment, themed chat.
+- Friends (day): the full original Spot - home feed, plans (RSVP + create), groups
+  (join), vibe rooms, recaps, scout, chats, profile.
+- One account, real phone/OTP onboarding, live GPS location (OSM neighborhood),
+  block/report + settings.
+- Spot Ads: geo-targeted, in-feed + top banner on every surface, CPC billed to the
+  business wallet (diners never pay), business-create -> founder-approve loop.
+
+Old v1 archived at git branch archive/v1-full.

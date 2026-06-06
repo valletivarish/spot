@@ -64,14 +64,14 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   const myId = String(me._id);
 
   if (action === "out") {
-    await d.collection("activities").updateOne({ _id: new ObjectId(id) }, { $pull: { rsvps: { userId: myId } } });
+    await d.collection("activities").updateOne({ _id: new ObjectId(id) }, { $pull: { rsvps: { userId: myId } } } as never);
     return NextResponse.json({ imIn: false });
   }
   // default: join
-  await d.collection("activities").updateOne({ _id: new ObjectId(id) }, { $pull: { rsvps: { userId: myId } } });
+  await d.collection("activities").updateOne({ _id: new ObjectId(id) }, { $pull: { rsvps: { userId: myId } } } as never);
   await d.collection("activities").updateOne(
     { _id: new ObjectId(id) },
-    { $push: { rsvps: { userId: myId, status: "in", at: new Date() } } }
+    { $push: { rsvps: { userId: myId, status: "in", at: new Date() } } } as never
   );
   return NextResponse.json({ imIn: true });
 }

@@ -60,6 +60,7 @@ export interface User {
   seeking?: "women" | "men" | "everyone";
   age?: number;
   passedIds?: Id[]; // people passed in dating discover (kept out of the stack)
+  blockedIds?: Id[]; // people this user blocked (hidden everywhere, both directions)
   createdAt: Date;
   profileComplete: number; // 0-100
 }

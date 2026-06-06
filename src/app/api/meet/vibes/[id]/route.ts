@@ -48,6 +48,6 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   const myId = String(me._id);
   const now = new Date();
   const r = await d.collection("vibeMessages").insertOne({ vibeId: id, fromId: myId, text: String(text).trim().slice(0, 600), createdAt: now });
-  await d.collection("vibes").updateOne({ _id: new ObjectId(id) }, { $addToSet: { participants: myId } });
+  await d.collection("vibes").updateOne({ _id: new ObjectId(id) }, { $addToSet: { participants: myId } } as never);
   return NextResponse.json({ id: String(r.insertedId) });
 }

@@ -15,7 +15,7 @@ export async function POST(req: Request) {
   const liked = ((post.likes as string[]) ?? []).includes(myId);
   await d.collection("posts").updateOne(
     { _id: new ObjectId(postId) },
-    liked ? { $pull: { likes: myId } } : { $addToSet: { likes: myId } }
+    (liked ? { $pull: { likes: myId } } : { $addToSet: { likes: myId } }) as never
   );
   return NextResponse.json({ liked: !liked });
 }

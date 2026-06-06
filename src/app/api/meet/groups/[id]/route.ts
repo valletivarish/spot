@@ -56,13 +56,13 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   const myId = String(me._id);
 
   if (action === "leave") {
-    await d.collection("groups").updateOne({ _id: new ObjectId(id) }, { $pull: { members: { userId: myId } } });
+    await d.collection("groups").updateOne({ _id: new ObjectId(id) }, { $pull: { members: { userId: myId } } } as never);
     return NextResponse.json({ joined: false });
   }
-  await d.collection("groups").updateOne({ _id: new ObjectId(id) }, { $pull: { members: { userId: myId } } });
+  await d.collection("groups").updateOne({ _id: new ObjectId(id) }, { $pull: { members: { userId: myId } } } as never);
   await d.collection("groups").updateOne(
     { _id: new ObjectId(id) },
-    { $push: { members: { userId: myId, role: "member", joinedAt: new Date(), attendance: 0 } } }
+    { $push: { members: { userId: myId, role: "member", joinedAt: new Date(), attendance: 0 } } } as never
   );
   return NextResponse.json({ joined: true });
 }
