@@ -1,0 +1,53 @@
+import { NextResponse } from "next/server";
+import { ObjectId } from "mongodb";
+import { getDb } from "@/lib/db";
+import { getCurrentUser } from "@/lib/session";
+import { portraitFor } from "@/lib/photos";
+
+export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
+  const me = await getCurrentUser();
+  if (!me?._id) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  const { id } = await params;
+  if (!ObjectId.isValid(id)) return NextResponse.json({ error: "bad id" }, { status: 400 });
+  const d = await getDb();
+  const vibe = await d.collection("vibes").findOne({ _id: new ObjectId(id) });
+  if (!vibe) return NextResponse.json({ error: "not found" }, { status: 404 });
+
+  const msgs = await d.collection("vibeMessages").find({ vibeId: id }).sort({ createdAt: 1 }).limit(200).toArray();
+  const ids = [...new Set(msgs.map((m) => String(m.fromId)))];
+  const users = await d.collection("users").find({ _id: { $in: ids.map((x) => new ObjectId(x)) } }).toArray();
+  const byId = new Map(users.map((u) => [String(u._id), u]));
+
+  return NextResponse.json({
+    meId: String(me._id),
+    title: vibe.title,
+    topic: vibe.topic ?? "",
+    neighborhood: vibe.neighborhood ?? "",
+    live: ((vibe.participants as string[]) ?? []).length,
+    messages: msgs.map((m) => {
+      const u = byId.get(String(m.fromId));
+      return {
+        id: String(m._id),
+        fromId: String(m.fromId),
+        name: u?.name ?? "Someone",
+        photo: portraitFor(u?.avatarSeed ?? String(m.fromId), u?.gender as string),
+        text: m.text,
+      };
+    }),
+  });
+}
+
+export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
+  const me = await getCurrentUser();
+  if (!me?._id) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  const { id } = await params;
+  if (!ObjectId.isValid(id)) return NextResponse.json({ error: "bad id" }, { status: 400 });
+  const { text } = await req.json().catch(() => ({}));
+  if (!text || !String(text).trim()) return NextResponse.json({ error: "empty" }, { status: 400 });
+  const d = await getDb();
+  const myId = String(me._id);
+  const now = new Date();
+  const r = await d.collection("vibeMessages").insertOne({ vibeId: id, fromId: myId, text: String(text).trim().slice(0, 600), createdAt: now });
+  await d.collection("vibes").updateOne({ _id: new ObjectId(id) }, { $addToSet: { participants: myId } });
+  return NextResponse.json({ id: String(r.insertedId) });
+}

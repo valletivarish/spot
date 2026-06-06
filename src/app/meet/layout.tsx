@@ -1,5 +1,70 @@
-// Friends = day. This subtree runs the light theme so it feels like a different
-// app from the Dating night.
+"use client";
+
+import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
+import { Home, CalendarDays, Radio, UsersRound, MessageCircle, Users, ArrowLeftRight } from "lucide-react";
+
+const TABS = [
+  { href: "/meet", label: "Home", Icon: Home },
+  { href: "/meet/plans", label: "Plans", Icon: CalendarDays },
+  { href: "/meet/vibes", label: "Vibes", Icon: Radio },
+  { href: "/meet/groups", label: "Groups", Icon: UsersRound },
+  { href: "/meet/chats", label: "Chats", Icon: MessageCircle },
+];
+
 export default function MeetLayout({ children }: { children: React.ReactNode }) {
-  return <div className="theme-day min-h-dvh bg-bg text-ink">{children}</div>;
+  const path = usePathname();
+  const router = useRouter();
+
+  async function toDating() {
+    try {
+      await fetch("/api/me/mode", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ mode: "dating" }),
+      });
+    } catch {}
+    router.push("/dating");
+  }
+
+  return (
+    <div className="theme-day relative z-10 flex min-h-dvh flex-col bg-bg text-ink">
+      <header className="sticky top-0 z-30 flex items-center justify-between border-b border-line bg-bg/85 px-4 py-2.5 backdrop-blur-xl pt-[max(0.625rem,env(safe-area-inset-top))]">
+        <div className="flex items-center gap-2">
+          <span className="grid size-7 place-items-center rounded-full bg-mint text-white">
+            <Users size={14} strokeWidth={2.5} />
+          </span>
+          <span className="font-display text-lg font-semibold tracking-tight text-ink">Friends</span>
+        </div>
+        <button
+          onClick={toDating}
+          className="press flex items-center gap-1.5 rounded-full border border-rose/40 bg-rose-soft px-3 py-1.5 text-xs font-bold text-rose"
+        >
+          <ArrowLeftRight size={13} /> Dating
+        </button>
+      </header>
+
+      <main className="flex-1 pb-24">{children}</main>
+
+      <nav className="fixed inset-x-0 bottom-0 z-40 mx-auto max-w-[440px] px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2">
+        <div className="flex items-center justify-between rounded-full border border-line bg-bg-2/90 px-2 py-2 backdrop-blur-xl" style={{ boxShadow: "var(--shadow-pop)" }}>
+          {TABS.map(({ href, label, Icon }) => {
+            const active = path === href;
+            return (
+              <Link
+                key={href}
+                href={href}
+                className={`flex flex-1 flex-col items-center gap-0.5 rounded-full py-1.5 text-[10px] font-semibold tracking-wide transition-colors ${
+                  active ? "text-mint" : "text-ink-faint"
+                }`}
+              >
+                <Icon size={20} strokeWidth={active ? 2.5 : 2} />
+                {label}
+              </Link>
+            );
+          })}
+        </div>
+      </nav>
+    </div>
+  );
 }
