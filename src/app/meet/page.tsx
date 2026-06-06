@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
 import { Heart, MessageCircle, Loader2, Radio, ChevronRight, Send } from "lucide-react";
+import { LocationPill } from "@/components/LocationPill";
 
 type Post = {
   id: string;
@@ -59,15 +60,19 @@ export default function Home() {
 
   return (
     <div className="px-4 pt-4">
+      <div className="mb-3">
+        <LocationPill />
+      </div>
+
       {/* Composer */}
-      <div className="rounded-3xl border border-line bg-surface p-3 transition-colors focus-within:border-mint-deep" style={{ boxShadow: "var(--shadow-card)" }}>
+      <div className="rounded-3xl border border-line bg-surface p-3" style={{ boxShadow: "var(--shadow-card)" }}>
         <textarea
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
           rows={2}
           maxLength={600}
           placeholder="What is happening near you?"
-          className="w-full resize-none bg-transparent px-1 pt-1 text-[15px] text-ink outline-none placeholder:text-ink-faint"
+          className="w-full resize-none border-0 bg-transparent px-1 pt-1 text-[15px] text-ink outline-none ring-0 focus:outline-none focus:ring-0 placeholder:text-ink-faint"
         />
         <div className="flex justify-end">
           <button
