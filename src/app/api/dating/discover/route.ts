@@ -71,6 +71,7 @@ export async function GET() {
         bio: (u.datingBio as string) || (u.bio as string) || "",
         photo: portraitFor(seed, u.gender as string),
         verified: Boolean(u.verification && u.verification !== "none"),
+        isNew: u.createdAt ? Date.now() - new Date(u.createdAt as string | Date).getTime() < 21 * 864e5 : false,
       };
     })
     .slice(0, 40);

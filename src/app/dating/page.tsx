@@ -3,7 +3,7 @@
 import { useState, useEffect, useCallback, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import { motion, useMotionValue, useTransform, animate, AnimatePresence, type PanInfo } from "framer-motion";
-import { Heart, X, BadgeCheck, MapPin, RotateCcw, Loader2, Sparkles } from "lucide-react";
+import { Heart, X, BadgeCheck, MapPin, RotateCcw, Loader2, Sparkles, ChevronUp, Star } from "lucide-react";
 import type { FeedAd } from "@/components/SponsoredCard";
 
 type Card = {
@@ -16,10 +16,82 @@ type Card = {
   bio: string;
   photo: string;
   verified: boolean;
+  isNew?: boolean;
   ad?: FeedAd;
 };
 
-function CardFace({ card, dim = false, onCta }: { card: Card; dim?: boolean; onCta?: (ad: FeedAd) => void }) {
+// A full Hinge-style profile: gallery + bio + prompts derived from real data.
+function ProfileSheet({ card, onClose, onPass, onLike }: { card: Card; onClose: () => void; onPass: () => void; onLike: () => void }) {
+  const photos = [card.photo, `https://picsum.photos/seed/${encodeURIComponent(card.id)}-a/640/800`, `https://picsum.photos/seed/${encodeURIComponent(card.id)}-b/640/800`];
+  const prompts: { q: string; a: string }[] = [];
+  if (card.bio) prompts.push({ q: "About me", a: card.bio });
+  if (card.interests.length) prompts.push({ q: "We will get along if you are into", a: card.interests.join(", ") });
+  prompts.push({ q: "You will find me around", a: card.neighborhood });
+  return (
+    <motion.div
+      initial={{ y: "100%" }}
+      animate={{ y: 0 }}
+      exit={{ y: "100%" }}
+      transition={{ type: "spring", stiffness: 320, damping: 34 }}
+      className="fixed inset-0 z-50 mx-auto max-w-[440px] overflow-y-auto bg-bg"
+    >
+      <header className="sticky top-0 z-10 flex items-center gap-3 bg-bg/85 px-4 py-3 backdrop-blur-xl pt-[max(0.75rem,env(safe-area-inset-top))]">
+        <button onClick={onClose} className="press grid size-9 place-items-center rounded-full bg-surface text-ink-soft">
+          <ChevronUp size={20} className="rotate-180" />
+        </button>
+        <p className="font-display text-lg font-semibold text-ink">{card.name}</p>
+      </header>
+
+      <div className="space-y-3 px-4 pb-32 pt-1">
+        <div className="relative overflow-hidden rounded-[var(--radius-card)]">
+          <img src={photos[0]} alt={card.name} className="aspect-[4/5] w-full object-cover" />
+          <div className="photo-scrim absolute inset-0" />
+          <div className="absolute inset-x-0 bottom-0 flex items-end gap-2 p-5">
+            <h2 className="font-display text-3xl font-normal leading-none text-white">{card.name}</h2>
+            <span className="tnum pb-0.5 text-2xl font-light text-white/90">{card.age}</span>
+            {card.verified && <BadgeCheck size={20} className="mb-1 text-rose" fill="currentColor" />}
+          </div>
+        </div>
+        <p className="flex items-center gap-1.5 px-1 text-sm text-ink-soft">
+          <MapPin size={15} className="text-rose" /> {card.neighborhood}
+          {card.distanceKm != null && <span className="tnum text-ink-faint">{` · ${card.distanceKm} km away`}</span>}
+        </p>
+
+        {prompts.map((p, idx) => (
+          <div key={p.q} className="rounded-3xl border border-line bg-surface p-4">
+            <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-ink-faint">{p.q}</p>
+            <p className="mt-1.5 text-[17px] leading-snug text-ink">{p.a}</p>
+            {idx === 0 && photos[1] && <img src={photos[1]} alt="" className="mt-3 aspect-[4/5] w-full rounded-2xl object-cover" />}
+          </div>
+        ))}
+
+        {card.interests.length > 0 && (
+          <div className="rounded-3xl border border-line bg-surface p-4">
+            <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-ink-faint">Into</p>
+            <div className="mt-2.5 flex flex-wrap gap-2">
+              {card.interests.map((t) => (
+                <span key={t} className="rounded-full bg-rose-soft px-3 py-1.5 text-[13px] font-semibold text-rose">{t}</span>
+              ))}
+            </div>
+          </div>
+        )}
+
+        <img src={photos[2]} alt="" className="aspect-[4/5] w-full rounded-[var(--radius-card)] object-cover" />
+      </div>
+
+      <div className="fixed inset-x-0 bottom-0 mx-auto flex max-w-[440px] items-center justify-center gap-6 bg-gradient-to-t from-bg via-bg/90 to-transparent px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-6">
+        <button onClick={onPass} className="press grid size-[58px] place-items-center rounded-full border border-line-strong bg-surface text-ink-soft" style={{ boxShadow: "var(--shadow-pop)" }} aria-label="Pass">
+          <X size={26} strokeWidth={2.5} />
+        </button>
+        <button onClick={onLike} className="press grid size-[72px] place-items-center rounded-full bg-rose text-white" style={{ boxShadow: "var(--shadow-rose)" }} aria-label="Like">
+          <Heart size={32} fill="currentColor" />
+        </button>
+      </div>
+    </motion.div>
+  );
+}
+
+function CardFace({ card, dim = false, onCta, onInfo }: { card: Card; dim?: boolean; onCta?: (ad: FeedAd) => void; onInfo?: (card: Card) => void }) {
   if (card.ad) {
     const ad = card.ad;
     return (
@@ -49,6 +121,18 @@ function CardFace({ card, dim = false, onCta }: { card: Card; dim?: boolean; onC
       <img src={card.photo} alt={card.name} className="h-full w-full object-cover" draggable={false} />
       <div className="photo-scrim absolute inset-0" />
       {dim && <div className="absolute inset-0 bg-bg/40" />}
+      {card.isNew && (
+        <span className="absolute left-5 top-5 rounded-full bg-rose px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.14em] text-white">New here</span>
+      )}
+      {onInfo && (
+        <button
+          onClick={(e) => { e.stopPropagation(); onInfo(card); }}
+          className="press absolute right-4 top-4 grid size-9 place-items-center rounded-full bg-bg/45 text-white backdrop-blur"
+          aria-label="View profile"
+        >
+          <ChevronUp size={18} />
+        </button>
+      )}
       <div className="absolute inset-x-0 bottom-0 p-5">
         <div className="flex items-end gap-2">
           <h2 className="font-display text-[2rem] font-normal leading-none text-white">{card.name}</h2>
@@ -81,6 +165,8 @@ export default function DatingDiscover() {
   const [match, setMatch] = useState<{ id: string; name: string; photo: string } | null>(null);
   const [myPhoto, setMyPhoto] = useState("");
   const [ad, setAd] = useState<FeedAd | null>(null);
+  const [detailOpen, setDetailOpen] = useState(false);
+  const [likedMe, setLikedMe] = useState(0);
   const router = useRouter();
 
   async function openMatchChat(targetId: string) {
@@ -110,6 +196,10 @@ export default function DatingDiscover() {
     fetch("/api/me/profile")
       .then((r) => r.json())
       .then((d) => setMyPhoto(d.photo ?? ""))
+      .catch(() => {});
+    fetch("/api/dating/matches")
+      .then((r) => r.json())
+      .then((d) => setLikedMe(d.likedMeCount ?? 0))
       .catch(() => {});
     fetch("/api/ads/feed")
       .then((r) => r.json())
@@ -209,7 +299,13 @@ export default function DatingDiscover() {
           </span>
           <h1 className="font-display text-2xl font-semibold tracking-tight text-ink">Discover</h1>
         </div>
-        <span className="text-[11px] font-medium uppercase tracking-[0.18em] text-ink-faint">people near you</span>
+        {likedMe > 0 ? (
+          <button onClick={() => router.push("/dating/matches")} className="press flex items-center gap-1.5 rounded-full bg-rose-soft px-3 py-1.5 text-[12px] font-bold text-rose">
+            <Heart size={12} fill="currentColor" /> {likedMe} like{likedMe === 1 ? "" : "s"} you
+          </button>
+        ) : (
+          <span className="text-[11px] font-medium uppercase tracking-[0.18em] text-ink-faint">people near you</span>
+        )}
       </header>
 
       <div className="relative mx-auto h-[calc(100dvh-16rem)] max-h-[600px] w-full max-w-[400px]">
@@ -257,7 +353,7 @@ export default function DatingDiscover() {
               animate={{ scale: 1, y: 0, opacity: 1 }}
               transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1] }}
             >
-              <CardFace card={top} onCta={openAd} />
+              <CardFace card={top} onCta={openAd} onInfo={() => setDetailOpen(true)} />
               {!top.ad && (
                 <>
                   <motion.div style={{ opacity: likeOp }} className="pointer-events-none absolute inset-0 rounded-[var(--radius-card)] bg-mint/25" />
@@ -319,8 +415,29 @@ export default function DatingDiscover() {
           >
             <Heart size={32} fill="currentColor" />
           </motion.button>
+          <motion.button
+            onClick={() => fling(top, "like")}
+            whileTap={{ scale: 0.82 }}
+            transition={{ type: "spring", stiffness: 500, damping: 18 }}
+            className="grid size-[46px] place-items-center rounded-full border border-line-strong bg-surface text-ember"
+            style={{ boxShadow: "var(--shadow-pop)" }}
+            aria-label="Super like"
+          >
+            <Star size={20} fill="currentColor" />
+          </motion.button>
         </div>
       )}
+
+      <AnimatePresence>
+        {detailOpen && top && !top.ad && (
+          <ProfileSheet
+            card={top}
+            onClose={() => setDetailOpen(false)}
+            onPass={() => { setDetailOpen(false); fling(top, "pass"); }}
+            onLike={() => { setDetailOpen(false); fling(top, "like"); }}
+          />
+        )}
+      </AnimatePresence>
 
       <AnimatePresence>
         {match && (
