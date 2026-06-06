@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { Home, CalendarDays, Radio, UsersRound, MessageCircle, Users, ArrowLeftRight, Plus } from "lucide-react";
+import { Home, CalendarDays, Radio, UsersRound, MessageCircle, Users, ArrowLeftRight, Plus, Sparkles } from "lucide-react";
 
 const TABS = [
   { href: "/meet", label: "Home", Icon: Home },
@@ -46,12 +46,17 @@ export default function MeetLayout({ children }: { children: React.ReactNode }) 
           )}
           <span className="font-display text-lg font-semibold tracking-tight text-ink">Friends</span>
         </Link>
-        <button
-          onClick={toDating}
-          className="press flex items-center gap-1.5 rounded-full border border-rose/40 bg-rose-soft px-3 py-1.5 text-xs font-bold text-rose"
-        >
-          <ArrowLeftRight size={13} /> Dating
-        </button>
+        <div className="flex items-center gap-2">
+          <Link href="/meet/scout" aria-label="Scout" className="press grid size-9 place-items-center rounded-full border border-line bg-surface text-mint-deep">
+            <Sparkles size={17} />
+          </Link>
+          <button
+            onClick={toDating}
+            className="press flex items-center gap-1.5 rounded-full border border-rose/40 bg-rose-soft px-3 py-1.5 text-xs font-bold text-rose"
+          >
+            <ArrowLeftRight size={13} /> Dating
+          </button>
+        </div>
       </header>
 
       <main className="flex-1 pb-24">{children}</main>
