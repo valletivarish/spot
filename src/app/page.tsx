@@ -4,7 +4,6 @@ import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
 import { Heart, Users, ArrowUpRight } from "lucide-react";
-import { portraitFor } from "@/lib/photos";
 
 const SIDES = [
   {
@@ -13,7 +12,7 @@ const SIDES = [
     kicker: "Dating",
     title: "Meet someone",
     line: "One profile at a time. People near you, worth the evening.",
-    photo: portraitFor("entry-dating-muse", "female"),
+    photo: "https://images.unsplash.com/photo-1516589178581-6cd7833ae3b2?w=900&q=80",
     Icon: Heart,
     accent: "rose",
   },
@@ -23,7 +22,7 @@ const SIDES = [
     kicker: "Friends",
     title: "Find your people",
     line: "Plans, groups and new faces around your neighborhood.",
-    photo: portraitFor("entry-friends-crew", "male"),
+    photo: "https://images.unsplash.com/photo-1511632765486-a01980e01a18?w=900&q=80",
     Icon: Users,
     accent: "mint",
   },
@@ -112,7 +111,7 @@ export default function Entry() {
               />
               <div className="photo-scrim absolute inset-0" />
               <div
-                className="absolute inset-0 mix-blend-soft-light opacity-70"
+                className="absolute inset-0 mix-blend-soft-light opacity-40"
                 style={{ background: isRose ? "var(--rose)" : "var(--mint)" }}
               />
               <div
