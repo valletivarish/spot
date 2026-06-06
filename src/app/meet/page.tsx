@@ -1,11 +1,12 @@
 "use client";
 
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState, useCallback, Fragment } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
-import { Heart, MessageCircle, Loader2, Radio, ChevronRight, Send } from "lucide-react";
+import { Heart, MessageCircle, Loader2, Radio, ChevronRight, Send, Camera } from "lucide-react";
 import { LocationPill } from "@/components/LocationPill";
+import { SponsoredCard, type FeedAd } from "@/components/SponsoredCard";
 
 type Post = {
   id: string;
@@ -19,12 +20,15 @@ type Post = {
 };
 type Vibe = { id: string; title: string; topic: string; neighborhood: string; live: number };
 type Person = { id: string; name: string; photo: string; sameArea: boolean };
+type Recap = { id: string; caption: string; neighborhood: string; photo: string; likes: number; author: { name: string; photo: string } };
 
 export default function Home() {
   const router = useRouter();
   const [feed, setFeed] = useState<Post[] | null>(null);
   const [vibes, setVibes] = useState<Vibe[]>([]);
   const [people, setPeople] = useState<Person[]>([]);
+  const [recaps, setRecaps] = useState<Recap[]>([]);
+  const [ad, setAd] = useState<FeedAd | null>(null);
   const [draft, setDraft] = useState("");
   const [posting, setPosting] = useState(false);
 
@@ -36,6 +40,8 @@ export default function Home() {
     load();
     fetch("/api/meet/vibes").then((r) => r.json()).then((d) => setVibes(d.vibes ?? [])).catch(() => {});
     fetch("/api/meet/people").then((r) => r.json()).then((d) => setPeople(d.people ?? [])).catch(() => {});
+    fetch("/api/meet/recaps").then((r) => r.json()).then((d) => setRecaps(d.recaps ?? [])).catch(() => {});
+    fetch("/api/ads/feed").then((r) => r.json()).then((d) => setAd(d.ad ?? null)).catch(() => {});
   }, [load]);
 
   async function like(p: Post) {
@@ -139,6 +145,31 @@ export default function Home() {
         </section>
       )}
 
+      {/* Moments (recaps) */}
+      {recaps.length > 0 && (
+        <section className="mt-5">
+          <h2 className="mb-2 flex items-center gap-1.5 font-display text-base font-semibold text-ink">
+            <Camera size={15} className="text-mint-deep" /> Moments
+          </h2>
+          <div className="no-bar -mx-4 flex gap-2.5 overflow-x-auto px-4 pb-1">
+            {recaps.map((r) => (
+              <div key={r.id} className="w-40 shrink-0 overflow-hidden rounded-2xl border border-line bg-surface" style={{ boxShadow: "var(--shadow-card)" }}>
+                <div className="relative h-40">
+                  <img src={r.photo} alt="" className="h-full w-full object-cover" />
+                  <div className="photo-scrim absolute inset-0" />
+                  <p className="absolute inset-x-0 bottom-0 line-clamp-2 p-2.5 text-[12px] font-semibold text-white">{r.caption}</p>
+                </div>
+                <div className="flex items-center gap-1.5 p-2">
+                  <img src={r.author.photo} alt="" className="size-5 rounded-full object-cover" />
+                  <span className="truncate text-[11px] text-ink-soft">{r.author.name}</span>
+                  <span className="ml-auto flex items-center gap-0.5 text-[11px] text-ink-faint"><Heart size={11} /> {r.likes}</span>
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
       {/* Feed */}
       <section className="mt-5">
         <h2 className="mb-2 font-display text-base font-semibold text-ink">Your neighborhood</h2>
@@ -149,8 +180,8 @@ export default function Home() {
         ) : (
           <div className="space-y-3">
             {feed.map((p, idx) => (
+              <Fragment key={p.id}>
               <motion.article
-                key={p.id}
                 initial={{ opacity: 0, y: 12 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.4, delay: Math.min(idx * 0.04, 0.3), ease: [0.16, 1, 0.3, 1] }}
@@ -179,6 +210,8 @@ export default function Home() {
                   </span>
                 </div>
               </motion.article>
+              {idx === 1 && ad && <SponsoredCard ad={ad} />}
+              </Fragment>
             ))}
           </div>
         )}
