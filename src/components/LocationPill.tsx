@@ -22,11 +22,9 @@ export function LocationPill() {
         async (pos) => {
           try {
             const { latitude, longitude } = pos.coords;
-            const g = await fetch(
-              `https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${latitude}&longitude=${longitude}&localityLanguage=en`
-            ).then((r) => r.json());
-            const neighborhood = g.locality || g.city || g.principalSubdivision || "Nearby";
-            const city = g.city || g.principalSubdivision || "";
+            const g = await fetch(`/api/geocode?lat=${latitude}&lng=${longitude}`).then((r) => r.json());
+            const neighborhood = g.neighborhood || "Nearby";
+            const city = g.city || "";
             await fetch("/api/me/location", {
               method: "POST",
               headers: { "content-type": "application/json" },
