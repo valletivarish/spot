@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
 import { Loader2, MapPin, Clock, Users, Repeat, CalendarDays } from "lucide-react";
+import { TopAd } from "@/components/TopAd";
 
 type Plan = {
   id: string;
@@ -42,6 +43,8 @@ export default function Plans() {
     <div className="px-4 pt-4">
       <h1 className="font-display text-[1.9rem] font-light leading-tight tracking-tight text-ink">Plans this week</h1>
       <p className="mt-1.5 text-sm text-ink-soft">Real things happening near you. Jump in.</p>
+      <div className="mt-4" />
+      <TopAd />
 
       {plans.length === 0 ? (
         <div className="mt-10 grid place-items-center rounded-3xl border border-line bg-surface py-16 text-center">

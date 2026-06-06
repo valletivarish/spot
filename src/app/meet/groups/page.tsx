@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
 import { Loader2, MapPin, UsersRound, Check } from "lucide-react";
+import { TopAd } from "@/components/TopAd";
 
 type Group = {
   id: string;
@@ -49,6 +50,8 @@ export default function Groups() {
     <div className="px-4 pt-4">
       <h1 className="font-display text-[1.9rem] font-light leading-tight tracking-tight text-ink">Groups near you</h1>
       <p className="mt-1.5 text-sm text-ink-soft">Recurring crews that meet every week. Find your regulars.</p>
+      <div className="mt-4" />
+      <TopAd />
 
       <div className="mt-5 space-y-3">
         {groups.map((g, idx) => (

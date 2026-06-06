@@ -4,6 +4,8 @@ import { useState, useEffect, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import { motion, useMotionValue, useTransform, animate, AnimatePresence, type PanInfo } from "framer-motion";
 import { Heart, X, BadgeCheck, MapPin, RotateCcw, Loader2, Sparkles } from "lucide-react";
+import { AdBanner } from "@/components/AdBanner";
+import type { FeedAd } from "@/components/SponsoredCard";
 
 type Card = {
   id: string;
@@ -54,6 +56,7 @@ export default function DatingDiscover() {
   const [i, setI] = useState(0);
   const [match, setMatch] = useState<{ id: string; name: string; photo: string } | null>(null);
   const [myPhoto, setMyPhoto] = useState("");
+  const [ad, setAd] = useState<FeedAd | null>(null);
   const router = useRouter();
 
   async function openMatchChat(targetId: string) {
@@ -83,6 +86,13 @@ export default function DatingDiscover() {
     fetch("/api/me/profile")
       .then((r) => r.json())
       .then((d) => setMyPhoto(d.photo ?? ""))
+      .catch(() => {});
+    fetch("/api/ads/feed")
+      .then((r) => r.json())
+      .then((d) => {
+        const l: FeedAd[] = d.ads ?? [];
+        if (l.length) setAd(l[Math.floor(Math.random() * l.length)]);
+      })
       .catch(() => {});
   }, []);
 
@@ -149,7 +159,13 @@ export default function DatingDiscover() {
         <span className="text-[11px] font-medium uppercase tracking-[0.18em] text-ink-faint">people near you</span>
       </header>
 
-      <div className="relative mx-auto h-[calc(100dvh-16rem)] max-h-[600px] w-full max-w-[400px]">
+      {ad && (
+        <div className="mx-auto mb-2 w-full max-w-[400px]">
+          <AdBanner ad={ad} accent="rose" />
+        </div>
+      )}
+
+      <div className="relative mx-auto h-[calc(100dvh-19rem)] max-h-[560px] w-full max-w-[400px]">
         {done ? (
           <div className="absolute inset-0 grid place-items-center rounded-[var(--radius-card)] border border-line bg-surface text-center">
             <div className="px-8">
