@@ -20,13 +20,8 @@ type Card = {
   ad?: FeedAd;
 };
 
-// A full Hinge-style profile: gallery + bio + prompts derived from real data.
+// A full Hinge-style profile: real portrait + prompt cards derived from real data (no stock filler).
 function ProfileSheet({ card, onClose, onPass, onLike }: { card: Card; onClose: () => void; onPass: () => void; onLike: () => void }) {
-  const photos = [card.photo, `https://picsum.photos/seed/${encodeURIComponent(card.id)}-a/640/800`, `https://picsum.photos/seed/${encodeURIComponent(card.id)}-b/640/800`];
-  const prompts: { q: string; a: string }[] = [];
-  if (card.bio) prompts.push({ q: "About me", a: card.bio });
-  if (card.interests.length) prompts.push({ q: "We will get along if you are into", a: card.interests.join(", ") });
-  prompts.push({ q: "You will find me around", a: card.neighborhood });
   return (
     <motion.div
       initial={{ y: "100%" }}
@@ -44,8 +39,11 @@ function ProfileSheet({ card, onClose, onPass, onLike }: { card: Card; onClose: 
 
       <div className="space-y-3 px-4 pb-32 pt-1">
         <div className="relative overflow-hidden rounded-[var(--radius-card)]">
-          <img src={photos[0]} alt={card.name} className="aspect-[4/5] w-full object-cover" />
+          <img src={card.photo} alt={card.name} className="aspect-[4/5] w-full object-cover" />
           <div className="photo-scrim absolute inset-0" />
+          {card.isNew && (
+            <span className="absolute left-4 top-4 rounded-full bg-rose px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.14em] text-white">New here</span>
+          )}
           <div className="absolute inset-x-0 bottom-0 flex items-end gap-2 p-5">
             <h2 className="font-display text-3xl font-normal leading-none text-white">{card.name}</h2>
             <span className="tnum pb-0.5 text-2xl font-light text-white/90">{card.age}</span>
@@ -57,13 +55,12 @@ function ProfileSheet({ card, onClose, onPass, onLike }: { card: Card; onClose: 
           {card.distanceKm != null && <span className="tnum text-ink-faint">{` · ${card.distanceKm} km away`}</span>}
         </p>
 
-        {prompts.map((p, idx) => (
-          <div key={p.q} className="rounded-3xl border border-line bg-surface p-4">
-            <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-ink-faint">{p.q}</p>
-            <p className="mt-1.5 text-[17px] leading-snug text-ink">{p.a}</p>
-            {idx === 0 && photos[1] && <img src={photos[1]} alt="" className="mt-3 aspect-[4/5] w-full rounded-2xl object-cover" />}
+        {card.bio && (
+          <div className="rounded-3xl border border-line bg-surface p-4">
+            <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-ink-faint">About me</p>
+            <p className="mt-1.5 text-[17px] leading-snug text-ink">{card.bio}</p>
           </div>
-        ))}
+        )}
 
         {card.interests.length > 0 && (
           <div className="rounded-3xl border border-line bg-surface p-4">
@@ -76,7 +73,12 @@ function ProfileSheet({ card, onClose, onPass, onLike }: { card: Card; onClose: 
           </div>
         )}
 
-        <img src={photos[2]} alt="" className="aspect-[4/5] w-full rounded-[var(--radius-card)] object-cover" />
+        <div className="rounded-3xl border border-line bg-surface p-4">
+          <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-ink-faint">You will find me around</p>
+          <p className="mt-1.5 flex items-center gap-1.5 text-[17px] leading-snug text-ink">
+            <MapPin size={16} className="text-rose" /> {card.neighborhood}
+          </p>
+        </div>
       </div>
 
       <div className="fixed inset-x-0 bottom-0 mx-auto flex max-w-[440px] items-center justify-center gap-6 bg-gradient-to-t from-bg via-bg/90 to-transparent px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-6">

@@ -3,8 +3,9 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
-import { Loader2, MapPin, UsersRound, Check } from "lucide-react";
+import { Loader2, MapPin, UsersRound, Check, Trophy, Footprints, Bike, Mountain, Dumbbell, Coffee, BookOpen, Gamepad2, Music } from "lucide-react";
 import { TopAd } from "@/components/TopAd";
+import { portraitFor } from "@/lib/photos";
 
 type Group = {
   id: string;
@@ -16,6 +17,20 @@ type Group = {
   joined: boolean;
   womenOnly: boolean;
 };
+
+function catIcon(cat: string) {
+  const s = cat.toLowerCase();
+  if (/crick|badmin|tennis|squash|footb|soccer|turf|sport|play/.test(s)) return Trophy;
+  if (/run|jog|marathon/.test(s)) return Footprints;
+  if (/cycl|bike|ride/.test(s)) return Bike;
+  if (/trek|hik|trail|outdoor/.test(s)) return Mountain;
+  if (/gym|fitness|yoga|lift/.test(s)) return Dumbbell;
+  if (/coffee|cafe|food|brunch/.test(s)) return Coffee;
+  if (/study|book|exam|read/.test(s)) return BookOpen;
+  if (/game|gaming|board|chess/.test(s)) return Gamepad2;
+  if (/music|jam|band/.test(s)) return Music;
+  return UsersRound;
+}
 
 export default function Groups() {
   const router = useRouter();
@@ -65,9 +80,14 @@ export default function Groups() {
             style={{ boxShadow: "var(--shadow-card)" }}
           >
             <div className="flex items-start gap-3">
-              <span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-mint-soft text-mint-deep">
-                <UsersRound size={22} />
-              </span>
+              {(() => {
+                const Icon = catIcon(g.category);
+                return (
+                  <span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-mint-soft text-mint-deep">
+                    <Icon size={22} />
+                  </span>
+                );
+              })()}
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-1.5">
                   <span className="rounded-full bg-surface-2 px-2 py-0.5 text-[10px] font-semibold text-ink-soft">{g.category}</span>
@@ -76,11 +96,20 @@ export default function Groups() {
                 <h3 className="mt-1.5 font-display text-base font-semibold leading-tight text-ink">{g.name}</h3>
                 <p className="mt-0.5 flex items-center gap-1.5 text-[12px] text-ink-soft">
                   <MapPin size={12} className="text-mint-deep" /> {g.neighborhood}
-                  <span className="text-ink-faint">{`· ${g.memberCount} members`}</span>
                 </p>
               </div>
             </div>
             <p className="mt-2.5 line-clamp-2 text-[13px] leading-snug text-ink-soft">{g.description}</p>
+            <div className="mt-3 flex items-center gap-2">
+              <div className="flex -space-x-2">
+                {Array.from({ length: Math.min(4, g.memberCount) }, (_, k) => (
+                  <img key={k} src={portraitFor(`${g.id}-m${k}`)} alt="" className="size-6 rounded-full border-2 border-surface object-cover" />
+                ))}
+              </div>
+              <span className="text-[12px] text-ink-soft">
+                <span className="tnum font-bold text-ink">{g.memberCount}</span> members
+              </span>
+            </div>
             <button
               onClick={(e) => {
                 e.stopPropagation();
