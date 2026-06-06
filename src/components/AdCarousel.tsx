@@ -10,15 +10,21 @@ import type { FeedAd } from "./SponsoredCard";
 export function AdCarousel({ ads, accent = "mint" }: { ads: FeedAd[]; accent?: "mint" | "rose" }) {
   const router = useRouter();
   const trackRef = useRef<HTMLDivElement>(null);
+  const pauseUntil = useRef(0); // auto-play paused while/after the user interacts
+  const progUntil = useRef(0); // window where scroll events are our own (not the user's)
   const [idx, setIdx] = useState(0);
 
   useEffect(() => {
     if (ads.length <= 1) return;
     const t = setInterval(() => {
+      if (Date.now() < pauseUntil.current) return; // user is swiping, leave it alone
       setIdx((i) => {
         const next = (i + 1) % ads.length;
         const el = trackRef.current;
-        if (el) el.scrollTo({ left: next * el.clientWidth, behavior: "smooth" });
+        if (el) {
+          progUntil.current = Date.now() + 700;
+          el.scrollTo({ left: next * el.clientWidth, behavior: "smooth" });
+        }
         return next;
       });
     }, 4500);
@@ -27,7 +33,9 @@ export function AdCarousel({ ads, accent = "mint" }: { ads: FeedAd[]; accent?: "
 
   function onScroll() {
     const el = trackRef.current;
-    if (el) setIdx(Math.round(el.scrollLeft / el.clientWidth));
+    if (!el) return;
+    if (Date.now() > progUntil.current) pauseUntil.current = Date.now() + 5000; // a real user scroll
+    setIdx(Math.round(el.scrollLeft / el.clientWidth));
   }
 
   async function go(ad: FeedAd) {
@@ -47,7 +55,12 @@ export function AdCarousel({ ads, accent = "mint" }: { ads: FeedAd[]; accent?: "
 
   return (
     <div>
-      <div ref={trackRef} onScroll={onScroll} className="no-bar flex snap-x snap-mandatory overflow-x-auto">
+      <div
+        ref={trackRef}
+        onScroll={onScroll}
+        onPointerDown={() => (pauseUntil.current = Date.now() + 6000)}
+        className="no-bar flex snap-x snap-mandatory overflow-x-auto"
+      >
         {ads.map((ad) => (
           <div key={ad.id} className="w-full shrink-0 snap-center px-px">
             <button onClick={() => go(ad)} className="press block w-full overflow-hidden rounded-2xl border border-line bg-surface text-left" style={{ boxShadow: "var(--shadow-card)" }}>

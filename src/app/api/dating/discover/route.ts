@@ -28,9 +28,9 @@ export async function GET() {
   if (!me?._id) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
 
   const d = await getDb();
-  const passed = (me.passedIds ?? []).map((x) => String(x));
-  const blocked = (me.blockedIds ?? []).map((x) => String(x));
-  const exclude = new Set([String(me._id), ...passed, ...blocked]);
+  const passedSet = new Set((me.passedIds ?? []).map((x) => String(x)));
+  const blockedSet = new Set((me.blockedIds ?? []).map((x) => String(x)));
+  const myId = String(me._id);
 
   // Everyone in the city is a candidate; dating is a lens over the same people graph.
   const seeking = me.seeking;
@@ -45,8 +45,17 @@ export async function GET() {
 
   const myLoc = (me.location as { lat: number; lng: number } | undefined) ?? undefined;
 
-  const cards = rawDocs
-    .filter((u) => !exclude.has(String(u._id)) && !((u.blockedIds as string[]) ?? []).map(String).includes(String(me._id)))
+  const eligibleAll = rawDocs.filter(
+    (u) =>
+      String(u._id) !== myId &&
+      !blockedSet.has(String(u._id)) &&
+      !((u.blockedIds as string[]) ?? []).map(String).includes(myId)
+  );
+  // Recycle: once most people are passed, show them again instead of dead-ending.
+  const fresh = eligibleAll.filter((u) => !passedSet.has(String(u._id)));
+  const pool = fresh.length >= 6 ? fresh : eligibleAll;
+
+  const cards = pool
     .map((u) => {
       const seed: string = u.avatarSeed ?? String(u._id);
       const age: number = typeof u.age === "number" ? u.age : 22 + (hashString(seed) % 13);

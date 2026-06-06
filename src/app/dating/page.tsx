@@ -282,7 +282,23 @@ export default function DatingDiscover() {
       </div>
 
       {!done && (
-        <div className="flex items-center justify-center gap-6 py-5">
+        <div className="flex items-center justify-center gap-5 py-5">
+          <motion.button
+            onClick={() => {
+              if (i > 0) {
+                x.set(0);
+                setI((v) => v - 1);
+              }
+            }}
+            disabled={i === 0}
+            whileTap={{ scale: 0.82 }}
+            transition={{ type: "spring", stiffness: 500, damping: 18 }}
+            className="grid size-[46px] place-items-center rounded-full border border-line-strong bg-surface text-ember disabled:opacity-30"
+            style={{ boxShadow: "var(--shadow-pop)" }}
+            aria-label="Rewind"
+          >
+            <RotateCcw size={20} />
+          </motion.button>
           <motion.button
             onClick={() => fling(top, "pass")}
             whileTap={{ scale: 0.82 }}
