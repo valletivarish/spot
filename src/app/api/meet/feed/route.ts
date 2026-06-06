@@ -34,12 +34,23 @@ export async function GET() {
   const feed = posts.map((p) => {
     const a = byId.get(String(p.authorId));
     const likes = (p.likes as string[]) ?? [];
+    const poll = p.poll as { options: string[]; votes: Record<string, number> } | undefined;
+    const pollOut = poll
+      ? {
+          options: poll.options,
+          counts: poll.options.map((_, i) => Object.values(poll.votes ?? {}).filter((v) => v === i).length),
+          total: Object.keys(poll.votes ?? {}).length,
+          myVote: (poll.votes ?? {})[myId] ?? null,
+        }
+      : null;
     return {
       id: String(p._id),
       kind: (p.kind as string) ?? "text",
       text: (p.text as string) ?? "",
       photoSeed: (p.photoSeed as string) ?? null,
       image: (p.image as string) ?? null,
+      poll: pollOut,
+      venue: (p.venue as string) ?? null,
       neighborhood: (p.neighborhood as string) ?? "",
       author: {
         id: String(p.authorId),
@@ -62,11 +73,13 @@ export async function POST(req: Request) {
   const body = await req.json().catch(() => ({}));
   const text = String(body.text ?? "").trim();
   const image = typeof body.image === "string" && body.image.startsWith("data:image") ? body.image.slice(0, 3_000_000) : "";
-  if (!text && !image) return NextResponse.json({ error: "empty" }, { status: 400 });
+  const pollOptions = Array.isArray(body.poll) ? body.poll.map((o: unknown) => String(o).trim()).filter(Boolean).slice(0, 4) : [];
+  const venue = typeof body.venue === "string" ? body.venue.trim().slice(0, 80) : "";
+  if (!text && !image && pollOptions.length < 2 && !venue) return NextResponse.json({ error: "empty" }, { status: 400 });
   const d = await getDb();
-  const doc = {
+  const doc: Record<string, unknown> = {
     authorId: String(me._id),
-    kind: image ? "image" : "text",
+    kind: "text",
     text: text.slice(0, 600),
     image,
     neighborhood: me.neighborhood ?? "",
@@ -74,6 +87,15 @@ export async function POST(req: Request) {
     likes: [] as string[],
     createdAt: new Date(),
   };
+  if (pollOptions.length >= 2) {
+    doc.kind = "poll";
+    doc.poll = { options: pollOptions, votes: {} as Record<string, number> };
+  } else if (venue) {
+    doc.kind = "checkin";
+    doc.venue = venue;
+  } else if (image) {
+    doc.kind = "image";
+  }
   const r = await d.collection("posts").insertOne(doc);
   return NextResponse.json({ id: String(r.insertedId) });
 }

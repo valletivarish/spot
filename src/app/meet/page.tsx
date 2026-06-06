@@ -4,16 +4,19 @@ import { useEffect, useState, useCallback, useRef } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
-import { Heart, MessageCircle, Loader2, Radio, ChevronRight, Send, Camera, ImagePlus, X } from "lucide-react";
+import { Heart, MessageCircle, Loader2, Radio, ChevronRight, Send, Camera, ImagePlus, X, BarChart2, MapPin, Plus } from "lucide-react";
 import { LocationPill } from "@/components/LocationPill";
 import type { FeedAd } from "@/components/SponsoredCard";
 import { AdCarousel } from "@/components/AdCarousel";
 import { fileToResizedDataUrl } from "@/lib/img";
 
+type Poll = { options: string[]; counts: number[]; total: number; myVote: number | null };
 type Post = {
   id: string;
   text: string;
   image?: string | null;
+  poll?: Poll | null;
+  venue?: string | null;
   neighborhood: string;
   author: { id: string; name: string; photo: string };
   likeCount: number;
@@ -34,6 +37,9 @@ export default function Home() {
   const [ads, setAds] = useState<FeedAd[]>([]);
   const [draft, setDraft] = useState("");
   const [draftImage, setDraftImage] = useState("");
+  const [mode, setMode] = useState<"none" | "poll" | "checkin">("none");
+  const [pollOpts, setPollOpts] = useState<string[]>(["", ""]);
+  const [venue, setVenue] = useState("");
   const [posting, setPosting] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
 
@@ -66,18 +72,44 @@ export default function Home() {
     await fetch("/api/meet/like", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ postId: p.id }) }).catch(() => {});
   }
 
+  const cleanOpts = pollOpts.map((o) => o.trim()).filter(Boolean);
+  const canPost = !!draft.trim() || !!draftImage || (mode === "poll" && cleanOpts.length >= 2) || (mode === "checkin" && !!venue.trim());
+
   async function post() {
-    const text = draft.trim();
-    if (!text && !draftImage) return;
+    if (!canPost) return;
     setPosting(true);
+    const text = draft.trim();
     const image = draftImage;
+    const body = {
+      text,
+      image,
+      poll: mode === "poll" && cleanOpts.length >= 2 ? cleanOpts : undefined,
+      venue: mode === "checkin" ? venue.trim() : undefined,
+    };
     setDraft("");
     setDraftImage("");
+    setPollOpts(["", ""]);
+    setVenue("");
+    setMode("none");
     try {
-      await fetch("/api/meet/feed", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text, image }) });
+      await fetch("/api/meet/feed", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
       load();
     } finally {
       setPosting(false);
+    }
+  }
+
+  async function vote(p: Post, option: number) {
+    if (!p.poll || p.poll.myVote !== null) return;
+    const r = await fetch("/api/meet/poll/vote", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ postId: p.id, option }),
+    })
+      .then((x) => x.json())
+      .catch(() => null);
+    if (r?.counts) {
+      setFeed((cur) => cur?.map((x) => (x.id === p.id && x.poll ? { ...x, poll: { ...x.poll, counts: r.counts, total: r.total, myVote: r.myVote } } : x)) ?? cur);
     }
   }
 
@@ -94,7 +126,7 @@ export default function Home() {
           onChange={(e) => setDraft(e.target.value)}
           rows={2}
           maxLength={600}
-          placeholder="What is happening near you?"
+          placeholder={mode === "poll" ? "Ask a question..." : mode === "checkin" ? "Say something about this spot..." : "What is happening near you?"}
           className="w-full resize-none border-0 bg-transparent px-1 pt-1 text-[15px] text-ink outline-none ring-0 focus:outline-none focus:ring-0 placeholder:text-ink-faint"
         />
         {draftImage && (
@@ -105,14 +137,59 @@ export default function Home() {
             </button>
           </div>
         )}
+        {mode === "poll" && (
+          <div className="mt-2 space-y-2">
+            {pollOpts.map((o, i) => (
+              <input
+                key={i}
+                value={o}
+                onChange={(e) => setPollOpts((cur) => cur.map((x, j) => (j === i ? e.target.value.slice(0, 60) : x)))}
+                placeholder={`Option ${i + 1}`}
+                className="w-full rounded-xl border border-line-strong bg-surface-2 px-3 py-2 text-[14px] text-ink outline-none placeholder:text-ink-faint"
+              />
+            ))}
+            {pollOpts.length < 4 && (
+              <button onClick={() => setPollOpts((cur) => [...cur, ""])} className="press flex items-center gap-1 text-[12px] font-bold text-mint-deep">
+                <Plus size={13} /> Add option
+              </button>
+            )}
+          </div>
+        )}
+        {mode === "checkin" && (
+          <div className="mt-2 flex items-center gap-2 rounded-xl border border-line-strong bg-surface-2 px-3 py-2">
+            <MapPin size={15} className="shrink-0 text-mint-deep" />
+            <input
+              value={venue}
+              onChange={(e) => setVenue(e.target.value.slice(0, 80))}
+              placeholder="Where are you? (venue or spot)"
+              className="w-full bg-transparent text-[14px] text-ink outline-none placeholder:text-ink-faint"
+            />
+          </div>
+        )}
         <input ref={fileRef} type="file" accept="image/*" onChange={pickImage} className="hidden" />
         <div className="mt-1 flex items-center justify-between">
-          <button onClick={() => fileRef.current?.click()} className="press grid size-9 place-items-center rounded-full text-mint-deep" aria-label="Add photo">
-            <ImagePlus size={20} />
-          </button>
+          <div className="flex items-center gap-0.5">
+            <button onClick={() => fileRef.current?.click()} className="press grid size-9 place-items-center rounded-full text-mint-deep" aria-label="Add photo">
+              <ImagePlus size={20} />
+            </button>
+            <button
+              onClick={() => setMode((m) => (m === "poll" ? "none" : "poll"))}
+              className={`press grid size-9 place-items-center rounded-full ${mode === "poll" ? "bg-mint-soft text-mint-deep" : "text-ink-faint"}`}
+              aria-label="Add poll"
+            >
+              <BarChart2 size={19} />
+            </button>
+            <button
+              onClick={() => setMode((m) => (m === "checkin" ? "none" : "checkin"))}
+              className={`press grid size-9 place-items-center rounded-full ${mode === "checkin" ? "bg-mint-soft text-mint-deep" : "text-ink-faint"}`}
+              aria-label="Check in"
+            >
+              <MapPin size={19} />
+            </button>
+          </div>
           <button
             onClick={post}
-            disabled={posting || (!draft.trim() && !draftImage)}
+            disabled={posting || !canPost}
             className="press inline-flex items-center gap-1.5 rounded-full bg-mint px-4 py-2 text-[13px] font-bold text-white disabled:opacity-40"
           >
             <Send size={14} /> Post
@@ -235,8 +312,47 @@ export default function Home() {
                     </p>
                   </div>
                 </div>
+                {p.venue && (
+                  <span className="mt-2.5 inline-flex items-center gap-1.5 rounded-full bg-mint-soft px-2.5 py-1 text-[12px] font-bold text-mint-deep">
+                    <MapPin size={12} /> {p.venue}
+                  </span>
+                )}
                 {p.text && <p className="mt-2.5 text-[15px] leading-relaxed text-ink">{p.text}</p>}
                 {p.image && <img src={p.image} alt="" className="mt-2.5 w-full rounded-2xl object-cover" />}
+                {p.poll && (() => {
+                  const poll = p.poll;
+                  const voted = poll.myVote !== null;
+                  return (
+                    <div className="mt-3 space-y-1.5">
+                      {poll.options.map((opt, i) => {
+                        const pct = poll.total ? Math.round((poll.counts[i] / poll.total) * 100) : 0;
+                        const mine = poll.myVote === i;
+                        return (
+                          <button
+                            key={i}
+                            onClick={() => vote(p, i)}
+                            disabled={voted}
+                            className="press relative block w-full overflow-hidden rounded-xl border border-line-strong px-3 py-2 text-left disabled:cursor-default"
+                          >
+                            {voted && (
+                              <motion.span
+                                initial={{ width: 0 }}
+                                animate={{ width: `${pct}%` }}
+                                transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
+                                className={`absolute inset-y-0 left-0 ${mine ? "bg-mint-soft" : "bg-surface-2"}`}
+                              />
+                            )}
+                            <span className="relative flex items-center justify-between gap-2">
+                              <span className={`text-[13px] font-semibold ${mine ? "text-mint-deep" : "text-ink"}`}>{opt}</span>
+                              {voted && <span className="tnum shrink-0 text-[12px] font-bold text-ink-soft">{pct}%</span>}
+                            </span>
+                          </button>
+                        );
+                      })}
+                      <p className="pt-0.5 text-[11px] text-ink-faint">{poll.total} {poll.total === 1 ? "vote" : "votes"}</p>
+                    </div>
+                  );
+                })()}
                 <div className="mt-3 flex items-center gap-5 text-ink-faint">
                   <button onClick={() => like(p)} className="press flex items-center gap-1.5 text-[13px] font-semibold">
                     <Heart size={17} className={p.likedByMe ? "text-rose" : ""} fill={p.likedByMe ? "currentColor" : "none"} />
