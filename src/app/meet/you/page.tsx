@@ -2,8 +2,9 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Loader2, MapPin, CalendarDays, UsersRound, Flame, ArrowLeftRight, LogOut, Settings } from "lucide-react";
+import { Loader2, MapPin, CalendarDays, UsersRound, Flame, ArrowLeftRight, LogOut, Settings, Heart, Grid3x3 } from "lucide-react";
 
+type Post = { id: string; text: string; image: string | null; likeCount: number; ago: string };
 type Me = {
   name: string;
   neighborhood: string;
@@ -13,6 +14,7 @@ type Me = {
   streak: number;
   groupsJoined: number;
   plansJoined: number;
+  posts: Post[];
 };
 
 export default function You() {
@@ -82,6 +84,30 @@ export default function You() {
           </div>
         </section>
       )}
+
+      <section className="mt-5">
+        <h2 className="mb-2 flex items-center gap-1.5 px-1 font-display text-base font-semibold text-ink">
+          <Grid3x3 size={15} className="text-mint-deep" /> Your posts
+        </h2>
+        {me.posts.length === 0 ? (
+          <p className="rounded-3xl border border-line bg-surface p-6 text-center text-sm text-ink-soft">No posts yet. Share something from Home.</p>
+        ) : (
+          <div className="space-y-3">
+            {me.posts.map((p) => (
+              <div key={p.id} className="overflow-hidden rounded-3xl border border-line bg-surface" style={{ boxShadow: "var(--shadow-card)" }}>
+                {p.image && <img src={p.image} alt="" className="w-full object-cover" />}
+                <div className="p-4">
+                  {p.text && <p className="text-[15px] leading-relaxed text-ink">{p.text}</p>}
+                  <div className="mt-2 flex items-center gap-3 text-[12px] text-ink-faint">
+                    <span className="flex items-center gap-1"><Heart size={13} /> {p.likeCount}</span>
+                    <span>{p.ago}</span>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
 
       <div className="mt-5 space-y-2.5">
         <button

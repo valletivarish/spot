@@ -39,6 +39,7 @@ export async function GET() {
       kind: (p.kind as string) ?? "text",
       text: (p.text as string) ?? "",
       photoSeed: (p.photoSeed as string) ?? null,
+      image: (p.image as string) ?? null,
       neighborhood: (p.neighborhood as string) ?? "",
       author: {
         id: String(p.authorId),
@@ -58,13 +59,16 @@ export async function GET() {
 export async function POST(req: Request) {
   const me = await getCurrentUser();
   if (!me?._id) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
-  const { text } = await req.json().catch(() => ({}));
-  if (!text || !String(text).trim()) return NextResponse.json({ error: "empty" }, { status: 400 });
+  const body = await req.json().catch(() => ({}));
+  const text = String(body.text ?? "").trim();
+  const image = typeof body.image === "string" && body.image.startsWith("data:image") ? body.image.slice(0, 3_000_000) : "";
+  if (!text && !image) return NextResponse.json({ error: "empty" }, { status: 400 });
   const d = await getDb();
   const doc = {
     authorId: String(me._id),
-    kind: "text",
-    text: String(text).trim().slice(0, 600),
+    kind: image ? "image" : "text",
+    text: text.slice(0, 600),
+    image,
     neighborhood: me.neighborhood ?? "",
     city: me.city ?? "",
     likes: [] as string[],

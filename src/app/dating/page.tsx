@@ -180,6 +180,7 @@ export default function DatingDiscover() {
   }
 
   const x = useMotionValue(0);
+  const y = useMotionValue(0);
   const rotate = useTransform(x, [-240, 240], [-16, 16]);
   const likeOp = useTransform(x, [25, 120], [0, 1]);
   const nopeOp = useTransform(x, [-120, -25], [1, 0]);
@@ -239,6 +240,22 @@ export default function DatingDiscover() {
       }, 360);
     },
     [x, commit]
+  );
+
+  // Super like: a distinct animation - the card launches straight up.
+  const superFling = useCallback(
+    (card: Card) => {
+      const c1 = animate(y, -1100, { duration: 0.5, ease: [0.3, 0.7, 0.3, 1] });
+      const c2 = animate(x, 0, { duration: 0.1 });
+      window.setTimeout(() => {
+        c1.stop();
+        c2.stop();
+        y.set(0);
+        setI((v) => v + 1);
+        commit(card, "like");
+      }, 420);
+    },
+    [x, y, commit]
   );
 
   // Inject a sponsored card into the deck after every 6 profiles.
@@ -344,7 +361,7 @@ export default function DatingDiscover() {
             <motion.div
               key={top.id}
               className="absolute inset-0 cursor-grab touch-none active:cursor-grabbing"
-              style={{ x, rotate }}
+              style={{ x, y, rotate }}
               drag="x"
               dragSnapToOrigin
               dragElastic={0.55}
@@ -416,7 +433,7 @@ export default function DatingDiscover() {
             <Heart size={32} fill="currentColor" />
           </motion.button>
           <motion.button
-            onClick={() => fling(top, "like")}
+            onClick={() => superFling(top)}
             whileTap={{ scale: 0.82 }}
             transition={{ type: "spring", stiffness: 500, damping: 18 }}
             className="grid size-[46px] place-items-center rounded-full border border-line-strong bg-surface text-ember"

@@ -1,17 +1,19 @@
 "use client";
 
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState, useCallback, useRef } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
-import { Heart, MessageCircle, Loader2, Radio, ChevronRight, Send, Camera } from "lucide-react";
+import { Heart, MessageCircle, Loader2, Radio, ChevronRight, Send, Camera, ImagePlus, X } from "lucide-react";
 import { LocationPill } from "@/components/LocationPill";
 import type { FeedAd } from "@/components/SponsoredCard";
 import { AdCarousel } from "@/components/AdCarousel";
+import { fileToResizedDataUrl } from "@/lib/img";
 
 type Post = {
   id: string;
   text: string;
+  image?: string | null;
   neighborhood: string;
   author: { id: string; name: string; photo: string };
   likeCount: number;
@@ -31,7 +33,19 @@ export default function Home() {
   const [recaps, setRecaps] = useState<Recap[]>([]);
   const [ads, setAds] = useState<FeedAd[]>([]);
   const [draft, setDraft] = useState("");
+  const [draftImage, setDraftImage] = useState("");
   const [posting, setPosting] = useState(false);
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  async function pickImage(e: React.ChangeEvent<HTMLInputElement>) {
+    const f = e.target.files?.[0];
+    if (f) {
+      try {
+        setDraftImage(await fileToResizedDataUrl(f));
+      } catch {}
+    }
+    e.target.value = "";
+  }
 
   const load = useCallback(() => {
     fetch("/api/meet/feed").then((r) => r.json()).then((d) => setFeed(d.feed ?? [])).catch(() => setFeed([]));
@@ -54,11 +68,13 @@ export default function Home() {
 
   async function post() {
     const text = draft.trim();
-    if (!text) return;
+    if (!text && !draftImage) return;
     setPosting(true);
+    const image = draftImage;
     setDraft("");
+    setDraftImage("");
     try {
-      await fetch("/api/meet/feed", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text }) });
+      await fetch("/api/meet/feed", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text, image }) });
       load();
     } finally {
       setPosting(false);
@@ -81,10 +97,22 @@ export default function Home() {
           placeholder="What is happening near you?"
           className="w-full resize-none border-0 bg-transparent px-1 pt-1 text-[15px] text-ink outline-none ring-0 focus:outline-none focus:ring-0 placeholder:text-ink-faint"
         />
-        <div className="flex justify-end">
+        {draftImage && (
+          <div className="relative mt-1 overflow-hidden rounded-2xl">
+            <img src={draftImage} alt="" className="max-h-60 w-full object-cover" />
+            <button onClick={() => setDraftImage("")} className="press absolute right-2 top-2 grid size-7 place-items-center rounded-full bg-bg/70 text-white backdrop-blur" aria-label="Remove photo">
+              <X size={15} />
+            </button>
+          </div>
+        )}
+        <input ref={fileRef} type="file" accept="image/*" onChange={pickImage} className="hidden" />
+        <div className="mt-1 flex items-center justify-between">
+          <button onClick={() => fileRef.current?.click()} className="press grid size-9 place-items-center rounded-full text-mint-deep" aria-label="Add photo">
+            <ImagePlus size={20} />
+          </button>
           <button
             onClick={post}
-            disabled={posting || !draft.trim()}
+            disabled={posting || (!draft.trim() && !draftImage)}
             className="press inline-flex items-center gap-1.5 rounded-full bg-mint px-4 py-2 text-[13px] font-bold text-white disabled:opacity-40"
           >
             <Send size={14} /> Post
@@ -207,7 +235,8 @@ export default function Home() {
                     </p>
                   </div>
                 </div>
-                <p className="mt-2.5 text-[15px] leading-relaxed text-ink">{p.text}</p>
+                {p.text && <p className="mt-2.5 text-[15px] leading-relaxed text-ink">{p.text}</p>}
+                {p.image && <img src={p.image} alt="" className="mt-2.5 w-full rounded-2xl object-cover" />}
                 <div className="mt-3 flex items-center gap-5 text-ink-faint">
                   <button onClick={() => like(p)} className="press flex items-center gap-1.5 text-[13px] font-semibold">
                     <Heart size={17} className={p.likedByMe ? "text-rose" : ""} fill={p.likedByMe ? "currentColor" : "none"} />
