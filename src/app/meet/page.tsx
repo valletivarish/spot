@@ -38,6 +38,16 @@ export default function Meet() {
     router.push("/dating");
   }
 
+  async function sayHi(targetId: string) {
+    const r = await fetch("/api/chat/start", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ targetId, kind: "friends" }),
+    });
+    const d = await r.json();
+    if (d.convoId) router.push(`/chat/${d.convoId}`);
+  }
+
   if (!data) {
     return (
       <div className="grid h-[80dvh] place-items-center">
@@ -103,7 +113,10 @@ export default function Meet() {
               ) : (
                 <p className="mt-1.5 text-[11px] text-ink-faint">{p.neighborhood}</p>
               )}
-              <button className="press mt-2.5 w-full rounded-full bg-mint-soft py-2 text-[13px] font-semibold text-mint">
+              <button
+                onClick={() => sayHi(p.id)}
+                className="press mt-2.5 w-full rounded-full bg-mint-soft py-2 text-[13px] font-semibold text-mint"
+              >
                 Say hi
               </button>
             </div>

@@ -2,12 +2,24 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { Heart, Loader2, Lock } from "lucide-react";
 
 type Match = { id: string; name: string; age: number; neighborhood: string; photo: string };
 
 export default function Matches() {
+  const router = useRouter();
   const [data, setData] = useState<{ matches: Match[]; likedMeCount: number } | null>(null);
+
+  async function openChat(targetId: string) {
+    const r = await fetch("/api/chat/start", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ targetId, kind: "dating" }),
+    });
+    const d = await r.json();
+    if (d.convoId) router.push(`/chat/${d.convoId}`);
+  }
 
   useEffect(() => {
     fetch("/api/dating/matches")
@@ -59,10 +71,10 @@ export default function Matches() {
       ) : (
         <div className="grid grid-cols-2 gap-3">
           {data.matches.map((m) => (
-            <Link
+            <button
               key={m.id}
-              href={`/dating/matches`}
-              className="press group relative aspect-[3/4] overflow-hidden rounded-3xl"
+              onClick={() => openChat(m.id)}
+              className="press group relative aspect-[3/4] overflow-hidden rounded-3xl text-left"
               style={{ boxShadow: "var(--shadow-card)" }}
             >
               <img src={m.photo} alt={m.name} className="h-full w-full object-cover" />
@@ -73,7 +85,7 @@ export default function Matches() {
                 </p>
                 <p className="mt-1 text-[11px] text-white/70">{m.neighborhood}</p>
               </div>
-            </Link>
+            </button>
           ))}
         </div>
       )}

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
-import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { motion, useMotionValue, useTransform, animate, AnimatePresence, type PanInfo } from "framer-motion";
 import { Heart, X, BadgeCheck, MapPin, RotateCcw, Loader2, Sparkles } from "lucide-react";
 
@@ -52,8 +52,19 @@ function CardFace({ card, dim = false }: { card: Card; dim?: boolean }) {
 export default function DatingDiscover() {
   const [cards, setCards] = useState<Card[] | null>(null);
   const [i, setI] = useState(0);
-  const [match, setMatch] = useState<{ name: string; photo: string } | null>(null);
+  const [match, setMatch] = useState<{ id: string; name: string; photo: string } | null>(null);
   const [myPhoto, setMyPhoto] = useState("");
+  const router = useRouter();
+
+  async function openMatchChat(targetId: string) {
+    const r = await fetch("/api/chat/start", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ targetId, kind: "dating" }),
+    });
+    const d = await r.json();
+    if (d.convoId) router.push(`/chat/${d.convoId}`);
+  }
 
   const x = useMotionValue(0);
   const rotate = useTransform(x, [-240, 240], [-15, 15]);
@@ -80,7 +91,7 @@ export default function DatingDiscover() {
           body: JSON.stringify({ targetId: card.id, action }),
         });
         const data = await r.json();
-        if (data.matched && data.match) setMatch({ name: data.match.name, photo: data.match.photo });
+        if (data.matched && data.match) setMatch({ id: data.match.id, name: data.match.name, photo: data.match.photo });
       } catch {}
     },
     []
@@ -239,13 +250,13 @@ export default function DatingDiscover() {
                   <Heart size={22} fill="currentColor" />
                 </span>
               </div>
-              <Link
-                href="/dating/matches"
+              <button
+                onClick={() => openMatchChat(match.id)}
                 className="press mt-9 w-full rounded-full bg-rose py-3.5 text-center font-semibold text-white"
                 style={{ boxShadow: "var(--shadow-rose)" }}
               >
                 Send a message
-              </Link>
+              </button>
               <button onClick={() => setMatch(null)} className="mt-3 text-sm font-medium text-ink-soft">
                 Keep swiping
               </button>
