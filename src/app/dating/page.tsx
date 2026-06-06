@@ -1,10 +1,9 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import { motion, useMotionValue, useTransform, animate, AnimatePresence, type PanInfo } from "framer-motion";
 import { Heart, X, BadgeCheck, MapPin, RotateCcw, Loader2, Sparkles } from "lucide-react";
-import { AdBanner } from "@/components/AdBanner";
 import type { FeedAd } from "@/components/SponsoredCard";
 
 type Card = {
@@ -17,9 +16,34 @@ type Card = {
   bio: string;
   photo: string;
   verified: boolean;
+  ad?: FeedAd;
 };
 
-function CardFace({ card, dim = false }: { card: Card; dim?: boolean }) {
+function CardFace({ card, dim = false, onCta }: { card: Card; dim?: boolean; onCta?: (ad: FeedAd) => void }) {
+  if (card.ad) {
+    const ad = card.ad;
+    return (
+      <div className="absolute inset-0 overflow-hidden rounded-[var(--radius-card)] bg-surface-2" style={{ boxShadow: "var(--shadow-card)" }}>
+        <img src={ad.cover} alt="" className="h-full w-full object-cover" draggable={false} />
+        <div className="photo-scrim absolute inset-0" />
+        {dim && <div className="absolute inset-0 bg-bg/40" />}
+        <span className="absolute left-5 top-5 rounded-full bg-bg/65 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.16em] text-white backdrop-blur">Sponsored</span>
+        <div className="absolute inset-x-0 bottom-0 p-5">
+          <p className="text-[12px] font-bold text-white/80">{ad.business.name}</p>
+          <h2 className="mt-1 font-display text-[1.9rem] font-normal leading-tight text-white">{ad.headline}</h2>
+          {ad.body && <p className="mt-1.5 max-w-[34ch] text-[14px] leading-snug text-white/80">{ad.body}</p>}
+          {onCta && (
+            <button
+              onClick={(e) => { e.stopPropagation(); onCta(ad); }}
+              className="press mt-4 w-full rounded-full bg-white py-3 text-center text-[15px] font-bold text-bg"
+            >
+              {ad.ctaLabel}
+            </button>
+          )}
+        </div>
+      </div>
+    );
+  }
   return (
     <div className="absolute inset-0 overflow-hidden rounded-[var(--radius-card)] bg-surface-2" style={{ boxShadow: "var(--shadow-card)" }}>
       <img src={card.photo} alt={card.name} className="h-full w-full object-cover" draggable={false} />
@@ -98,6 +122,7 @@ export default function DatingDiscover() {
 
   const commit = useCallback(
     async (card: Card, action: "like" | "pass") => {
+      if (card.ad) return; // sponsored card: swiping just dismisses it
       try {
         const r = await fetch("/api/dating/discover", {
           method: "POST",
@@ -126,15 +151,43 @@ export default function DatingDiscover() {
     [x, commit]
   );
 
+  // Inject a sponsored card into the deck after every 6 profiles.
+  const deck = useMemo(() => {
+    if (!cards) return null;
+    if (!ad) return cards;
+    const out: Card[] = [];
+    cards.forEach((c, idx) => {
+      out.push(c);
+      if ((idx + 1) % 6 === 0) {
+        out.push({ id: `ad-${ad.id}-${idx}`, name: "", age: 0, neighborhood: "", distanceKm: null, interests: [], bio: "", photo: ad.cover, verified: false, ad });
+      }
+    });
+    return out;
+  }, [cards, ad]);
+
+  const openAd = useCallback(
+    async (a: FeedAd) => {
+      let href = a.ctaHref || "/";
+      try {
+        const r = await fetch(`/api/ads/${a.id}/click`, { method: "POST" });
+        const d = await r.json();
+        href = d.ctaHref || href;
+      } catch {}
+      if (/^https?:\/\//.test(href)) window.open(href, "_blank");
+      else router.push(href);
+    },
+    [router]
+  );
+
   function onDragEnd(_e: unknown, info: PanInfo) {
-    const top = cards?.[i];
+    const top = deck?.[i];
     if (!top) return;
     if (info.offset.x > 120 || info.velocity.x > 700) fling(top, "like");
     else if (info.offset.x < -120 || info.velocity.x < -700) fling(top, "pass");
     else animate(x, 0, { type: "spring", stiffness: 320, damping: 32 });
   }
 
-  if (cards === null) {
+  if (deck === null) {
     return (
       <div className="grid h-[80dvh] place-items-center">
         <Loader2 className="animate-spin text-rose" />
@@ -142,9 +195,9 @@ export default function DatingDiscover() {
     );
   }
 
-  const top = cards[i];
-  const next = cards[i + 1];
-  const after = cards[i + 2];
+  const top = deck[i];
+  const next = deck[i + 1];
+  const after = deck[i + 2];
   const done = !top;
 
   return (
@@ -159,13 +212,7 @@ export default function DatingDiscover() {
         <span className="text-[11px] font-medium uppercase tracking-[0.18em] text-ink-faint">people near you</span>
       </header>
 
-      {ad && (
-        <div className="mx-auto mb-2 w-full max-w-[400px]">
-          <AdBanner ad={ad} accent="rose" />
-        </div>
-      )}
-
-      <div className="relative mx-auto h-[calc(100dvh-19rem)] max-h-[560px] w-full max-w-[400px]">
+      <div className="relative mx-auto h-[calc(100dvh-16rem)] max-h-[600px] w-full max-w-[400px]">
         {done ? (
           <div className="absolute inset-0 grid place-items-center rounded-[var(--radius-card)] border border-line bg-surface text-center">
             <div className="px-8">
@@ -210,21 +257,25 @@ export default function DatingDiscover() {
               animate={{ scale: 1, y: 0, opacity: 1 }}
               transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1] }}
             >
-              <CardFace card={top} />
-              <motion.div style={{ opacity: likeOp }} className="pointer-events-none absolute inset-0 rounded-[var(--radius-card)] bg-mint/25" />
-              <motion.div style={{ opacity: nopeOp }} className="pointer-events-none absolute inset-0 rounded-[var(--radius-card)] bg-rose/30" />
-              <motion.div
-                style={{ opacity: likeOp, scale: likeScale }}
-                className="pointer-events-none absolute left-6 top-8 -rotate-[18deg] rounded-2xl border-4 border-mint px-4 py-1.5 text-3xl font-black uppercase tracking-wider text-mint"
-              >
-                Like
-              </motion.div>
-              <motion.div
-                style={{ opacity: nopeOp, scale: nopeScale }}
-                className="pointer-events-none absolute right-6 top-8 rotate-[18deg] rounded-2xl border-4 border-rose px-4 py-1.5 text-3xl font-black uppercase tracking-wider text-rose"
-              >
-                Nope
-              </motion.div>
+              <CardFace card={top} onCta={openAd} />
+              {!top.ad && (
+                <>
+                  <motion.div style={{ opacity: likeOp }} className="pointer-events-none absolute inset-0 rounded-[var(--radius-card)] bg-mint/25" />
+                  <motion.div style={{ opacity: nopeOp }} className="pointer-events-none absolute inset-0 rounded-[var(--radius-card)] bg-rose/30" />
+                  <motion.div
+                    style={{ opacity: likeOp, scale: likeScale }}
+                    className="pointer-events-none absolute left-6 top-8 -rotate-[18deg] rounded-2xl border-4 border-mint px-4 py-1.5 text-3xl font-black uppercase tracking-wider text-mint"
+                  >
+                    Like
+                  </motion.div>
+                  <motion.div
+                    style={{ opacity: nopeOp, scale: nopeScale }}
+                    className="pointer-events-none absolute right-6 top-8 rotate-[18deg] rounded-2xl border-4 border-rose px-4 py-1.5 text-3xl font-black uppercase tracking-wider text-rose"
+                  >
+                    Nope
+                  </motion.div>
+                </>
+              )}
             </motion.div>
           </>
         )}
@@ -288,6 +339,29 @@ export default function DatingDiscover() {
               <button onClick={() => setMatch(null)} className="mt-3 text-sm font-medium text-ink-soft">
                 Keep swiping
               </button>
+
+              {ad && (
+                <button
+                  onClick={async () => {
+                    let href = ad.ctaHref || "/";
+                    try {
+                      const r = await fetch(`/api/ads/${ad.id}/click`, { method: "POST" });
+                      const d = await r.json();
+                      href = d.ctaHref || href;
+                    } catch {}
+                    if (/^https?:\/\//.test(href)) window.open(href, "_blank");
+                    else router.push(href);
+                  }}
+                  className="press mt-7 flex w-full items-center gap-2.5 rounded-2xl border border-rose/30 bg-rose-soft p-2.5 text-left"
+                >
+                  <img src={ad.cover} alt="" className="size-10 shrink-0 rounded-xl object-cover" />
+                  <div className="min-w-0 flex-1">
+                    <p className="text-[10px] font-bold uppercase tracking-wide text-rose">Celebrate the match</p>
+                    <p className="truncate text-[13px] font-semibold text-ink">{ad.headline}</p>
+                  </div>
+                  <span className="shrink-0 rounded-full bg-rose px-3 py-1.5 text-[12px] font-bold text-white">{ad.ctaLabel}</span>
+                </button>
+              )}
             </motion.div>
           </motion.div>
         )}

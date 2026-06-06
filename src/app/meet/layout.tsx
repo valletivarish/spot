@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { Home, CalendarDays, Radio, UsersRound, MessageCircle, Users, ArrowLeftRight, Plus, Sparkles } from "lucide-react";
+import { AdStrip } from "@/components/AdStrip";
 
 const TABS = [
   { href: "/meet", label: "Home", Icon: Home },
@@ -33,6 +34,8 @@ export default function MeetLayout({ children }: { children: React.ReactNode }) 
     router.push("/dating");
   }
 
+  const showStrip = TABS.some((t) => t.href === path);
+
   return (
     <div className="theme-day relative z-10 flex min-h-dvh flex-col bg-bg text-ink">
       <header className="sticky top-0 z-30 flex items-center justify-between border-b border-line bg-bg/85 px-4 py-2.5 backdrop-blur-xl pt-[max(0.625rem,env(safe-area-inset-top))]">
@@ -59,9 +62,9 @@ export default function MeetLayout({ children }: { children: React.ReactNode }) 
         </div>
       </header>
 
-      <main className="flex-1 pb-24">{children}</main>
+      <main className={`flex-1 ${showStrip ? "pb-40" : "pb-24"}`}>{children}</main>
 
-      <div className="pointer-events-none fixed inset-x-0 bottom-[5.25rem] z-40 mx-auto max-w-[440px] px-4">
+      <div className={`pointer-events-none fixed inset-x-0 z-40 mx-auto max-w-[440px] px-4 ${showStrip ? "bottom-[9rem]" : "bottom-[5.25rem]"}`}>
         <div className="flex justify-end">
           <Link
             href="/meet/create"
@@ -75,6 +78,7 @@ export default function MeetLayout({ children }: { children: React.ReactNode }) 
       </div>
 
       <nav className="fixed inset-x-0 bottom-0 z-40 mx-auto max-w-[440px] px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2">
+        {showStrip && <div className="mb-2">{<AdStrip />}</div>}
         <div className="flex items-center justify-between rounded-full border border-line bg-bg-2/90 px-2 py-2 backdrop-blur-xl" style={{ boxShadow: "var(--shadow-pop)" }}>
           {TABS.map(({ href, label, Icon }) => {
             const active = path === href;

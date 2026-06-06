@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
 import { Loader2, Radio } from "lucide-react";
-import { TopAd } from "@/components/TopAd";
+import { SponsoredVibe } from "@/components/SponsoredVibe";
 
 type Vibe = { id: string; title: string; topic: string; neighborhood: string; live: number };
 
@@ -32,7 +32,7 @@ export default function Vibes() {
       <h1 className="font-display text-[1.9rem] font-light leading-tight tracking-tight text-ink">Live vibes</h1>
       <p className="mt-1.5 text-sm text-ink-soft">Drop into a room and talk to your neighborhood right now.</p>
       <div className="mt-4" />
-      <TopAd />
+      <SponsoredVibe />
 
       <div className="mt-5 space-y-3">
         {vibes.map((v, idx) => (
