@@ -7,6 +7,7 @@ import { motion } from "framer-motion";
 import { Heart, MessageCircle, Loader2, Radio, ChevronRight, Send, Camera } from "lucide-react";
 import { LocationPill } from "@/components/LocationPill";
 import { SponsoredCard, type FeedAd } from "@/components/SponsoredCard";
+import { AdBanner } from "@/components/AdBanner";
 
 type Post = {
   id: string;
@@ -90,6 +91,13 @@ export default function Home() {
           </button>
         </div>
       </div>
+
+      {/* Top sponsored banner - visible without scrolling */}
+      {ads.length > 0 && (
+        <div className="mt-3">
+          <AdBanner ad={ads[0]} />
+        </div>
+      )}
 
       {/* Live vibes rail */}
       {vibes.length > 0 && (
@@ -182,7 +190,7 @@ export default function Home() {
             {feed.map((p, idx) => {
               // interleave a sponsored card every 3 posts, rotating through eligible ads
               const slot = idx >= 2 && (idx - 2) % 3 === 0 ? Math.floor((idx - 2) / 3) : -1;
-              const adForSlot = slot >= 0 && ads.length > 0 ? ads[slot % ads.length] : null;
+              const adForSlot = slot >= 0 && ads.length > 0 ? ads[(slot + 1) % ads.length] : null;
               return (
               <Fragment key={p.id}>
               <motion.article
