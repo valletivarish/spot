@@ -3,8 +3,9 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
-import { Loader2, MapPin, Clock, Users, Repeat, CalendarDays } from "lucide-react";
+import { Loader2, MapPin, Clock, Users, Repeat, CalendarDays, Map as MapIcon, List } from "lucide-react";
 import { SponsoredPlan } from "@/components/SponsoredPlan";
+import { PlansMap } from "@/components/PlansMap";
 
 type Plan = {
   id: string;
@@ -18,11 +19,14 @@ type Plan = {
   spotsLeft: number;
   womenOnly: boolean;
   recurring: boolean;
+  lat: number | null;
+  lng: number | null;
 };
 
 export default function Plans() {
   const router = useRouter();
   const [plans, setPlans] = useState<Plan[] | null>(null);
+  const [view, setView] = useState<"list" | "map">("list");
 
   useEffect(() => {
     fetch("/api/meet/plans")
@@ -46,6 +50,25 @@ export default function Plans() {
       <div className="mt-4" />
       <SponsoredPlan />
 
+      {plans.length > 0 && (
+        <div className="mt-4 flex gap-2">
+          {([
+            { k: "list", label: "List", Icon: List },
+            { k: "map", label: "Map", Icon: MapIcon },
+          ] as const).map((t) => (
+            <button
+              key={t.k}
+              onClick={() => setView(t.k)}
+              className={`press flex flex-1 items-center justify-center gap-1.5 rounded-full border py-2 text-[13px] font-bold transition-colors ${
+                view === t.k ? "border-mint bg-mint text-white" : "border-line-strong text-ink-soft"
+              }`}
+            >
+              <t.Icon size={15} /> {t.label}
+            </button>
+          ))}
+        </div>
+      )}
+
       {plans.length === 0 ? (
         <div className="mt-10 grid place-items-center rounded-3xl border border-line bg-surface py-16 text-center">
           <span className="grid size-14 place-items-center rounded-full bg-mint-soft text-mint-deep">
@@ -53,6 +76,10 @@ export default function Plans() {
           </span>
           <h2 className="mt-4 font-display text-xl font-semibold text-ink">Nothing on the calendar yet</h2>
           <p className="mt-1.5 max-w-[26ch] text-sm text-ink-soft">New plans show up here as people post them.</p>
+        </div>
+      ) : view === "map" ? (
+        <div className="mt-4">
+          <PlansMap plans={plans} onPick={(id) => router.push(`/meet/plans/${id}`)} />
         </div>
       ) : (
         <div className="mt-5 space-y-3">

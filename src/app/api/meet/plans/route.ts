@@ -29,6 +29,7 @@ export async function GET() {
     .map(({ a, start }) => {
       const going = ((a.rsvps as { status: string }[]) ?? []).filter((r) => r.status === "in").length;
       const capacity = (a.capacity as number) ?? 0;
+      const coords = (a.location as { coordinates?: number[] } | undefined)?.coordinates;
       return {
         id: String(a._id),
         title: a.title as string,
@@ -41,6 +42,8 @@ export async function GET() {
         spotsLeft: Math.max(0, capacity - going),
         womenOnly: Boolean(a.womenOnly),
         recurring: a.recurrence && a.recurrence !== "once",
+        lat: coords ? coords[1] : null,
+        lng: coords ? coords[0] : null,
       };
     });
 
