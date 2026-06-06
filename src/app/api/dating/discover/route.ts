@@ -39,7 +39,7 @@ export async function GET() {
   const rawDocs = await d
     .collection("users")
     .find({ ...genderFilter })
-    .limit(60)
+    .limit(200)
     .toArray();
 
   const myLoc = (me.location as { lat: number; lng: number } | undefined) ?? undefined;
@@ -63,7 +63,7 @@ export async function GET() {
         verified: Boolean(u.verification && u.verification !== "none"),
       };
     })
-    .slice(0, 14);
+    .slice(0, 40);
 
   return NextResponse.json({ cards });
 }

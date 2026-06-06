@@ -68,7 +68,6 @@ export default function DatingDiscover() {
 
   const x = useMotionValue(0);
   const rotate = useTransform(x, [-240, 240], [-16, 16]);
-  const cardOpacity = useMotionValue(1);
   const likeOp = useTransform(x, [25, 120], [0, 1]);
   const nopeOp = useTransform(x, [-120, -25], [1, 0]);
   const likeScale = useTransform(x, [20, 120], [0.6, 1]);
@@ -105,16 +104,16 @@ export default function DatingDiscover() {
   const fling = useCallback(
     (card: Card, action: "like" | "pass") => {
       const dir = action === "like" ? 1 : -1;
-      animate(x, dir * 720, { duration: 0.32, ease: [0.16, 1, 0.3, 1] });
-      animate(cardOpacity, 0, { duration: 0.3 });
+      // throw the card fully off-screen, then swap in the next one
+      const controls = animate(x, dir * 1000, { duration: 0.45, ease: [0.22, 0.7, 0.3, 1] });
       window.setTimeout(() => {
+        controls.stop();
         x.set(0);
-        cardOpacity.set(1);
         setI((v) => v + 1);
         commit(card, action);
-      }, 300);
+      }, 360);
     },
-    [x, cardOpacity, commit]
+    [x, commit]
   );
 
   function onDragEnd(_e: unknown, info: PanInfo) {
@@ -186,7 +185,7 @@ export default function DatingDiscover() {
             <motion.div
               key={top.id}
               className="absolute inset-0 cursor-grab touch-none active:cursor-grabbing"
-              style={{ x, rotate, opacity: cardOpacity }}
+              style={{ x, rotate }}
               drag="x"
               dragSnapToOrigin
               dragElastic={0.55}
@@ -217,22 +216,26 @@ export default function DatingDiscover() {
 
       {!done && (
         <div className="flex items-center justify-center gap-6 py-5">
-          <button
+          <motion.button
             onClick={() => fling(top, "pass")}
-            className="press grid size-[58px] place-items-center rounded-full border border-line-strong bg-surface text-ink-soft"
+            whileTap={{ scale: 0.82 }}
+            transition={{ type: "spring", stiffness: 500, damping: 18 }}
+            className="grid size-[58px] place-items-center rounded-full border border-line-strong bg-surface text-ink-soft"
             style={{ boxShadow: "var(--shadow-pop)" }}
             aria-label="Pass"
           >
             <X size={26} strokeWidth={2.5} />
-          </button>
-          <button
+          </motion.button>
+          <motion.button
             onClick={() => fling(top, "like")}
-            className="press grid size-[72px] place-items-center rounded-full bg-rose text-white"
+            whileTap={{ scale: 0.82 }}
+            transition={{ type: "spring", stiffness: 500, damping: 18 }}
+            className="grid size-[72px] place-items-center rounded-full bg-rose text-white"
             style={{ boxShadow: "var(--shadow-rose)" }}
             aria-label="Like"
           >
             <Heart size={32} fill="currentColor" />
-          </button>
+          </motion.button>
         </div>
       )}
 
