@@ -51,7 +51,7 @@ const CITY_DEFS = [
     ],
     venues: [
       { name: "Play Arena", type: "turf", nb: "HSR Layout" },
-      { name: "Padukone–Dravid Centre", type: "court", nb: "Koramangala" },
+      { name: "Padukone-Dravid Centre", type: "court", nb: "Koramangala" },
       { name: "Agara Lake", type: "park", nb: "HSR Layout" },
       { name: "Cult.fit HSR", type: "gym", nb: "HSR Layout" },
       { name: "Third Wave Coffee, Indiranagar", type: "cafe", nb: "Indiranagar" },
@@ -111,12 +111,12 @@ const GROUP_TEMPLATES = [
 ];
 const POST_TEXTS = [
   "Just moved here for a new job. Anyone up for badminton this week?",
-  "Knee acting up after football — good physio nearby?",
+  "Knee acting up after football, good physio nearby?",
   "Starting a small study circle. DM if you're prepping!",
   "New in the city and don't know anyone yet. Where do people hang out on weekends?",
-  "Cafe hopping crew assemble — who's in?",
+  "Cafe hopping crew assemble, who's in?",
 ];
-const COMMENT_TEXTS = ["Count me in!", "What time exactly?", "Is it beginner friendly?", "Did this last week — loved it.", "Can I bring a +1?", "Where do we meet?", "I'm in.", "See you there.", "First timer — is that ok?", "How many spots left?"];
+const COMMENT_TEXTS = ["Count me in!", "What time exactly?", "Is it beginner friendly?", "Did this last week, loved it.", "Can I bring a +1?", "Where do we meet?", "I'm in.", "See you there.", "First timer, is that ok?", "How many spots left?"];
 const VIBE_DEFS = [
   { title: "Newcomers", topic: "Just moved here" },
   { title: "Tonight's cricket plans", topic: "box-cricket" },
@@ -138,7 +138,7 @@ async function main() {
   const allRecaps: any[] = [];
   const allComments: any[] = [];
 
-  // Founder — Bengaluru HSR. Login: 9000000001 / 123456.
+  // Founder, Bengaluru HSR. Login: 9000000001 / 123456.
   const founder = {
     _id: new ObjectId(), phone: "9000000001", name: "Tarun", username: "tarun",
     bio: "Founder of Spot. Building the place where weekend plans actually happen.",
@@ -182,7 +182,7 @@ async function main() {
       const goingCount = Math.min(def.cap, Math.max(2, Math.round(def.cap * (0.45 + Math.random() * 0.6))));
       const attendees = sample(cityUsers, goingCount);
       return {
-        _id: new ObjectId(), title: s.title, description: pick(["All welcome — friendly and on time.", "Regular crew + new faces. Come say hi!", "We split teams fairly. Bring your energy.", "Beginners encouraged. We'll show you the ropes."]),
+        _id: new ObjectId(), title: s.title, description: pick(["All welcome, friendly and on time.", "Regular crew + new faces. Come say hi!", "We split teams fairly. Bring your energy.", "Beginners encouraged. We'll show you the ropes."]),
         category: s.cat, organizerId: organizer._id, venueId: venue._id, venueName: venue.name, neighborhood: venue.neighborhood, city: cd.city, location: venue.location,
         startAt: at(s.day, s.hour), durationMins: def.dur, capacity: def.cap, skillLevel: skillFor(s.cat), womenOnly: !!s.women, access: "public",
         recurrence: s.rec ?? "none", rsvps: attendees.map((u) => ({ userId: u._id, status: "in", at: ago(rand(2000)) })), coverSeed: slug(s.title) + ci, status: "active", createdAt: ago(rand(5000)),
@@ -195,7 +195,7 @@ async function main() {
       const memberUsers = sample(cityUsers, 8 + rand(28));
       return {
         _id: new ObjectId(), name: `${nb} ${g.name}`, slug: slug(`${cd.city}-${nb}-${g.name}`), category: g.cat, neighborhood: nb, city: cd.city,
-        description: `${g.name} in ${nb}, ${cd.city} — we meet ${g.days.join(" & ")} at ${g.time}. Show up, be a regular.`,
+        description: `${g.name} in ${nb}, ${cd.city}, we meet ${g.days.join(" & ")} at ${g.time}. Show up, be a regular.`,
         coverSeed: slug(`${cd.city}-${g.name}`), access: "open", womenOnly: false,
         members: memberUsers.map((u, i) => ({ userId: u._id, role: i === 0 ? "admin" : "member", joinedAt: ago(rand(40000)), attendance: rand(20) })),
         recurringDays: g.days, recurringTime: g.time, createdAt: ago(rand(60000)),
@@ -239,7 +239,7 @@ async function main() {
     }
   }
 
-  // Businesses (long-vision "marketing" layer — surfaced only when flagged)
+  // Businesses (long-vision "marketing" layer, surfaced only when flagged)
   const bizGeo = (city: string, nb: string) => {
     const cd = CITY_DEFS.find((x) => x.city === city);
     const n = cd?.nbs.find((x) => x.name === nb) ?? cd?.nbs[0];

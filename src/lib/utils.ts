@@ -83,7 +83,7 @@ const dayFmt = new Intl.DateTimeFormat("en-US", { day: "numeric", timeZone: TZ }
 export function formatTimeRange(startISO: string | Date, durationMins: number): string {
   const start = typeof startISO === "string" ? new Date(startISO) : startISO;
   const end = new Date(start.getTime() + durationMins * 60000);
-  return `${timeFmt.format(start)} – ${timeFmt.format(end)}`;
+  return `${timeFmt.format(start)} - ${timeFmt.format(end)}`;
 }
 
 export function formatDay(startISO: string | Date): { dow: string; day: string; mon: string } {
