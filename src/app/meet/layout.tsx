@@ -4,25 +4,40 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { motion } from "framer-motion";
-import { Home, CalendarDays, Radio, UsersRound, MessageCircle, Users, ArrowLeftRight, Plus, Sparkles } from "lucide-react";
-import { AdStrip } from "@/components/AdStrip";
+import { Home, CalendarDays, Compass, Inbox, Users, ArrowLeftRight, Plus, Bell } from "lucide-react";
 
+// Five slots: four destinations and the centre "create" action.
+// Plans also owns Groups; Nearby owns People, Vibes, Scout and Spotlight; Inbox owns Chats and activity.
 const TABS = [
-  { href: "/meet", label: "Home", Icon: Home },
-  { href: "/meet/plans", label: "Plans", Icon: CalendarDays },
-  { href: "/meet/vibes", label: "Vibes", Icon: Radio },
-  { href: "/meet/groups", label: "Groups", Icon: UsersRound },
-  { href: "/meet/chats", label: "Chats", Icon: MessageCircle },
+  { href: "/meet", label: "Home", Icon: Home, match: (p: string) => p === "/meet" },
+  { href: "/meet/plans", label: "Plans", Icon: CalendarDays, match: (p: string) => p.startsWith("/meet/plans") || p.startsWith("/meet/groups") },
+  { href: "/meet/create", label: "Create", Icon: Plus, match: (p: string) => p.startsWith("/meet/create"), center: true },
+  {
+    href: "/meet/nearby",
+    label: "Nearby",
+    Icon: Compass,
+    match: (p: string) => ["/meet/nearby", "/meet/people", "/meet/vibes", "/meet/scout", "/meet/spotlight"].some((r) => p.startsWith(r)),
+  },
+  { href: "/meet/chats", label: "Inbox", Icon: Inbox, match: (p: string) => p.startsWith("/meet/chats") || p.startsWith("/meet/inbox") },
 ];
 
 export default function MeetLayout({ children }: { children: React.ReactNode }) {
   const path = usePathname();
   const router = useRouter();
   const [photo, setPhoto] = useState("");
+  const [unread, setUnread] = useState(0);
 
   useEffect(() => {
     fetch("/api/me/profile").then((r) => r.json()).then((d) => d?.photo && setPhoto(d.photo)).catch(() => {});
   }, []);
+
+  // Unread activity badge; refreshes on every navigation so it clears after the inbox is read.
+  useEffect(() => {
+    fetch("/api/me/notifications?count=1")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => typeof d?.unread === "number" && setUnread(d.unread))
+      .catch(() => {});
+  }, [path]);
 
   async function toDating() {
     try {
@@ -35,72 +50,80 @@ export default function MeetLayout({ children }: { children: React.ReactNode }) 
     router.push("/dating");
   }
 
-  const showStrip = TABS.some((t) => t.href === path);
-
   return (
     <div className="theme-day relative z-10 flex min-h-dvh flex-col bg-bg text-ink">
-      <header className="sticky top-0 z-30 flex items-center justify-between border-b border-line bg-bg/85 px-4 py-2.5 backdrop-blur-xl pt-[max(0.625rem,env(safe-area-inset-top))]">
+      <header className="sticky top-0 z-30 flex items-center justify-between bg-bg/80 px-4 py-2.5 backdrop-blur-xl pt-[max(0.625rem,env(safe-area-inset-top))]">
         <Link href="/meet/you" className="press flex items-center gap-2">
           {photo ? (
-            <img src={photo} alt="You" className="size-7 rounded-full object-cover" />
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={photo} alt="You" className="size-8 rounded-full object-cover ring-2 ring-mint/40" />
           ) : (
-            <span className="grid size-7 place-items-center rounded-full bg-mint text-white">
-              <Users size={14} strokeWidth={2.5} />
+            <span className="grid size-8 place-items-center rounded-full bg-mint text-white">
+              <Users size={15} strokeWidth={2.5} />
             </span>
           )}
-          <span className="font-display text-lg font-semibold tracking-tight text-ink">Friends</span>
+          <span className="font-display text-[19px] font-semibold tracking-tight text-ink">Friends</span>
         </Link>
         <div className="flex items-center gap-2">
-          <Link href="/meet/scout" aria-label="Scout" className="press grid size-9 place-items-center rounded-full border border-line bg-surface text-mint-deep">
-            <Sparkles size={17} />
+          <Link
+            href="/meet/chats?tab=activity"
+            aria-label={unread ? `Activity, ${unread} unread` : "Activity"}
+            className="press relative grid size-9 place-items-center rounded-full bg-surface text-ink-soft"
+            style={{ boxShadow: "var(--shadow-card)" }}
+          >
+            <Bell size={17} />
+            {unread > 0 && (
+              <span className="pop-in tnum absolute -right-0.5 -top-0.5 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-rose px-1 text-[10px] font-semibold text-white ring-2 ring-bg">
+                {unread > 9 ? "9+" : unread}
+              </span>
+            )}
           </Link>
           <button
             onClick={toDating}
-            className="press flex items-center gap-1.5 rounded-full border border-rose/40 bg-rose-soft px-3 py-1.5 text-xs font-semibold text-rose"
+            className="press flex items-center gap-1.5 rounded-full border border-rose/30 bg-rose-soft px-3 py-1.5 text-xs font-semibold text-rose"
           >
             <ArrowLeftRight size={13} /> Dating
           </button>
         </div>
       </header>
 
-      <main className={`flex-1 ${showStrip ? "pb-52" : "pb-24"}`}>{children}</main>
-
-      {showStrip && (
-        <div className="pointer-events-none fixed inset-x-0 bottom-[9rem] z-40 mx-auto max-w-[440px] px-4">
-          <div className="flex justify-end">
-            <Link
-              href="/meet/create"
-              aria-label="Start a plan"
-              className="press pop-in pointer-events-auto grid size-14 place-items-center rounded-full bg-mint text-white"
-              style={{ boxShadow: "var(--shadow-mint)" }}
-            >
-              <Plus size={26} />
-            </Link>
-          </div>
-        </div>
-      )}
+      <main className="flex-1 pb-28">{children}</main>
 
       <nav className="fixed inset-x-0 bottom-0 z-40 mx-auto max-w-[440px] px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2">
-        {showStrip && <div className="mb-2">{<AdStrip />}</div>}
-        <div className="isolate flex items-center justify-between rounded-full border border-line bg-bg-2/90 px-2 py-2 backdrop-blur-xl" style={{ boxShadow: "var(--shadow-pop)" }}>
-          {TABS.map(({ href, label, Icon }) => {
-            const active = path === href;
+        <div
+          className="isolate flex items-center justify-between rounded-[28px] border border-line bg-bg-2/90 px-2 py-2 backdrop-blur-xl"
+          style={{ boxShadow: "var(--shadow-pop)" }}
+        >
+          {TABS.map(({ href, label, Icon, match, center }) => {
+            const active = match(path);
+            if (center)
+              return (
+                <Link key={href} href={href} aria-label="Start a plan" className="flex flex-1 justify-center">
+                  <span
+                    className={`press grid size-12 place-items-center rounded-2xl text-white transition-colors ${active ? "bg-mint-deep" : "bg-mint"}`}
+                    style={{ boxShadow: "var(--shadow-mint)" }}
+                  >
+                    <Plus size={24} strokeWidth={2.5} />
+                  </span>
+                </Link>
+              );
             return (
               <Link
                 key={href}
                 href={href}
-                className={`press relative flex flex-1 flex-col items-center gap-0.5 rounded-full py-1.5 text-[10px] font-semibold tracking-wide transition-colors ${
-                  active ? "text-mint" : "text-ink-faint"
+                aria-current={active ? "page" : undefined}
+                className={`press relative flex flex-1 flex-col items-center gap-0.5 rounded-2xl py-1.5 text-[10px] font-semibold transition-colors ${
+                  active ? "text-mint-deep" : "text-ink-faint"
                 }`}
               >
                 {active && (
                   <motion.span
                     layoutId="meet-tab"
-                    className="absolute inset-0 -z-10 rounded-full bg-mint-soft"
+                    className="absolute inset-0 -z-10 rounded-2xl bg-mint-soft"
                     transition={{ type: "spring", stiffness: 500, damping: 38 }}
                   />
                 )}
-                <Icon size={20} strokeWidth={active ? 2.5 : 2} />
+                <Icon size={20} strokeWidth={active ? 2.4 : 2} />
                 {label}
               </Link>
             );

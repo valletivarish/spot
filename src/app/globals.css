@@ -25,6 +25,7 @@
   --color-mint: var(--mint);
   --color-mint-deep: var(--mint-deep);
   --color-mint-soft: var(--mint-soft);
+  --color-hero: var(--hero);
 
   --font-display: var(--font-fraunces), Georgia, serif;
   --font-sans: var(--font-instrument), ui-sans-serif, system-ui, sans-serif;
@@ -58,6 +59,7 @@
   --mint: #3ddc91;
   --mint-deep: #1fb673;
   --mint-soft: rgba(61, 220, 145, 0.14);
+  --hero: #1b1413;
 
   /* keyboard-focus accent, overridden per world */
   --focus: var(--rose);
@@ -87,6 +89,7 @@
   --mint: #0fae5f;
   --mint-deep: #0a8b4b;
   --mint-soft: #d6f3e3;
+  --hero: #0f1a14;
   --focus: var(--mint);
 
   --shadow-card: 0 1px 2px rgba(18, 40, 28, 0.06), 0 16px 36px -18px rgba(18, 40, 28, 0.2);
