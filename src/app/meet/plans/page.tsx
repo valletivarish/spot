@@ -11,6 +11,7 @@ import { Skeleton } from "@/components/Skeleton";
 import { Avatars, Tick, WhenChip } from "@/components/ui";
 import { dayBucket, groupByDay } from "@/lib/when";
 import { WeekDots, nextFromRhythm } from "../groups/rhythm";
+import { haptic } from "@/lib/haptics";
 
 type Plan = {
   id: string;
@@ -116,7 +117,10 @@ function Plans() {
               key={t.k}
               role="tab"
               aria-selected={on}
-              onClick={() => setTab(t.k)}
+              onClick={() => {
+                if (tab !== t.k) haptic("tick");
+                setTab(t.k);
+              }}
               className={`press relative h-10 flex-1 rounded-full text-[14px] font-semibold transition-colors duration-200 ${on ? "text-ink" : "text-ink-soft"}`}
             >
               {on && (
@@ -191,13 +195,19 @@ function Upcoming({ plans }: { plans: Plan[] }) {
   return (
     <div>
       <div className="no-bar mt-2 flex snap-x scroll-px-4 gap-2 overflow-x-auto px-4 py-2" role="tablist" aria-label="Pick a day">
-        <RailPill on={day === null} onClick={() => setDay(null)} top="All" big={String(plans.length)} dot={false} reduce={!!reduce} label="All days" />
+        <RailPill on={day === null} onClick={() => {
+          haptic("tick");
+          setDay(null);
+        }} top="All" big={String(plans.length)} dot={false} reduce={!!reduce} label="All days" />
         {rail.map((r, i) => (
           <RailPill
             key={r.key}
             on={day === r.key}
             disabled={!r.has}
-            onClick={() => setDay(day === r.key ? null : r.key)}
+            onClick={() => {
+              haptic("tick");
+              setDay(day === r.key ? null : r.key);
+            }}
             top={i === 0 ? "Today" : r.date.toLocaleDateString("en-IN", { weekday: "short" })}
             big={String(r.date.getDate())}
             dot={r.has}
@@ -356,6 +366,7 @@ function GroupsList({ groups, setGroups }: { groups: Group[] | null; setGroups: 
 
   async function joinToggle(g: Group) {
     const next = !g.joined;
+    haptic(next ? "success" : "tick");
     setGroups((cur) => cur?.map((x) => (x.id === g.id ? { ...x, joined: next, memberCount: x.memberCount + (next ? 1 : -1) } : x)) ?? cur);
     await fetch(`/api/meet/groups/${g.id}`, {
       method: "POST",

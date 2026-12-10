@@ -8,6 +8,7 @@ import { DEFAULT_CATEGORIES } from "@/lib/config";
 import { VenueInput } from "@/components/VenueInput";
 import { WhenChip } from "@/components/ui";
 import { coverFor } from "@/lib/covers";
+import { haptic } from "@/lib/haptics";
 
 const SKILLS = ["all-levels", "beginner", "intermediate", "advanced"];
 const cats = (DEFAULT_CATEGORIES as { id: string; label: string }[]) ?? [];
@@ -56,6 +57,7 @@ export default function CreatePlan() {
       const d = await r.json();
       if (d.id) {
         // a short beat of celebration before we hand off to the plan page
+        haptic("success");
         setDone(true);
         setTimeout(
           () => router.push(`/meet/plans/${d.id}`),
@@ -63,8 +65,10 @@ export default function CreatePlan() {
         );
         return;
       }
+      haptic("warning");
       setErr(d.error ?? "Could not create the plan. Try again.");
     } catch {
+      haptic("warning");
       setErr("Could not reach the server. Try again.");
     }
     setBusy(false);
@@ -150,7 +154,10 @@ export default function CreatePlan() {
                   type="button"
                   role="radio"
                   aria-checked={on}
-                  onClick={() => setCategory(c.id)}
+                  onClick={() => {
+                    haptic("tick");
+                    setCategory(c.id);
+                  }}
                   className={`press relative flex shrink-0 items-center gap-2 rounded-full border py-1.5 pl-1.5 pr-3.5 text-[13px] font-semibold transition-colors duration-200 ${
                     on
                       ? "border-mint text-white"
@@ -208,7 +215,10 @@ export default function CreatePlan() {
               <button
                 type="button"
                 aria-label="Fewer spots"
-                onClick={() => setCapacity((c) => clampCap(c - 1))}
+                onClick={() => {
+                  haptic("tick");
+                  setCapacity((c) => clampCap(c - 1));
+                }}
                 className="press grid size-10 place-items-center rounded-xl text-ink-soft"
               >
                 <Minus size={16} />
@@ -226,7 +236,10 @@ export default function CreatePlan() {
               <button
                 type="button"
                 aria-label="More spots"
-                onClick={() => setCapacity((c) => clampCap(c + 1))}
+                onClick={() => {
+                  haptic("tick");
+                  setCapacity((c) => clampCap(c + 1));
+                }}
                 className="press grid size-10 place-items-center rounded-xl text-ink-soft"
               >
                 <Plus size={16} />

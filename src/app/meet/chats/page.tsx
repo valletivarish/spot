@@ -7,6 +7,7 @@ import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { MessageCircle, Bell, Heart, MessageSquare, CalendarCheck, UserPlus, Hand, Sparkles } from "lucide-react";
 import { Skeleton } from "@/components/Skeleton";
 import { groupByDay } from "@/lib/when";
+import { haptic } from "@/lib/haptics";
 
 type Convo = {
   id: string;
@@ -124,7 +125,10 @@ function Inbox() {
                 key={t}
                 role="tab"
                 aria-selected={on}
-                onClick={() => router.replace(t === "activity" ? "/meet/chats?tab=activity" : "/meet/chats", { scroll: false })}
+                onClick={() => {
+                  haptic("tick");
+                  router.replace(t === "activity" ? "/meet/chats?tab=activity" : "/meet/chats", { scroll: false });
+                }}
                 className={`press relative flex h-10 items-center justify-center gap-2 rounded-full text-[14px] font-semibold transition-colors duration-200 ${
                   on ? "text-ink" : "text-ink-soft"
                 }`}

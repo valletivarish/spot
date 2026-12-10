@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { motion } from "framer-motion";
 import { Flame, Heart, User, ArrowLeftRight } from "lucide-react";
+import { haptic } from "@/lib/haptics";
 
 const TABS = [
   { href: "/dating", label: "Discover", Icon: Flame },
@@ -16,6 +17,7 @@ export default function DatingLayout({ children }: { children: React.ReactNode }
   const router = useRouter();
 
   async function toFriends() {
+    haptic("heavy");
     try {
       await fetch("/api/me/mode", {
         method: "POST",
@@ -42,6 +44,7 @@ export default function DatingLayout({ children }: { children: React.ReactNode }
                 key={href}
                 href={href}
                 aria-current={active ? "page" : undefined}
+                onClick={() => !active && haptic("tick")}
                 className={`press relative flex flex-1 flex-col items-center gap-0.5 rounded-2xl py-1.5 text-[10px] font-semibold transition-colors ${
                   active ? "text-white" : "text-white/50"
                 }`}

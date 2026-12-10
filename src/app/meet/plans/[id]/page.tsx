@@ -7,6 +7,7 @@ import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { ArrowLeft, MapPin, CalendarDays, Check, CalendarX, Share2, Users, Gauge, UsersRound, ArrowUpRight } from "lucide-react";
 import { Skeleton } from "@/components/Skeleton";
 import { Tick, WhenChip } from "@/components/ui";
+import { haptic } from "@/lib/haptics";
 
 type Person = { id: string; name: string; photo: string };
 type Detail = {
@@ -84,6 +85,7 @@ export default function PlanDetail() {
     if (!p || p === "missing") return;
     setBusy(true);
     const next = !p.imIn;
+    haptic(next ? "success" : "tick");
     setP({
       ...p,
       imIn: next,

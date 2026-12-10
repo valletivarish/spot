@@ -148,12 +148,19 @@ h1, h2, h3, .font-display {
   text-wrap: balance;
 }
 
-/* tactile press for any interactive element */
+/* tactile press for any interactive element: sinks fast under the finger,
+   then springs back with a slight overshoot on release, like a physical key */
 .press {
-  transition: transform 0.12s var(--ease-out);
+  transition: transform 0.36s cubic-bezier(0.34, 1.56, 0.64, 1);
+  touch-action: manipulation; /* no double-tap zoom delay */
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
 }
 .press:active {
-  transform: scale(0.97);
+  transform: scale(0.96);
+  transition-duration: 0.08s;
+  transition-timing-function: var(--ease-out);
 }
 
 /* the grain that gives the dark base its film texture */

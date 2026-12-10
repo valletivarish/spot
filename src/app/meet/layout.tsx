@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { motion } from "framer-motion";
 import { Home, CalendarDays, Compass, Inbox, Users, ArrowLeftRight, Plus, Bell } from "lucide-react";
+import { haptic } from "@/lib/haptics";
 
 // Five slots: four destinations and the centre "create" action.
 // Plans also owns Groups; Nearby owns People, Vibes, Scout and Spotlight; Inbox owns Chats and activity.
@@ -40,6 +41,7 @@ export default function MeetLayout({ children }: { children: React.ReactNode }) 
   }, [path]);
 
   async function toDating() {
+    haptic("heavy");
     try {
       await fetch("/api/me/mode", {
         method: "POST",
@@ -98,7 +100,7 @@ export default function MeetLayout({ children }: { children: React.ReactNode }) 
             const active = match(path);
             if (center)
               return (
-                <Link key={href} href={href} aria-label="Start a plan" className="flex flex-1 justify-center">
+                <Link key={href} href={href} aria-label="Start a plan" onClick={() => haptic("tap")} className="flex flex-1 justify-center">
                   <span
                     className={`press grid size-12 place-items-center rounded-2xl text-white transition-colors ${active ? "bg-mint-deep" : "bg-mint"}`}
                     style={{ boxShadow: "var(--shadow-mint)" }}
@@ -112,6 +114,7 @@ export default function MeetLayout({ children }: { children: React.ReactNode }) 
                 key={href}
                 href={href}
                 aria-current={active ? "page" : undefined}
+                onClick={() => !active && haptic("tick")}
                 className={`press relative flex flex-1 flex-col items-center gap-0.5 rounded-2xl py-1.5 text-[10px] font-semibold transition-colors ${
                   active ? "text-mint-deep" : "text-ink-faint"
                 }`}

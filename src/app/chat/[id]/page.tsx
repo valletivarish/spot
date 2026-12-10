@@ -5,6 +5,7 @@ import { useParams, useRouter } from "next/navigation";
 import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import { ArrowLeft, ArrowUp, MoreVertical, Ban, Flag, Check, MessageCircleOff } from "lucide-react";
 import { Skeleton } from "@/components/Skeleton";
+import { haptic } from "@/lib/haptics";
 
 type Msg = { id: string; fromId: string; text: string; createdAt: string };
 type Data = {
@@ -89,6 +90,7 @@ export default function ChatThread() {
   const send = useCallback(async () => {
     const body = text.trim();
     if (!body || !data) return;
+    haptic("tap");
     setText("");
     setSending(true);
     inFlight.current++;

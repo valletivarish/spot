@@ -10,12 +10,14 @@ import {
   AnimatePresence,
   useDragControls,
   useReducedMotion,
+  useMotionValueEvent,
   type PanInfo,
 } from "framer-motion";
 import { Heart, X, BadgeCheck, MapPin, RotateCcw, Sparkles, ChevronUp, Star } from "lucide-react";
 import type { FeedAd } from "@/components/SponsoredCard";
 import { Skeleton } from "@/components/Skeleton";
 import { LikeBurst } from "@/components/LikeBurst";
+import { haptic } from "@/lib/haptics";
 
 type Card = {
   id: string;
@@ -286,6 +288,16 @@ export default function DatingDiscover() {
   const y = useMotionValue(0);
   // +1 when grabbed on the top half, -1 on the bottom half: the card pivots around the finger
   const grab = useMotionValue(1);
+  // A detent you can feel: one tick each time a dragged card crosses the like or pass line.
+  const dragging = useRef(false);
+  const zone = useRef(0);
+  useMotionValueEvent(x, "change", (v) => {
+    const z = v > 110 ? 1 : v < -110 ? -1 : 0;
+    if (z !== zone.current) {
+      zone.current = z;
+      if (z && dragging.current) haptic("tick");
+    }
+  });
   const rotate = useTransform(() => (reduce ? 0 : (x.get() / 240) * 14 * grab.get()));
   // 0 at rest, 1 once the top card is far enough out to be committed
   const progress = useTransform(() => Math.min(1, Math.max(Math.abs(x.get()) / 160, Math.abs(y.get()) / 260)));
@@ -375,7 +387,10 @@ export default function DatingDiscover() {
           body: JSON.stringify({ targetId: card.id, action }),
         });
         const data = await r.json();
-        if (data.matched && data.match) setMatch({ id: data.match.id, name: data.match.name, photo: data.match.photo });
+        if (data.matched && data.match) {
+          haptic("success");
+          setMatch({ id: data.match.id, name: data.match.name, photo: data.match.photo });
+        }
       } catch {}
     },
     []
@@ -388,6 +403,7 @@ export default function DatingDiscover() {
       busy.current = true;
       setFlying(true);
       const isSuper = action === "super";
+      haptic(isSuper ? "heavy" : "tap");
       const dir = action === "pass" ? -1 : 1;
       const mv = isSuper ? y : x;
       const target = isSuper ? -(window.innerHeight + 200) : dir * (window.innerWidth + 200);
@@ -408,6 +424,7 @@ export default function DatingDiscover() {
 
   function rewind() {
     if (i === 0 || busy.current) return;
+    haptic("tap");
     busy.current = true;
     setFlying(true);
     rewinding.current = exits.current[i - 1] ?? "pass";
@@ -460,6 +477,7 @@ export default function DatingDiscover() {
   }, [match]);
 
   function onDragStart(e: PointerEvent | MouseEvent | TouchEvent) {
+    dragging.current = true;
     const el = (e.target as HTMLElement | null)?.closest("[data-top-card]");
     const pt = "touches" in e ? e.touches[0] : e;
     if (el && pt) {
@@ -469,6 +487,7 @@ export default function DatingDiscover() {
   }
 
   function onDragEnd(_e: unknown, info: PanInfo) {
+    dragging.current = false;
     const top = deck?.[i];
     if (!top) return;
     const { offset, velocity } = info;

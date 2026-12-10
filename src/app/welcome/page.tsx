@@ -4,6 +4,7 @@ import { useState, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { motion, AnimatePresence, useAnimationControls, useReducedMotion } from "framer-motion";
 import { ArrowRight, Loader2 } from "lucide-react";
+import { haptic } from "@/lib/haptics";
 
 const EASE = [0.16, 1, 0.3, 1] as const;
 
@@ -38,9 +39,11 @@ export default function Welcome() {
       const d = await r.json();
       if (!r.ok) {
         setError("That code is not right");
+        haptic("warning");
         if (!reduce) shake.start({ x: [0, -10, 10, -7, 7, -3, 0], transition: { duration: 0.38, ease: "easeInOut" } });
         return;
       }
+      haptic("success");
       router.replace(d.complete ? "/" : "/onboarding");
     } finally { setBusy(false); }
   }

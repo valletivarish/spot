@@ -4,6 +4,7 @@ import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { motion, useReducedMotion, type Variants } from "framer-motion";
 import { Heart, Users, ArrowUpRight } from "lucide-react";
+import { haptic } from "@/lib/haptics";
 
 const SIDES = [
   {
@@ -57,6 +58,7 @@ export default function Entry() {
   }, [router]);
 
   async function choose(mode: string, href: string) {
+    haptic("heavy");
     setChosen(mode);
     try {
       await fetch("/api/me/mode", {

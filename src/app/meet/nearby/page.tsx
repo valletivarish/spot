@@ -9,6 +9,7 @@ import { Avatars, LiveDot, Tick } from "@/components/ui";
 import { Skeleton } from "@/components/Skeleton";
 import { SponsoredVibe } from "@/components/SponsoredVibe";
 import { coverFor } from "@/lib/covers";
+import { haptic } from "@/lib/haptics";
 
 type Room = { id: string; title: string; topic: string; neighborhood: string; live: number; faces?: string[] };
 type Person = { id: string; name: string; age: number; neighborhood: string; sameArea: boolean; shared: string[]; photo: string };
@@ -48,6 +49,7 @@ export default function Nearby({ searchParams }: { searchParams: Promise<{ tab?:
   }, []);
 
   function pick(t: Tab) {
+    if (t !== tab) haptic("tick");
     setTab(t);
     window.history.replaceState(null, "", `?tab=${t}`);
   }
@@ -223,6 +225,7 @@ function People({ people }: { people: Person[] | null }) {
   const [opening, setOpening] = useState<string | null>(null);
 
   async function sayHi(targetId: string) {
+    haptic("tap");
     setOpening(targetId);
     try {
       const r = await fetch("/api/chat/start", {

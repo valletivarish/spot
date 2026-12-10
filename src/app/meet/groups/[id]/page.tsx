@@ -8,6 +8,7 @@ import { ArrowLeft, Check, CalendarDays, Share2, UsersRound, Flame, Plus, Chevro
 import { Skeleton } from "@/components/Skeleton";
 import { Avatars, Tick, WhenChip } from "@/components/ui";
 import { WeekDots, cadenceLabel, nextFromRhythm } from "../rhythm";
+import { haptic } from "@/lib/haptics";
 
 const EASE = [0.23, 1, 0.32, 1] as const;
 
@@ -60,6 +61,7 @@ export default function GroupDetail() {
     if (!g || g === "missing") return;
     setBusy(true);
     const next = !g.joined;
+    haptic(next ? "success" : "tick");
     setG({ ...g, joined: next, memberCount: g.memberCount + (next ? 1 : -1) });
     setJustJoined(next);
     try {
@@ -241,7 +243,10 @@ export default function GroupDetail() {
                 key={t}
                 role="tab"
                 aria-selected={on}
-                onClick={() => setTab(t)}
+                onClick={() => {
+                  if (tab !== t) haptic("tick");
+                  setTab(t);
+                }}
                 className={`press relative h-10 flex-1 rounded-full text-[14px] font-semibold transition-colors duration-200 ${on ? "text-ink" : "text-ink-soft"}`}
               >
                 {on && (

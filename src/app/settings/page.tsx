@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
-import { ArrowLeft, Bell, Moon, Ban, LogOut, MapPin, ShieldCheck } from "lucide-react";
+import { ArrowLeft, Bell, Moon, Ban, LogOut, MapPin, ShieldCheck, Vibrate } from "lucide-react";
 import { Skeleton } from "@/components/Skeleton";
+import { haptic, hapticsEnabled, setHapticsEnabled, subscribeHaptics } from "@/lib/haptics";
 
 type Blocked = { id: string; name: string; photo: string };
 type Me = { name: string; neighborhood: string; city: string; photo: string; verified: boolean };
@@ -15,6 +16,7 @@ export default function Settings() {
   const [blocked, setBlocked] = useState<Blocked[] | null>(null);
   const [pushOn, setPushOn] = useState(true);
   const [quietOn, setQuietOn] = useState(true);
+  const hapticsOn = useSyncExternalStore(subscribeHaptics, hapticsEnabled, () => true);
 
   useEffect(() => {
     fetch("/api/me/profile").then((r) => r.json()).then((d) => setMe(d)).catch(() => {});
@@ -69,6 +71,10 @@ export default function Settings() {
           <Group title="Notifications">
             <Toggle label="Push notifications" hint="Plans, invites and messages" Icon={Bell} tile="bg-rose" on={pushOn} set={setPushOn} />
             <Toggle label="Quiet hours" hint="10 pm to 8 am" Icon={Moon} tile="bg-[#3b4a8f]" on={quietOn} set={setQuietOn} last />
+          </Group>
+
+          <Group title="Feel">
+            <Toggle label="Haptics" hint="A light tap when you join, like, swipe or switch" Icon={Vibrate} tile="bg-mint" on={hapticsOn} set={setHapticsEnabled} last />
           </Group>
 
           <Group title="Blocked accounts">
@@ -134,7 +140,15 @@ function Tile({ Icon, className }: { Icon: typeof Bell; className: string }) {
 function Toggle({ label, hint, Icon, tile, on, set, last }: { label: string; hint: string; Icon: typeof Bell; tile: string; on: boolean; set: (v: boolean) => void; last?: boolean }) {
   const reduce = useReducedMotion();
   return (
-    <button role="switch" aria-checked={on} onClick={() => set(!on)} className="group flex w-full items-center gap-3 pl-4 pr-3 text-left transition-colors active:bg-surface-2">
+    <button
+      role="switch"
+      aria-checked={on}
+      onClick={() => {
+        set(!on);
+        haptic("tick"); // after set: turning haptics on confirms with a tick, turning them off stays silent
+      }}
+      className="group flex w-full items-center gap-3 pl-4 pr-3 text-left transition-colors active:bg-surface-2"
+    >
       <Tile Icon={Icon} className={tile} />
       <span className={`flex flex-1 items-center gap-3 py-3 ${last ? "" : "border-b border-line"}`}>
         <span className="flex-1">

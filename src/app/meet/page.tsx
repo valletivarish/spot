@@ -13,6 +13,7 @@ import { VenueInput } from "@/components/VenueInput";
 import { Skeleton, CardSkeleton } from "@/components/Skeleton";
 import { Tick, LiveDot, Avatars, WhenChip, SectionHeader } from "@/components/ui";
 import { whenLabel } from "@/lib/when";
+import { haptic } from "@/lib/haptics";
 
 const EASE = [0.16, 1, 0.3, 1] as const;
 // small enter/exit used for composer panels and other things that come and go
@@ -138,6 +139,7 @@ export default function Home() {
   }, []);
 
   async function like(p: Post) {
+    haptic(p.likedByMe ? "tick" : "tap");
     if (!p.likedByMe) {
       setBurst(p.id);
       setTimeout(() => setBurst((b) => (b === p.id ? null : b)), 600);
@@ -168,7 +170,8 @@ export default function Home() {
     setVenue("");
     setMode("none");
     try {
-      await fetch("/api/meet/feed", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+      const r = await fetch("/api/meet/feed", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }).catch(() => null);
+      haptic(r?.ok ? "success" : "warning");
       load();
     } finally {
       setPosting(false);
@@ -177,6 +180,7 @@ export default function Home() {
 
   async function vote(p: Post, option: number) {
     if (!p.poll || p.poll.myVote !== null) return;
+    haptic("tick");
     const r = await fetch("/api/meet/poll/vote", {
       method: "POST",
       headers: { "content-type": "application/json" },
@@ -202,6 +206,7 @@ export default function Home() {
     const ok = await fetch(`/api/meet/plans/${p.id}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "join" }) })
       .then((r) => r.ok)
       .catch(() => false);
+    haptic(ok ? "success" : "warning");
     if (!ok) setPlans((cur) => cur?.map((x) => (x.id === p.id ? p : x)) ?? cur);
   }
 

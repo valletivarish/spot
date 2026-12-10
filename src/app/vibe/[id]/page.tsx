@@ -6,6 +6,7 @@ import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { ArrowLeft, Send, Radio } from "lucide-react";
 import { Skeleton } from "@/components/Skeleton";
 import { Avatars, LiveDot, Tick } from "@/components/ui";
+import { haptic } from "@/lib/haptics";
 
 type Msg = { id: string; fromId: string; name: string; photo: string; text: string };
 type Room = { meId: string; title: string; topic: string; neighborhood: string; live: number; faces?: string[]; messages: Msg[] };
@@ -79,6 +80,7 @@ export default function VibeRoom() {
   async function send() {
     const body = text.trim();
     if (!body || !room) return;
+    haptic("tap");
     setText("");
     const msg: Msg = { id: `tmp-${Date.now()}`, fromId: room.meId, name: "You", photo: "", text: body };
     pending.current.push(msg);
