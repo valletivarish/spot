@@ -6,6 +6,8 @@ import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { ArrowLeft, Loader2, Minus, Plus } from "lucide-react";
 import { DEFAULT_CATEGORIES } from "@/lib/config";
 import { VenueInput } from "@/components/VenueInput";
+import { WhenChip } from "@/components/ui";
+import { coverFor } from "@/lib/covers";
 
 const SKILLS = ["all-levels", "beginner", "intermediate", "advanced"];
 const cats = (DEFAULT_CATEGORIES as { id: string; label: string }[]) ?? [];
@@ -76,17 +78,52 @@ export default function CreatePlan() {
       <button
         onClick={() => router.back()}
         aria-label="Back"
-        className="press mb-3 grid size-9 place-items-center rounded-full bg-surface text-ink-soft"
+        className="press mb-3 grid size-10 place-items-center rounded-full bg-surface text-ink-soft"
         style={{ boxShadow: "var(--shadow-card)" }}
       >
         <ArrowLeft size={18} />
       </button>
-      <h1 className="font-display text-[1.9rem] font-light leading-tight tracking-tight text-ink">
+      <h1 className="font-display text-[34px] font-semibold leading-none tracking-tight text-ink">
         Start a plan
       </h1>
-      <p className="mt-1.5 text-sm text-ink-soft">
+      <p className="mt-2 text-[14px] text-ink-soft">
         Pick a time and place. People nearby can join.
       </p>
+
+      {/* live preview: this is how the plan will look in everyone's Plans list */}
+      <div className="relative mt-5 aspect-[16/10] overflow-hidden rounded-[28px] bg-surface-2" style={{ boxShadow: "var(--shadow-card)" }}>
+        <AnimatePresence initial={false}>
+          <motion.img
+            key={category}
+            src={coverFor(category, category)}
+            alt=""
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.35, ease: EASE }}
+            className="absolute inset-0 size-full object-cover"
+          />
+        </AnimatePresence>
+        <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/15 to-transparent" />
+        <div className="absolute inset-x-3 top-3 flex items-start justify-between gap-2">
+          {startAt ? (
+            <WhenChip start={new Date(startAt)} durationMins={60} className="shadow-sm" />
+          ) : (
+            <span className="rounded-full bg-black/25 px-2.5 py-1 text-[12px] font-semibold text-white/80 backdrop-blur-md">Pick a time</span>
+          )}
+          <span className="rounded-full bg-black/25 px-2.5 py-1 text-[12px] font-semibold text-white backdrop-blur-md">
+            {womenOnly ? "Women only" : (cats.find((c) => c.id === category)?.label ?? "")}
+          </span>
+        </div>
+        <div className="absolute inset-x-4 bottom-3.5">
+          <p className={`font-display text-[22px] font-semibold leading-tight text-balance ${title.trim() ? "text-white" : "text-white/60"}`}>
+            {title.trim() || "Your plan"}
+          </p>
+          <p className="mt-0.5 truncate text-[13px] text-white/75">
+            {venueName.trim() || "Somewhere nearby"} · {capacity} spots
+          </p>
+        </div>
+      </div>
 
       <div className="stagger mt-6 space-y-5">
         <Field label="What is the plan">
@@ -114,7 +151,7 @@ export default function CreatePlan() {
                   role="radio"
                   aria-checked={on}
                   onClick={() => setCategory(c.id)}
-                  className={`press relative shrink-0 rounded-full border px-3.5 py-2 text-[13px] font-semibold transition-colors duration-200 ${
+                  className={`press relative flex shrink-0 items-center gap-2 rounded-full border py-1.5 pl-1.5 pr-3.5 text-[13px] font-semibold transition-colors duration-200 ${
                     on
                       ? "border-mint text-white"
                       : "border-line-strong bg-bg-2 text-ink-soft"
@@ -131,6 +168,8 @@ export default function CreatePlan() {
                       }
                     />
                   )}
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={coverFor(c.id, c.id, 96)} alt="" className="relative size-7 rounded-full object-cover" />
                   <span className="relative">{c.label}</span>
                 </button>
               );
@@ -255,7 +294,7 @@ export default function CreatePlan() {
       <button
         onClick={create}
         disabled={!valid || busy}
-        className="press mt-6 flex w-full items-center justify-center gap-2 rounded-2xl bg-mint py-3.5 font-semibold text-white transition-[opacity,box-shadow] duration-200 disabled:opacity-40"
+        className="press mt-6 flex h-[52px] w-full items-center justify-center gap-2 rounded-full bg-mint font-semibold text-white transition-[opacity,box-shadow] duration-200 disabled:opacity-40"
         style={{ boxShadow: valid ? "var(--shadow-mint)" : "none" }}
       >
         {busy && <Loader2 size={17} className="animate-spin" />}{" "}

@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Megaphone } from "lucide-react";
 import type { FeedAd } from "./SponsoredCard";
 
 // Native promoted entry styled like a plan card (not the generic ad card).
@@ -33,45 +32,28 @@ export function SponsoredPlan() {
     else router.push(href);
   }
 
+  // Native plan shape (photo card + title below), with a quiet "Sponsored" label: never louder than real plans.
   return (
-    // the wrapper carries the arrival animation so .press keeps control of the card's transform
-    <div className="rise">
-      <button
-        onClick={go}
-        className="press lift group block w-full rounded-3xl border border-mint/40 bg-surface p-4 text-left"
-        style={{ boxShadow: "var(--shadow-card)" }}
-      >
-        <div className="flex items-center gap-1.5">
-          <span className="flex items-center gap-1 rounded-full bg-mint px-2.5 py-0.5 text-[11px] font-semibold text-white">
-            <Megaphone size={11} /> Promoted
-          </span>
-          <span className="text-[11px] font-semibold text-ink-soft">
-            {ad.business.name}
-          </span>
-        </div>
-        <div className="mt-2.5 flex gap-3">
-          <div className="size-16 shrink-0 overflow-hidden rounded-2xl bg-surface-2">
-            <img
-              src={ad.cover}
-              alt=""
-              className="size-full object-cover transition-transform duration-500 ease-out group-hover:scale-105"
-            />
-          </div>
-          <div className="min-w-0 flex-1">
-            <h3 className="font-display text-lg font-semibold leading-tight text-ink">
-              {ad.headline}
-            </h3>
-            {ad.body && (
-              <p className="mt-0.5 line-clamp-2 text-[13px] text-ink-soft">
-                {ad.body}
-              </p>
-            )}
-          </div>
-        </div>
-        <span className="mt-3 block w-full rounded-full bg-mint-soft py-2 text-center text-[13px] font-semibold text-mint-deep transition-colors duration-200 group-hover:bg-mint group-hover:text-white">
-          {ad.ctaLabel}
-        </span>
-      </button>
-    </div>
+    <button onClick={go} className="press lift group block w-full rounded-[28px] text-left">
+      <div className="relative aspect-[21/9] overflow-hidden rounded-[28px] bg-surface-2">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src={ad.cover}
+          alt=""
+          loading="lazy"
+          className="absolute inset-0 size-full object-cover transition-transform duration-500 ease-out [@media(hover:hover)]:group-hover:scale-[1.03]"
+        />
+        <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-black/5 to-transparent" />
+        <span className="absolute bottom-3 left-3.5 text-[13px] font-semibold text-white">{ad.business.name}</span>
+      </div>
+      <div className="px-1 pt-3">
+        <p className="text-[12px] text-ink-faint">Sponsored</p>
+        <h3 className="mt-0.5 font-display text-[18px] font-semibold leading-tight text-ink">{ad.headline}</h3>
+        <p className="mt-1 flex items-center gap-1.5 text-[13.5px] text-ink-soft">
+          {ad.body && <span className="line-clamp-1 min-w-0">{ad.body}</span>}
+          <span className="shrink-0 font-semibold text-mint-deep">{ad.ctaLabel}</span>
+        </p>
+      </div>
+    </button>
   );
 }

@@ -2,11 +2,10 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Radio } from "lucide-react";
 import type { FeedAd } from "./SponsoredCard";
 import { Skeleton } from "./Skeleton";
 
-// Native sponsored entry styled like a live vibe room.
+// Native sponsored row among the rooms: same surface and radius as content, quiet label, no live cues.
 export function SponsoredVibe() {
   const router = useRouter();
   const [ad, setAd] = useState<FeedAd | null>(null);
@@ -24,7 +23,7 @@ export function SponsoredVibe() {
   }, []);
 
   // Hold the slot while the ad loads so the list below does not jump when it lands.
-  if (!loaded) return <Skeleton className="h-[102px] w-full rounded-3xl" />;
+  if (!loaded) return <Skeleton className="h-[96px] w-full rounded-3xl" />;
   if (!ad) return null;
 
   async function go() {
@@ -39,18 +38,18 @@ export function SponsoredVibe() {
   }
 
   return (
-    <button onClick={go} className="press lift rise flex w-full items-center gap-3 rounded-3xl border border-mint/40 bg-surface p-4 text-left" style={{ boxShadow: "var(--shadow-card)" }}>
-      <span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-mint-soft text-mint-deep">
-        <Radio size={22} />
-      </span>
+    <button onClick={go} className="press flex w-full items-center gap-3 rounded-3xl bg-surface p-3 text-left" style={{ boxShadow: "var(--shadow-card)" }}>
+      {ad.cover ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={ad.cover} alt="" className="size-[72px] shrink-0 rounded-2xl object-cover" />
+      ) : (
+        <span className="size-[72px] shrink-0 rounded-2xl bg-surface-2" />
+      )}
       <div className="min-w-0 flex-1">
-        <span className="rounded-full bg-mint px-2 py-0.5 text-[11px] font-semibold text-white">Sponsored</span>
-        <h3 className="mt-1 truncate font-display text-base font-semibold text-ink">{ad.headline}</h3>
-        <p className="truncate text-[12px] text-ink-soft">{ad.business.name}{ad.body ? ` · ${ad.body}` : ""}</p>
+        <p className="truncate text-[12px] text-ink-faint">Sponsored · {ad.business.name}</p>
+        <h3 className="mt-0.5 line-clamp-2 font-display text-[16px] font-semibold leading-snug text-ink">{ad.headline}</h3>
+        <p className="mt-1 text-[13px] font-semibold text-mint-deep">{ad.ctaLabel}</p>
       </div>
-      <span className="shrink-0 rounded-full bg-mint px-3 py-1.5 text-[12px] font-semibold text-white" style={{ boxShadow: "var(--shadow-mint)" }}>
-        {ad.ctaLabel}
-      </span>
     </button>
   );
 }

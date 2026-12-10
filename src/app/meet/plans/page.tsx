@@ -1,20 +1,26 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
+import Link from "next/link";
+import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { MapPin, Clock, Users, Repeat, CalendarDays, Map as MapIcon, List, Building2, ArrowUpRight, Plus } from "lucide-react";
+import { CalendarDays, Check, ChevronRight, Building2, Plus, UsersRound } from "lucide-react";
 import { SponsoredPlan } from "@/components/SponsoredPlan";
 import { PlansMap } from "@/components/PlansMap";
-import { CardSkeleton, Skeleton } from "@/components/Skeleton";
+import { Skeleton } from "@/components/Skeleton";
+import { Avatars, Tick, WhenChip } from "@/components/ui";
+import { dayBucket, groupByDay } from "@/lib/when";
+import { WeekDots, nextFromRhythm } from "../groups/rhythm";
 
 type Plan = {
   id: string;
   title: string;
   category: string;
+  categoryId: string;
   neighborhood: string;
   venue: string;
-  when: string;
+  startAt: string;
+  durationMins: number;
   going: number;
   capacity: number;
   spotsLeft: number;
@@ -22,15 +28,52 @@ type Plan = {
   recurring: boolean;
   lat: number | null;
   lng: number | null;
+  cover: string;
+  faces: string[];
+  imIn: boolean;
 };
+
+type Group = {
+  id: string;
+  name: string;
+  category: string;
+  neighborhood: string;
+  memberCount: number;
+  joined: boolean;
+  womenOnly: boolean;
+  cover: string;
+  faces: string[];
+  recurringDays: string[];
+  recurringTime: string;
+  next: { id: string; startAt: string; durationMins: number; going: number } | null;
+};
+
+const TABS = [
+  { k: "upcoming", label: "Upcoming" },
+  { k: "groups", label: "Groups" },
+  { k: "map", label: "Map" },
+] as const;
+type TabKey = (typeof TABS)[number]["k"];
 
 const EASE = [0.16, 1, 0.3, 1] as const;
 
-export default function Plans() {
+export default function PlansPage() {
+  return (
+    <Suspense fallback={<PlansSkeleton />}>
+      <Plans />
+    </Suspense>
+  );
+}
+
+function Plans() {
   const router = useRouter();
+  const path = usePathname();
+  const params = useSearchParams();
   const reduce = useReducedMotion();
+  const q = params.get("tab");
+  const tab: TabKey = q === "groups" || q === "map" ? q : "upcoming";
   const [plans, setPlans] = useState<Plan[] | null>(null);
-  const [view, setView] = useState<"list" | "map">("list");
+  const [groups, setGroups] = useState<Group[] | null>(null);
   // stable so PlansMap doesn't tear down and rebuild the map on every render
   const openPlan = useCallback((id: string) => router.push(`/meet/plans/${id}`), [router]);
 
@@ -41,176 +84,441 @@ export default function Plans() {
       .catch(() => setPlans([]));
   }, []);
 
-  return (
-    <div className="px-4 pt-4 pb-6">
-      <h1 className="font-display text-[1.9rem] font-light leading-tight tracking-tight text-ink">Plans this week</h1>
-      <p className="mt-1.5 text-sm text-ink-soft">Real things happening near you. Jump in.</p>
+  useEffect(() => {
+    if (tab !== "groups" || groups) return;
+    fetch("/api/meet/groups")
+      .then((r) => r.json())
+      .then((d) => setGroups(d.groups ?? []))
+      .catch(() => setGroups([]));
+  }, [tab, groups]);
 
-      <div className="mt-4 space-y-3">
-        <SponsoredPlan />
-        <button
-          onClick={() => router.push("/meet/spotlight")}
-          className="press lift group flex w-full items-center gap-3 rounded-3xl border border-mint/30 bg-mint-soft p-3.5 text-left"
-          style={{ boxShadow: "var(--shadow-card)" }}
-        >
-          <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-mint text-white" style={{ boxShadow: "var(--shadow-mint)" }}>
-            <Building2 size={22} />
-          </span>
-          <div className="min-w-0 flex-1">
-            <p className="font-display text-[15px] font-semibold leading-tight text-ink">Spotlight in 3D</p>
-            <p className="mt-0.5 text-[12.5px] text-ink-soft">Tour sponsored spots across the city</p>
-          </div>
-          <ArrowUpRight
-            size={20}
-            className="shrink-0 text-mint-deep transition-transform duration-200 ease-out group-hover:-translate-y-0.5 group-hover:translate-x-0.5"
-          />
-        </button>
+  const setTab = (k: TabKey) => router.replace(k === "upcoming" ? path : `${path}?tab=${k}`, { scroll: false });
+
+  const mine = plans?.filter((p) => p.imIn).length ?? 0;
+  const context = !plans
+    ? "Finding what's on near you"
+    : tab === "groups" && groups
+      ? `${groups.length} crews that meet every week`
+      : `${plans.length} plans this week${mine ? ` · you're in ${mine}` : ""}`;
+
+  return (
+    <div className="pt-3">
+      <header className="px-4">
+        <h1 className="font-display text-[34px] font-semibold leading-none tracking-tight text-ink">Plans</h1>
+        <p className="mt-2 text-[14px] text-ink-soft">{context}</p>
+      </header>
+
+      <div role="tablist" aria-label="Plans view" className="mx-4 mt-4 flex rounded-full bg-surface-2 p-1">
+        {TABS.map((t) => {
+          const on = tab === t.k;
+          return (
+            <button
+              key={t.k}
+              role="tab"
+              aria-selected={on}
+              onClick={() => setTab(t.k)}
+              className={`press relative h-10 flex-1 rounded-full text-[14px] font-semibold transition-colors duration-200 ${on ? "text-ink" : "text-ink-soft"}`}
+            >
+              {on && (
+                <motion.span
+                  layoutId="plans-seg"
+                  className="absolute inset-0 rounded-full bg-surface"
+                  style={{ boxShadow: "var(--shadow-card)" }}
+                  transition={reduce ? { duration: 0 } : { type: "spring", duration: 0.35, bounce: 0.15 }}
+                />
+              )}
+              <span className="relative">{t.label}</span>
+            </button>
+          );
+        })}
       </div>
 
-      {!plans ? (
-        <div role="status" aria-label="Loading plans" className="mt-6 space-y-3">
-          <Skeleton className="h-10 w-full rounded-full" />
-          <CardSkeleton />
-          <CardSkeleton />
-          <CardSkeleton />
-        </div>
-      ) : plans.length === 0 ? (
-        <EmptyPlans onCreate={() => router.push("/meet/create")} />
-      ) : (
-        <>
-          <div role="tablist" aria-label="View" className="mt-6 flex rounded-full border border-line bg-surface-2 p-1">
-            {([
-              { k: "list", label: "List", Icon: List },
-              { k: "map", label: "Map", Icon: MapIcon },
-            ] as const).map((t) => {
-              const on = view === t.k;
-              return (
-                <button
-                  key={t.k}
-                  role="tab"
-                  aria-selected={on}
-                  onClick={() => setView(t.k)}
-                  className={`press relative flex flex-1 items-center justify-center gap-1.5 rounded-full py-2 text-[13px] font-semibold transition-colors duration-200 ${
-                    on ? "text-white" : "text-ink-soft"
-                  }`}
-                >
-                  {on && (
-                    <motion.span
-                      layoutId="plans-view-pill"
-                      className="absolute inset-0 rounded-full bg-mint"
-                      style={{ boxShadow: "var(--shadow-mint)" }}
-                      transition={reduce ? { duration: 0 } : { type: "spring", duration: 0.35, bounce: 0.15 }}
-                    />
-                  )}
-                  <span className="relative flex items-center gap-1.5">
-                    <t.Icon size={15} /> {t.label}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-
-          <AnimatePresence mode="wait" initial={false}>
-            {view === "map" ? (
-              <motion.div
-                key="map"
-                className="mt-4"
-                initial={{ opacity: 0, y: reduce ? 0 : 8 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, transition: { duration: 0.12 } }}
-                transition={{ duration: 0.25, ease: EASE }}
-              >
-                <PlansMap plans={plans} onPick={openPlan} />
-              </motion.div>
-            ) : (
-              <motion.div
-                key="list"
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0, transition: { duration: 0.12 } }}
-                transition={{ duration: 0.2 }}
-              >
-                <div className="stagger mt-4 space-y-3">
-                  {plans.map((p) => (
-                    // wrapper takes the stagger animation so .press/.lift keep control of the card's transform
-                    <div key={p.id}>
-                      <PlanCard p={p} onOpen={() => openPlan(p.id)} />
-                    </div>
-                  ))}
-                </div>
-              </motion.div>
-            )}
-          </AnimatePresence>
-        </>
-      )}
+      <AnimatePresence mode="wait" initial={false}>
+        <motion.div
+          key={tab}
+          initial={{ opacity: 0, y: reduce ? 0 : 6 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, transition: { duration: 0.1 } }}
+          transition={{ duration: 0.25, ease: EASE }}
+        >
+          {tab === "groups" ? (
+            <GroupsList groups={groups} setGroups={setGroups} />
+          ) : !plans ? (
+            <PlansListSkeleton />
+          ) : plans.length === 0 ? (
+            <EmptyPlans />
+          ) : tab === "map" ? (
+            <div className="mt-4 px-4">
+              <PlansMap plans={plans} onPick={openPlan} />
+            </div>
+          ) : (
+            <Upcoming plans={plans} />
+          )}
+        </motion.div>
+      </AnimatePresence>
     </div>
   );
 }
 
-function PlanCard({ p, onOpen }: { p: Plan; onOpen: () => void }) {
-  const fill = p.capacity ? Math.min(1, p.going / p.capacity) : 0;
+/* ---------- Upcoming ---------- */
+
+function dayKey(d: Date) {
+  return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
+}
+
+function Upcoming({ plans }: { plans: Plan[] }) {
+  const reduce = useReducedMotion();
+  const [day, setDay] = useState<string | null>(null); // null = whole week
+
+  // The rail runs a week from today, stretched to reach the last plan (max two weeks).
+  const rail = useMemo(() => {
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const last = plans.reduce((m, p) => Math.max(m, +new Date(p.startAt)), 0);
+    const span = Math.min(14, Math.max(7, Math.ceil((last - +today) / 864e5) + 1));
+    const has = new Set(plans.map((p) => dayKey(new Date(p.startAt))));
+    return Array.from({ length: span }, (_, i) => {
+      const d = new Date(today);
+      d.setDate(d.getDate() + i);
+      return { key: dayKey(d), date: d, has: has.has(dayKey(d)) };
+    });
+  }, [plans]);
+
+  const shown = day ? plans.filter((p) => dayKey(new Date(p.startAt)) === day) : plans;
+  const sections = groupByDay(shown, (p) => p.startAt);
+  const firstId = shown[0]?.id;
+
+  return (
+    <div>
+      <div className="no-bar mt-2 flex snap-x scroll-px-4 gap-2 overflow-x-auto px-4 py-2" role="tablist" aria-label="Pick a day">
+        <RailPill on={day === null} onClick={() => setDay(null)} top="All" big={String(plans.length)} dot={false} reduce={!!reduce} label="All days" />
+        {rail.map((r, i) => (
+          <RailPill
+            key={r.key}
+            on={day === r.key}
+            disabled={!r.has}
+            onClick={() => setDay(day === r.key ? null : r.key)}
+            top={i === 0 ? "Today" : r.date.toLocaleDateString("en-IN", { weekday: "short" })}
+            big={String(r.date.getDate())}
+            dot={r.has}
+            reduce={!!reduce}
+            label={dayBucket(r.date)}
+          />
+        ))}
+      </div>
+
+      <div className="mt-2">
+        {sections.map((s, si) => (
+          <section key={s.day} aria-label={s.day}>
+            <div className="sticky top-[56px] z-20 flex items-baseline justify-between bg-bg/85 px-4 pb-2 pt-4 backdrop-blur-xl">
+              <h2 className="font-display text-[22px] font-semibold leading-none text-ink">{s.day}</h2>
+              <span className="text-[13px] text-ink-faint">
+                <span className="tnum">{s.items.length}</span> {s.items.length === 1 ? "plan" : "plans"}
+              </span>
+            </div>
+            <div className="stagger space-y-6 px-4 pt-2">
+              {s.items.map((p) => (
+                <div key={p.id}>
+                  <PlanCard p={p} />
+                  {/* one quiet sponsored slot, after the first plan of the week */}
+                  {si === 0 && p.id === firstId && !day && (
+                    <div className="mt-6">
+                      <SponsoredPlan />
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+          </section>
+        ))}
+      </div>
+
+      <Link
+        href="/meet/spotlight"
+        className="press mx-4 mt-8 flex items-center gap-3 rounded-2xl border border-line px-3.5 py-3 text-left"
+      >
+        <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-surface-2 text-ink-soft">
+          <Building2 size={19} />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-[14px] font-semibold text-ink">Spotlight in 3D</span>
+          <span className="block text-[12.5px] text-ink-soft">Tour sponsored spots across the city</span>
+        </span>
+        <ChevronRight size={18} className="shrink-0 text-ink-faint" />
+      </Link>
+    </div>
+  );
+}
+
+function RailPill({
+  on,
+  disabled,
+  onClick,
+  top,
+  big,
+  dot,
+  reduce,
+  label,
+}: {
+  on: boolean;
+  disabled?: boolean;
+  onClick: () => void;
+  top: string;
+  big: string;
+  dot: boolean;
+  reduce: boolean;
+  label: string;
+}) {
   return (
     <button
-      onClick={onOpen}
-      className="press lift block w-full rounded-3xl border border-line bg-surface p-4 text-left"
-      style={{ boxShadow: "var(--shadow-card)" }}
+      role="tab"
+      aria-selected={on}
+      aria-label={label}
+      disabled={disabled}
+      onClick={onClick}
+      className={`press relative flex h-[74px] w-[54px] shrink-0 snap-start flex-col items-center justify-center rounded-[20px] transition-colors duration-200 disabled:opacity-45 ${
+        on ? "text-white" : "bg-surface text-ink"
+      }`}
+      style={on ? undefined : { boxShadow: "var(--shadow-card)" }}
     >
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span className="rounded-full bg-mint-soft px-2.5 py-0.5 text-[11px] font-semibold text-mint-deep">{p.category}</span>
-            {p.recurring && (
-              <span className="flex items-center gap-1 rounded-full bg-surface-2 px-2 py-0.5 text-[10px] font-semibold text-ink-soft">
-                <Repeat size={10} /> Weekly
-              </span>
-            )}
-            {p.womenOnly && <span className="rounded-full bg-rose-soft px-2 py-0.5 text-[10px] font-semibold text-rose">Women only</span>}
-          </div>
-          <h3 className="mt-2 font-display text-lg font-semibold leading-tight text-ink">{p.title}</h3>
-          <p className="mt-1.5 flex items-center gap-1.5 text-[13px] text-ink-soft">
-            <Clock size={13} className="shrink-0 text-mint-deep" /> {p.when}
-          </p>
-          <p className="mt-0.5 flex items-center gap-1.5 text-[13px] text-ink-soft">
-            <MapPin size={13} className="shrink-0 text-mint-deep" /> <span className="truncate">{p.venue || p.neighborhood}</span>
-          </p>
-        </div>
-        <div className="shrink-0 text-right">
-          <p className={`tnum font-display text-2xl font-semibold leading-none text-mint-deep`}>{p.spotsLeft}</p>
-          <p className="mt-1 text-[11px] font-semibold text-ink-faint">{p.spotsLeft === 1 ? "spot left" : "spots left"}</p>
-        </div>
-      </div>
-      <div className="mt-3 border-t border-line pt-2.5">
-        <div className="flex items-center gap-1.5 text-[12px] text-ink-soft">
-          <Users size={13} /> <span className="tnum font-semibold text-ink">{p.going}</span> going
-          {p.capacity > 0 && <span className="tnum ml-auto text-ink-faint">of {p.capacity}</span>}
-        </div>
-        {p.capacity > 0 && (
-          <div className="mt-2 h-1 overflow-hidden rounded-full bg-surface-2">
-            <div className="h-full origin-left rounded-full bg-mint" style={{ transform: `scaleX(${fill})` }} />
-          </div>
-        )}
-      </div>
+      {on && (
+        <motion.span
+          layoutId="plans-day"
+          className="absolute inset-0 rounded-[20px] bg-mint"
+          style={{ boxShadow: "var(--shadow-mint)" }}
+          transition={reduce ? { duration: 0 } : { type: "spring", duration: 0.35, bounce: 0.15 }}
+        />
+      )}
+      <span className={`relative text-[11px] font-semibold ${on ? "text-white/85" : "text-ink-faint"}`}>{top}</span>
+      <span className="tnum relative mt-0.5 font-display text-[22px] font-semibold leading-none">{big}</span>
+      <span className={`relative mt-1.5 size-1 rounded-full ${dot ? (on ? "bg-white" : "bg-mint") : "bg-transparent"}`} />
     </button>
   );
 }
 
-function EmptyPlans({ onCreate }: { onCreate: () => void }) {
+function PlanCard({ p }: { p: Plan }) {
+  const nearlyFull = p.capacity > 0 && p.spotsLeft > 0 && p.spotsLeft / p.capacity <= 0.25;
+  const where = p.venue || p.neighborhood;
   return (
-    <div className="pop-in mt-6 flex flex-col items-center rounded-3xl border border-line bg-surface px-6 py-10 text-center" style={{ boxShadow: "var(--shadow-card)" }}>
-      <div className="relative grid size-16 place-items-center">
-        <span className="relative grid size-16 place-items-center rounded-full bg-mint-soft text-mint-deep">
-          <CalendarDays size={28} />
-        </span>
+    <Link href={`/meet/plans/${p.id}`} className="press lift group block rounded-[28px]">
+      <div className="relative aspect-[16/10] overflow-hidden rounded-[28px] bg-surface-2" style={{ boxShadow: "var(--shadow-card)" }}>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src={p.cover}
+          alt=""
+          loading="lazy"
+          className="absolute inset-0 size-full object-cover transition-transform duration-500 ease-out [@media(hover:hover)]:group-hover:scale-[1.03]"
+        />
+        <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/10 to-transparent" />
+        <div className="absolute inset-x-3 top-3 flex items-start justify-between gap-2">
+          <WhenChip start={p.startAt} durationMins={p.durationMins} className="shadow-sm" />
+          {p.imIn ? (
+            <span className="pop-in inline-flex items-center gap-1 rounded-full bg-mint px-2.5 py-1 text-[12px] font-semibold text-white shadow-sm">
+              <Check size={13} strokeWidth={3} /> You&apos;re in
+            </span>
+          ) : (
+            <span className="rounded-full bg-black/25 px-2.5 py-1 text-[12px] font-semibold text-white backdrop-blur-md">
+              {p.womenOnly ? "Women only" : p.category}
+            </span>
+          )}
+        </div>
+        <div className="absolute inset-x-3.5 bottom-3 flex items-center gap-2">
+          {p.faces.length > 0 && <Avatars photos={p.faces} total={p.going} max={4} size={28} ring="ring-black/30" />}
+          <span className="text-[13px] font-semibold text-white">
+            <Tick n={p.going} /> going
+          </span>
+        </div>
       </div>
-      <h2 className="mt-5 font-display text-xl font-semibold text-ink">Nothing on the calendar yet</h2>
-      <p className="mt-1.5 max-w-[28ch] text-sm text-ink-soft">Be the first. Post a plan and people nearby can jump in.</p>
-      <button
-        onClick={onCreate}
+      <div className="px-1 pt-3">
+        <h3 className="font-display text-[20px] font-semibold leading-tight text-ink">{p.title}</h3>
+        <p className="mt-1 flex min-w-0 items-center gap-1.5 text-[13.5px] text-ink-soft">
+          <span className="truncate">{where}</span>
+          {p.venue && p.neighborhood && <span className="shrink-0 text-ink-faint">· {p.neighborhood}</span>}
+          <span className="shrink-0 text-ink-faint">·</span>
+          <span className={`tnum shrink-0 ${nearlyFull ? "font-semibold text-[#b45309]" : p.spotsLeft === 0 ? "text-ink-faint" : ""}`}>
+            {p.spotsLeft === 0 ? "Full" : `${p.spotsLeft} ${p.spotsLeft === 1 ? "spot" : "spots"} left`}
+          </span>
+        </p>
+        {nearlyFull && (
+          <div className="mt-2 h-1 overflow-hidden rounded-full bg-surface-2">
+            <div className="h-full origin-left rounded-full bg-ember" style={{ transform: `scaleX(${p.going / p.capacity})` }} />
+          </div>
+        )}
+      </div>
+    </Link>
+  );
+}
+
+/* ---------- Groups ---------- */
+
+function GroupsList({ groups, setGroups }: { groups: Group[] | null; setGroups: (f: (g: Group[] | null) => Group[] | null) => void }) {
+  const reduce = useReducedMotion();
+
+  async function joinToggle(g: Group) {
+    const next = !g.joined;
+    setGroups((cur) => cur?.map((x) => (x.id === g.id ? { ...x, joined: next, memberCount: x.memberCount + (next ? 1 : -1) } : x)) ?? cur);
+    await fetch(`/api/meet/groups/${g.id}`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ action: next ? "join" : "leave" }),
+    }).catch(() => {});
+  }
+
+  if (!groups)
+    return (
+      <div role="status" aria-label="Loading groups" className="mt-5 space-y-5 px-4">
+        {[0, 1].map((i) => (
+          <div key={i} className="overflow-hidden rounded-[28px] bg-surface">
+            <Skeleton className="h-36 w-full rounded-none" />
+            <div className="space-y-2 p-4">
+              <Skeleton className="h-5 w-2/3" />
+              <Skeleton className="h-3.5 w-1/3" />
+            </div>
+          </div>
+        ))}
+      </div>
+    );
+
+  if (!groups.length)
+    return (
+      <Empty Icon={UsersRound} text="No crews meet near you yet." action={{ href: "/meet/create", label: "Start a plan" }} />
+    );
+
+  return (
+    <div className="stagger mt-5 space-y-5 px-4">
+      {groups.map((g) => {
+        const nextAt = g.next?.startAt ?? nextFromRhythm(g.recurringDays, g.recurringTime)?.toISOString();
+        return (
+          <div key={g.id}>
+            <Link
+              href={`/meet/groups/${g.id}`}
+              className="press lift group block overflow-hidden rounded-[28px] bg-surface"
+              style={{ boxShadow: "var(--shadow-card)" }}
+            >
+              <div className="relative h-36 overflow-hidden">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={g.cover} alt="" loading="lazy" className="absolute inset-0 size-full object-cover" />
+                <div className="absolute inset-0 bg-gradient-to-t from-surface via-surface/20 to-transparent" />
+                <span className="absolute left-3 top-3 rounded-full bg-black/25 px-2.5 py-1 text-[12px] font-semibold text-white backdrop-blur-md">
+                  {g.womenOnly ? "Women only" : g.category}
+                </span>
+              </div>
+              <div className="-mt-6 px-4 pb-4">
+                <h3 className="relative font-display text-[20px] font-semibold leading-tight text-ink">{g.name}</h3>
+                <div className="mt-2 flex items-center gap-2">
+                  {g.faces.length > 0 && <Avatars photos={g.faces} total={g.memberCount} max={4} size={24} />}
+                  <span className="text-[13px] text-ink-soft">
+                    <span className="font-semibold text-ink">
+                      <Tick n={g.memberCount} />
+                    </span>{" "}
+                    members · {g.neighborhood}
+                  </span>
+                </div>
+                <div className="mt-3.5 flex items-center justify-between gap-2 border-t border-line pt-3.5">
+                  <WeekDots days={g.recurringDays} size={20} />
+                  <button
+                    onClick={(e) => {
+                      e.preventDefault();
+                      joinToggle(g);
+                    }}
+                    aria-pressed={g.joined}
+                    className={`press grid h-9 min-w-[76px] place-items-center overflow-hidden rounded-full px-3.5 text-[13px] font-semibold transition-colors duration-200 ${
+                      g.joined ? "bg-mint-soft text-mint-deep" : "bg-mint text-white"
+                    }`}
+                  >
+                    <AnimatePresence mode="popLayout" initial={false}>
+                      <motion.span
+                        key={g.joined ? "joined" : "join"}
+                        initial={{ opacity: 0, y: reduce ? 0 : 8, filter: "blur(2px)" }}
+                        animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
+                        exit={{ opacity: 0, y: reduce ? 0 : -8, filter: "blur(2px)" }}
+                        transition={{ duration: 0.2, ease: EASE }}
+                        className="flex items-center gap-1"
+                      >
+                        {g.joined ? (
+                          <>
+                            <Check size={14} strokeWidth={3} /> Joined
+                          </>
+                        ) : (
+                          "Join"
+                        )}
+                      </motion.span>
+                    </AnimatePresence>
+                  </button>
+                </div>
+                {nextAt && (
+                  <p className="mt-3 flex items-center gap-2 text-[13px] text-ink-soft">
+                    <span className="text-ink-faint">Next</span>
+                    <WhenChip start={nextAt} durationMins={g.next?.durationMins} />
+                    {g.next && g.next.going > 0 && (
+                      <span>
+                        <span className="tnum font-semibold text-ink">{g.next.going}</span> going
+                      </span>
+                    )}
+                  </p>
+                )}
+              </div>
+            </Link>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+/* ---------- states ---------- */
+
+function PlansListSkeleton() {
+  return (
+    <div role="status" aria-label="Loading plans" className="px-4">
+      <div className="mt-4 flex gap-2 overflow-hidden">
+        {Array.from({ length: 6 }, (_, i) => (
+          <Skeleton key={i} className="h-[74px] w-[54px] shrink-0 rounded-[20px]" />
+        ))}
+      </div>
+      <Skeleton className="mt-6 h-6 w-28" />
+      {[0, 1].map((i) => (
+        <div key={i} className="mt-4">
+          <Skeleton className="aspect-[16/10] w-full rounded-[28px]" />
+          <Skeleton className="mt-3 h-5 w-2/3" />
+          <Skeleton className="mt-2 h-3.5 w-1/2" />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function PlansSkeleton() {
+  return (
+    <div className="pt-3">
+      <div className="px-4">
+        <Skeleton className="h-9 w-28" />
+        <Skeleton className="mt-2 h-4 w-48" />
+        <Skeleton className="mt-4 h-12 w-full rounded-full" />
+      </div>
+      <PlansListSkeleton />
+    </div>
+  );
+}
+
+function Empty({ Icon, text, action }: { Icon: typeof CalendarDays; text: string; action: { href: string; label: string } }) {
+  return (
+    <div className="pop-in mx-4 mt-8 flex flex-col items-center px-6 py-10 text-center">
+      <span className="grid size-14 place-items-center rounded-2xl bg-mint-soft text-mint-deep">
+        <Icon size={26} />
+      </span>
+      <p className="mt-4 max-w-[28ch] text-[15px] text-ink-soft">{text}</p>
+      <Link
+        href={action.href}
         className="press mt-5 flex items-center gap-1.5 rounded-full bg-mint px-5 py-2.5 text-[14px] font-semibold text-white"
         style={{ boxShadow: "var(--shadow-mint)" }}
       >
-        <Plus size={16} /> Start a plan
-      </button>
+        <Plus size={16} /> {action.label}
+      </Link>
     </div>
   );
+}
+
+function EmptyPlans() {
+  return <Empty Icon={CalendarDays} text="Nothing on the calendar this week. Post a plan and people nearby can jump in." action={{ href: "/meet/create", label: "Start a plan" }} />;
 }

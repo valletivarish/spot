@@ -2,8 +2,10 @@ import { NextResponse } from "next/server";
 import { ObjectId } from "mongodb";
 import { getDb } from "@/lib/db";
 import { getCurrentUser } from "@/lib/session";
+import { notify } from "@/lib/notify";
 import { DEFAULT_CATEGORIES } from "@/lib/config";
 import { portraitFor } from "@/lib/photos";
+import { coverFor } from "@/lib/covers";
 
 const CAT: Record<string, string> = Object.fromEntries(
   (DEFAULT_CATEGORIES as { id: string; label: string }[]).map((c) => [c.id, c.label])
@@ -34,9 +36,11 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   if (!g) return NextResponse.json({ error: "not found" }, { status: 404 });
 
   const myId = String(me._id);
-  const members = (g.members as { userId: string; role: string }[]) ?? [];
-  const ids = members.map((m) => m.userId);
+  const members = (g.members as { userId: string; role: string; attendance?: number }[]) ?? [];
+  const ids = members.map((m) => String(m.userId));
   const users = await d.collection("users").find({ _id: { $in: ids.map((x) => new ObjectId(x)) } }).toArray();
+  const photoOf = (seed: string, u?: Record<string, unknown>) =>
+    (u?.photo as string) || portraitFor((u?.avatarSeed as string) ?? seed, u?.gender as string);
   const byId = new Map(users.map((u) => [String(u._id), u]));
 
   // Recurring cadence + next 4 weeks of real, RSVP-able sessions linked to this group.
@@ -56,6 +60,9 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
     return {
       id: String(a._id),
       title: a.title as string,
+      startAt: new Date(a.startAt as string | Date).toISOString(),
+      durationMins: (a.durationMins as number) ?? 90,
+      cover: coverFor(a.category as string, (a.coverSeed as string) ?? String(a._id)),
       when: whenLabel(new Date(a.startAt as string | Date)),
       venue: (a.venueName as string) ?? "",
       going,
@@ -73,14 +80,18 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
     memberCount: members.length,
     cadence,
     sessions,
-    joined: members.some((m) => m.userId === myId),
+    cover: coverFor(g.category as string, (g.coverSeed as string) ?? String(g._id)),
+    recurringDays: days,
+    recurringTime: (g.recurringTime as string) ?? "",
+    joined: members.some((m) => String(m.userId) === myId),
     members: members.slice(0, 24).map((m) => {
-      const u = byId.get(m.userId);
+      const u = byId.get(String(m.userId));
       return {
-        id: m.userId,
+        id: String(m.userId),
         name: u?.name ?? "Member",
         role: m.role,
-        photo: portraitFor(u?.avatarSeed ?? m.userId, u?.gender as string),
+        photo: photoOf(String(m.userId), u),
+        attendance: m.attendance ?? 0,
       };
     }),
   });
@@ -99,10 +110,15 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     await d.collection("groups").updateOne({ _id: new ObjectId(id) }, { $pull: { members: { userId: myId } } } as never);
     return NextResponse.json({ joined: false });
   }
-  await d.collection("groups").updateOne({ _id: new ObjectId(id) }, { $pull: { members: { userId: myId } } } as never);
+  const wasIn = await d.collection("groups").updateOne({ _id: new ObjectId(id) }, { $pull: { members: { userId: myId } } } as never);
   await d.collection("groups").updateOne(
     { _id: new ObjectId(id) },
     { $push: { members: { userId: myId, role: "member", joinedAt: new Date(), attendance: 0 } } } as never
   );
+  if (!wasIn.modifiedCount) {
+    const g = await d.collection("groups").findOne({ _id: new ObjectId(id) }, { projection: { name: 1, members: 1 } });
+    const admins = ((g?.members as { userId: string; role: string }[]) ?? []).filter((m) => m.role === "admin");
+    for (const a of admins) await notify(a.userId, "join", `${me.name} joined ${g?.name}`, `/meet/groups/${id}`, me._id);
+  }
   return NextResponse.json({ joined: true });
 }

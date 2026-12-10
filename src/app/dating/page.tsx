@@ -87,34 +87,34 @@ function ProfileSheet({ card, onClose, onPass, onLike }: { card: Card; onClose: 
       </header>
 
       <div className="stagger space-y-3 px-4 pb-36 pt-1">
-        <div className="relative overflow-hidden rounded-[var(--radius-card)]" style={{ boxShadow: "var(--shadow-card)" }}>
+        <div className="relative overflow-hidden rounded-[32px]" style={{ boxShadow: "var(--shadow-card)" }}>
           <img src={card.photo} alt={card.name} className="aspect-[4/5] w-full object-cover" />
-          <div className="photo-scrim absolute inset-0" />
+          <div className="absolute inset-0 bg-gradient-to-t from-[#0b0707] via-[#0b0707]/40 via-30% to-transparent to-55%" />
           {card.isNew && (
-            <span className="absolute left-4 top-4 rounded-full bg-rose px-2.5 py-1 text-[11px] font-semibold text-white">New here</span>
+            <span className="absolute left-4 top-4 rounded-full bg-white/15 px-3 py-1.5 text-[12px] font-semibold text-white backdrop-blur-md">New here</span>
           )}
           <div className="absolute inset-x-0 bottom-0 p-5">
-            <div className="flex items-end gap-2">
-              <h2 className="font-display text-3xl font-normal leading-none text-white">{card.name}</h2>
-              <span className="tnum pb-0.5 text-2xl font-light text-white/90">{card.age}</span>
-              {card.verified && <Verified />}
+            <div className="flex items-end gap-2.5">
+              <h2 className="font-display text-[44px] font-normal leading-[0.9] text-white">{card.name}</h2>
+              <span className="tnum font-display text-[32px] font-light leading-[0.9] text-white/55">{card.age}</span>
+              {card.verified && <Verified size={22} />}
             </div>
-            <p className="mt-2 flex items-center gap-1.5 text-sm text-white/85">
-              <MapPin size={14} className="text-rose" /> {card.neighborhood}
-              {card.distanceKm != null && <span className="tnum text-white/60">{` · ${card.distanceKm} km away`}</span>}
-            </p>
+            <div className="mt-3 flex flex-wrap gap-1.5">
+              <Glass><MapPin size={12} /> {card.neighborhood}</Glass>
+              {card.distanceKm != null && <Glass><span className="tnum">{card.distanceKm} km</span></Glass>}
+            </div>
           </div>
         </div>
 
         {card.bio && (
-          <div className="rounded-3xl border border-line bg-surface p-4">
+          <div className="rounded-[24px] border border-white/[0.08] bg-white/[0.04] p-5">
             <p className="text-[13px] font-semibold text-ink-faint">About me</p>
             <p className="mt-1.5 font-display text-[20px] leading-snug text-ink">{card.bio}</p>
           </div>
         )}
 
         {card.interests.length > 0 && (
-          <div className="rounded-3xl border border-line bg-surface p-4">
+          <div className="rounded-[24px] border border-white/[0.08] bg-white/[0.04] p-5">
             <p className="text-[13px] font-semibold text-ink-faint">Into</p>
             <div className="mt-2.5 flex flex-wrap gap-2">
               {card.interests.map((t) => (
@@ -124,7 +124,7 @@ function ProfileSheet({ card, onClose, onPass, onLike }: { card: Card; onClose: 
           </div>
         )}
 
-        <div className="rounded-3xl border border-line bg-surface p-4">
+        <div className="rounded-[24px] border border-white/[0.08] bg-white/[0.04] p-5">
           <p className="text-[13px] font-semibold text-ink-faint">You will find me around</p>
           <p className="mt-1.5 flex items-center gap-1.5 text-[17px] leading-snug text-ink">
             <MapPin size={16} className="text-rose" /> {card.neighborhood}
@@ -132,12 +132,12 @@ function ProfileSheet({ card, onClose, onPass, onLike }: { card: Card; onClose: 
         </div>
       </div>
 
-      <div className="fixed inset-x-0 bottom-0 mx-auto flex max-w-[440px] items-center justify-center gap-6 bg-gradient-to-t from-bg via-bg/90 to-transparent px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-8">
-        <motion.button whileTap={{ scale: 0.88 }} transition={BTN_SPRING} onClick={onPass} className="grid size-[58px] place-items-center rounded-full border border-line-strong bg-surface text-ink-soft" style={{ boxShadow: "var(--shadow-pop)" }} aria-label="Pass">
-          <X size={26} strokeWidth={2.5} />
+      <div className="fixed inset-x-0 bottom-0 mx-auto flex max-w-[440px] items-center gap-2 bg-gradient-to-t from-bg via-bg/90 to-transparent px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-8">
+        <motion.button whileTap={{ scale: 0.92 }} transition={BTN_SPRING} onClick={onPass} className="grid h-14 flex-1 place-items-center rounded-full border border-white/10 bg-white/10 text-white backdrop-blur" aria-label="Pass">
+          <X size={26} strokeWidth={2.4} />
         </motion.button>
-        <motion.button whileTap={{ scale: 0.88 }} transition={BTN_SPRING} onClick={onLike} className="grid size-[72px] place-items-center rounded-full bg-rose text-white" style={{ boxShadow: "var(--shadow-rose)" }} aria-label="Like">
-          <Heart size={32} fill="currentColor" />
+        <motion.button whileTap={{ scale: 0.92 }} transition={BTN_SPRING} onClick={onLike} className="grid h-14 flex-[1.4] place-items-center rounded-full bg-gradient-to-r from-[#ff6a8b] to-rose-deep text-white" style={{ boxShadow: "var(--shadow-rose)" }} aria-label="Like">
+          <Heart size={26} fill="currentColor" />
         </motion.button>
       </div>
     </motion.div>
@@ -148,10 +148,10 @@ function CardFace({ card, onCta, onInfo }: { card: Card; onCta?: (ad: FeedAd) =>
   if (card.ad) {
     const ad = card.ad;
     return (
-      <div className="absolute inset-0 overflow-hidden rounded-[var(--radius-card)] bg-surface-2" style={{ boxShadow: "var(--shadow-card)" }}>
+      <div className="absolute inset-0 overflow-hidden rounded-[32px] bg-surface-2" style={{ boxShadow: "var(--shadow-card)" }}>
         <img src={ad.cover} alt="" className="h-full w-full object-cover" draggable={false} />
         <div className="photo-scrim absolute inset-0" />
-        <span className="absolute left-5 top-5 rounded-full bg-bg/65 px-2.5 py-1 text-[11px] font-semibold text-white backdrop-blur">Sponsored</span>
+        <span className="absolute left-4 top-4 rounded-full bg-white/15 px-3 py-1.5 text-[12px] font-semibold text-white backdrop-blur-md">Sponsored</span>
         <div className="absolute inset-x-0 bottom-0 p-5">
           <p className="text-[12px] font-semibold text-white/80">{ad.business.name}</p>
           <h2 className="mt-1 font-display text-[1.9rem] font-normal leading-tight text-white">{ad.headline}</h2>
@@ -170,38 +170,37 @@ function CardFace({ card, onCta, onInfo }: { card: Card; onCta?: (ad: FeedAd) =>
     );
   }
   return (
-    <div className="absolute inset-0 overflow-hidden rounded-[var(--radius-card)] bg-surface-2" style={{ boxShadow: "var(--shadow-card)" }}>
+    <div className="absolute inset-0 overflow-hidden rounded-[32px] bg-surface-2" style={{ boxShadow: "var(--shadow-card)" }}>
       <img src={card.photo} alt={card.name} className="h-full w-full object-cover" draggable={false} />
-      <div className="photo-scrim absolute inset-0" />
+      <div className="absolute inset-0 bg-gradient-to-t from-[#0b0707] via-[#0b0707]/45 via-35% to-transparent to-60%" />
       {card.isNew && (
-        <span className="absolute left-5 top-5 rounded-full bg-rose px-2.5 py-1 text-[11px] font-semibold text-white">New here</span>
+        <span className="absolute left-4 top-4 rounded-full bg-white/15 px-3 py-1.5 text-[12px] font-semibold text-white backdrop-blur-md">New here</span>
       )}
       {onInfo && (
         <button
           onClick={(e) => { e.stopPropagation(); onInfo(card); }}
           onPointerDown={(e) => e.stopPropagation()}
-          className="press absolute right-4 top-4 grid size-9 place-items-center rounded-full bg-bg/45 text-white backdrop-blur"
+          className="press absolute right-4 top-4 grid size-10 place-items-center rounded-full bg-white/15 text-white backdrop-blur-md"
           aria-label="View profile"
         >
           <ChevronUp size={18} />
         </button>
       )}
       <div className="absolute inset-x-0 bottom-0 p-5">
-        <div className="flex items-end gap-2">
-          <h2 className="font-display text-[2rem] font-normal leading-none text-white">{card.name}</h2>
-          <span className="tnum pb-0.5 text-2xl font-light text-white/90">{card.age}</span>
-          {card.verified && <Verified />}
+        <div className="flex items-end gap-2.5">
+          <h2 className="font-display text-[48px] font-normal leading-[0.9] text-white">{card.name.split(" ")[0]}</h2>
+          <span className="tnum font-display text-[34px] font-light leading-[0.9] text-white/55">{card.age}</span>
+          {card.verified && <Verified size={22} />}
         </div>
-        <p className="mt-2 flex items-center gap-1.5 text-sm text-white/85">
-          <MapPin size={14} className="text-rose" />
-          {card.neighborhood}
-          {card.distanceKm != null && <span className="tnum text-white/60">{` · ${card.distanceKm} km away`}</span>}
-        </p>
-        {card.bio && <p className="mt-2 line-clamp-2 max-w-[34ch] text-[13.5px] leading-snug text-white/75">{card.bio}</p>}
+        <div className="mt-3 flex flex-wrap gap-1.5">
+          <Glass><MapPin size={12} /> {card.neighborhood}</Glass>
+          {card.distanceKm != null && <Glass><span className="tnum">{card.distanceKm} km</span></Glass>}
+        </div>
+        {card.bio && <p className="mt-3 line-clamp-2 max-w-[34ch] text-[14px] leading-snug text-white/80">{card.bio}</p>}
         {card.interests.length > 0 && (
           <div className="mt-3 flex flex-wrap gap-1.5">
             {card.interests.map((t) => (
-              <span key={t} className="rounded-full border border-white/25 bg-white/10 px-2.5 py-1 text-[11px] font-semibold text-white backdrop-blur">
+              <span key={t} className="rounded-full border border-white/15 px-2.5 py-1 text-[12px] font-medium text-white/85">
                 {t}
               </span>
             ))}
@@ -209,6 +208,12 @@ function CardFace({ card, onCta, onInfo }: { card: Card; onCta?: (ad: FeedAd) =>
         )}
       </div>
     </div>
+  );
+}
+
+function Glass({ children }: { children: React.ReactNode }) {
+  return (
+    <span className="inline-flex items-center gap-1 rounded-full bg-white/15 px-2.5 py-1.5 text-[12px] font-semibold text-white backdrop-blur-md">{children}</span>
   );
 }
 
@@ -223,9 +228,9 @@ function DeckSkeleton() {
         </div>
         <Skeleton className="h-7 w-24 rounded-full!" />
       </div>
-      <div className="relative mx-auto h-[calc(100dvh-16rem)] max-h-[600px] w-full max-w-[400px]">
-        <div className="absolute inset-0 translate-y-6 scale-[0.94] rounded-[var(--radius-card)] border border-line bg-surface opacity-60" />
-        <div className="absolute inset-0 rounded-[var(--radius-card)] border border-line bg-surface" style={{ boxShadow: "var(--shadow-card)" }}>
+      <div className="relative mx-auto h-[calc(100dvh-15.5rem)] max-h-[620px] w-full max-w-[400px]">
+        <div className="absolute inset-0 translate-y-6 scale-[0.94] rounded-[32px] border border-line bg-surface opacity-60" />
+        <div className="absolute inset-0 rounded-[32px] border border-line bg-surface" style={{ boxShadow: "var(--shadow-card)" }}>
           <div className="absolute inset-x-0 bottom-0 space-y-2.5 p-5">
             <Skeleton className="h-8 w-1/2" />
             <Skeleton className="h-3.5 w-1/3" />
@@ -238,11 +243,11 @@ function DeckSkeleton() {
           </div>
         </div>
       </div>
-      <div className="flex items-center justify-center gap-5 py-5">
-        <Skeleton className="size-[46px] rounded-full!" />
-        <Skeleton className="size-[58px] rounded-full!" />
-        <Skeleton className="size-[72px] rounded-full!" />
-        <Skeleton className="size-[46px] rounded-full!" />
+      <div className="mx-auto flex w-full max-w-[400px] items-center gap-2 py-4">
+        <Skeleton className="size-12 rounded-full!" />
+        <Skeleton className="h-14 flex-1 rounded-full!" />
+        <Skeleton className="size-14 rounded-full!" />
+        <Skeleton className="h-14 flex-[1.4] rounded-full!" />
       </div>
     </div>
   );
@@ -253,6 +258,7 @@ export default function DatingDiscover() {
   const [i, setI] = useState(0);
   const [match, setMatch] = useState<{ id: string; name: string; photo: string } | null>(null);
   const [myPhoto, setMyPhoto] = useState("");
+  const [myHood, setMyHood] = useState("");
   const [ad, setAd] = useState<FeedAd | null>(null);
   const [detailOpen, setDetailOpen] = useState(false);
   const [likedMe, setLikedMe] = useState(0);
@@ -298,6 +304,9 @@ export default function DatingDiscover() {
   const nextDim = useTransform(progress, [0, 1], [1, 0]);
   const afterScale = useTransform(progress, [0, 1], [0.88, 0.94]);
   const afterY = useTransform(progress, [0, 1], [46, 24]);
+  // the action pill on the side you're dragging toward swells, so the buttons read the gesture too
+  const passGrow = useTransform(x, [-140, 0], [1.07, 1], { clamp: true });
+  const likeGrow = useTransform(x, [0, 140], [1, 1.07], { clamp: true });
 
   useEffect(() => {
     fetch("/api/dating/discover")
@@ -306,7 +315,10 @@ export default function DatingDiscover() {
       .catch(() => setCards([]));
     fetch("/api/me/profile")
       .then((r) => r.json())
-      .then((d) => setMyPhoto(d.photo ?? ""))
+      .then((d) => {
+        setMyPhoto(d.photo ?? "");
+        setMyHood(d.neighborhood ?? "");
+      })
       .catch(() => {});
     fetch("/api/dating/matches")
       .then((r) => r.json())
@@ -475,26 +487,22 @@ export default function DatingDiscover() {
 
   return (
     <div className="flex flex-col px-4 pt-[max(1rem,env(safe-area-inset-top))]">
-      <header className="flex items-center justify-between pb-3">
-        <div className="flex items-center gap-2">
-          <span className="grid size-7 place-items-center rounded-full bg-rose text-white" style={{ boxShadow: "var(--shadow-rose)" }}>
-            <Heart size={13} fill="currentColor" />
-          </span>
-          <h1 className="font-display text-2xl font-semibold tracking-tight text-ink">Discover</h1>
+      <header className="flex items-end justify-between pb-3">
+        <div>
+          <h1 className="font-display text-[30px] font-semibold leading-none text-ink">Discover</h1>
+          <p className="mt-1 text-[13px] text-ink-faint">{myHood ? `Around ${myHood}` : "People near you"}</p>
         </div>
-        {likedMe > 0 ? (
-          <button onClick={() => router.push("/dating/matches")} className="press flex items-center gap-1.5 rounded-full bg-rose-soft px-3 py-1.5 text-[12px] font-semibold text-rose">
-            <Heart size={12} fill="currentColor" />
+        {likedMe > 0 && (
+          <button onClick={() => router.push("/dating/matches")} className="press flex h-10 items-center gap-1.5 rounded-full bg-rose-soft px-3.5 text-[13px] font-semibold text-rose">
+            <Heart size={13} fill="currentColor" />
             <span><span className="tnum">{likedMe}</span> like{likedMe === 1 ? "" : "s"} you</span>
           </button>
-        ) : (
-          <span className="text-[13px] font-medium text-ink-faint">People near you</span>
         )}
       </header>
 
-      <div className="relative mx-auto h-[calc(100dvh-16rem)] max-h-[600px] w-full max-w-[400px]">
+      <div className="relative mx-auto h-[calc(100dvh-15.5rem)] max-h-[620px] w-full max-w-[400px]">
         {done ? (
-          <div className="pop-in absolute inset-0 grid place-items-center rounded-[var(--radius-card)] border border-line bg-surface text-center">
+          <div className="pop-in absolute inset-0 grid place-items-center rounded-[32px] border border-line bg-surface text-center">
             <div className="px-8">
               <span className="mx-auto grid size-14 place-items-center rounded-full bg-rose-soft text-rose">
                 <Sparkles size={26} />
@@ -526,13 +534,13 @@ export default function DatingDiscover() {
             {after && (
               <motion.div key={`after-${after.id}`} className="pointer-events-none absolute inset-0" style={{ scale: afterScale, y: afterY }}>
                 <CardFace card={after} />
-                <div className="absolute inset-0 rounded-[var(--radius-card)] bg-bg/55" />
+                <div className="absolute inset-0 rounded-[32px] bg-bg/55" />
               </motion.div>
             )}
             {next && (
               <motion.div key={`next-${next.id}`} className="pointer-events-none absolute inset-0" style={{ scale: nextScale, y: nextY }}>
                 <CardFace card={next} />
-                <motion.div style={{ opacity: nextDim }} className="absolute inset-0 rounded-[var(--radius-card)] bg-bg/45" />
+                <motion.div style={{ opacity: nextDim }} className="absolute inset-0 rounded-[32px] bg-bg/45" />
               </motion.div>
             )}
             <motion.div
@@ -549,8 +557,8 @@ export default function DatingDiscover() {
               {!top.ad && (
                 <>
                   {/* tint washes in from the side the card is heading to */}
-                  <motion.div style={{ opacity: likeTint }} className="pointer-events-none absolute inset-0 rounded-[var(--radius-card)] bg-gradient-to-br from-rose/45 via-rose/10 to-transparent" />
-                  <motion.div style={{ opacity: nopeTint }} className="pointer-events-none absolute inset-0 rounded-[var(--radius-card)] bg-gradient-to-bl from-bg/70 via-bg/25 to-transparent" />
+                  <motion.div style={{ opacity: likeTint }} className="pointer-events-none absolute inset-0 rounded-[32px] bg-gradient-to-br from-rose/45 via-rose/10 to-transparent" />
+                  <motion.div style={{ opacity: nopeTint }} className="pointer-events-none absolute inset-0 rounded-[32px] bg-gradient-to-bl from-bg/70 via-bg/25 to-transparent" />
                   <motion.div
                     style={{ opacity: likeOp, scale: likeScale }}
                     className="pointer-events-none absolute left-6 top-9 -rotate-[14deg] rounded-xl border-[3px] border-rose bg-bg/30 px-3.5 py-1 font-display text-[2rem] font-semibold uppercase tracking-[0.08em] text-rose backdrop-blur-sm"
@@ -577,50 +585,52 @@ export default function DatingDiscover() {
       </div>
 
       {!done && (
-        <div className="flex items-center justify-center gap-5 py-5">
+        <div className="mx-auto flex w-full max-w-[400px] items-center gap-2 py-4">
           <motion.button
             onClick={rewind}
             disabled={i === 0}
             whileTap={i === 0 ? undefined : { scale: 0.86, rotate: -40 }}
             transition={BTN_SPRING}
-            className="grid size-[46px] place-items-center rounded-full border border-line-strong bg-surface text-ember transition-opacity disabled:opacity-30"
-            style={{ boxShadow: "var(--shadow-pop)" }}
+            className="grid size-12 shrink-0 place-items-center rounded-full border border-white/10 bg-white/[0.06] text-ember transition-opacity disabled:opacity-30"
             aria-label="Rewind"
           >
-            <RotateCcw size={20} />
+            <RotateCcw size={19} />
           </motion.button>
-          <motion.button
-            onClick={() => fling(top, "pass")}
-            whileTap={{ scale: 0.86 }}
-            transition={BTN_SPRING}
-            className="grid size-[58px] place-items-center rounded-full border border-line-strong bg-surface text-ink-soft"
-            style={{ boxShadow: "var(--shadow-pop)" }}
-            aria-label="Pass"
-          >
-            <X size={26} strokeWidth={2.5} />
-          </motion.button>
-          <motion.button
-            onClick={() => tapLike(top, "like")}
-            whileTap={{ scale: 0.86 }}
-            transition={BTN_SPRING}
-            className="relative grid size-[72px] place-items-center rounded-full bg-rose text-white"
-            style={{ boxShadow: "var(--shadow-rose)" }}
-            aria-label="Like"
-          >
-            <Heart size={32} fill="currentColor" />
-            {burst?.kind === "like" && !reduce && <LikeBurst key={burst.k} color="#fff" />}
-          </motion.button>
+          <motion.div style={{ scale: passGrow }} className="flex-1">
+            <motion.button
+              onClick={() => fling(top, "pass")}
+              whileTap={{ scale: 0.92 }}
+              transition={BTN_SPRING}
+              className="grid h-14 w-full place-items-center rounded-full border border-white/10 bg-white/10 text-white backdrop-blur"
+              aria-label="Pass"
+            >
+              <X size={26} strokeWidth={2.4} />
+            </motion.button>
+          </motion.div>
           <motion.button
             onClick={() => tapLike(top, "super")}
             whileTap={{ scale: 0.86 }}
             transition={BTN_SPRING}
-            className="relative grid size-[46px] place-items-center rounded-full border border-line-strong bg-surface text-ember"
-            style={{ boxShadow: "var(--shadow-pop)" }}
+            className="relative grid size-14 shrink-0 place-items-center rounded-full bg-ember text-bg"
+            style={{ boxShadow: "0 12px 30px -10px rgba(255,178,122,0.6)" }}
             aria-label="Super like"
           >
-            <Star size={20} fill="currentColor" />
+            <Star size={22} fill="currentColor" />
             {burst?.kind === "super" && !reduce && <LikeBurst key={burst.k} color="var(--ember)" />}
           </motion.button>
+          <motion.div style={{ scale: likeGrow }} className="flex-[1.4]">
+            <motion.button
+              onClick={() => tapLike(top, "like")}
+              whileTap={{ scale: 0.92 }}
+              transition={BTN_SPRING}
+              className="relative grid h-14 w-full place-items-center rounded-full bg-gradient-to-r from-[#ff6a8b] to-rose-deep text-white"
+              style={{ boxShadow: "var(--shadow-rose)" }}
+              aria-label="Like"
+            >
+              <Heart size={26} fill="currentColor" />
+              {burst?.kind === "like" && !reduce && <LikeBurst key={burst.k} color="#fff" />}
+            </motion.button>
+          </motion.div>
         </div>
       )}
 

@@ -10,6 +10,7 @@ describe("whenLabel", () => {
   it("ended after duration", () => expect(whenLabel(at(10, 15), 90, now).tone).toBe("past"));
   it("minutes when under an hour", () => expect(whenLabel(at(10, 18, 40), 90, now).label).toBe("Starts in 40 min"));
   it("hours and minutes when under 3h", () => expect(whenLabel(at(10, 19, 30), 90, now).label).toBe("Starts in 1h 30m"));
+  it("carries 60 minutes into the hour", () => expect(whenLabel(new Date(+at(10, 20) - 1000), 90, now).label).toBe("Starts in 2h"));
   it("tonight for later this evening", () => expect(whenLabel(at(10, 22), 90, now)).toEqual({ label: "Tonight 10 pm", tone: "today" }));
   it("tomorrow", () => expect(whenLabel(at(11, 7, 15), 90, now).label).toBe("Tomorrow 7:15 am"));
 });

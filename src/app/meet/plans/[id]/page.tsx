@@ -1,26 +1,21 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import {
-  ArrowLeft,
-  MapPin,
-  Clock,
-  Repeat,
-  Check,
-  Gauge,
-  CalendarX,
-} from "lucide-react";
+import { ArrowLeft, MapPin, CalendarDays, Check, CalendarX, Share2, Users, Gauge, UsersRound, ArrowUpRight } from "lucide-react";
 import { Skeleton } from "@/components/Skeleton";
+import { Tick, WhenChip } from "@/components/ui";
 
+type Person = { id: string; name: string; photo: string };
 type Detail = {
   id: string;
   title: string;
   category: string;
   neighborhood: string;
   venue: string;
-  when: string;
+  startAt: string;
   durationMins: number;
   skillLevel: string;
   womenOnly: boolean;
@@ -29,11 +24,39 @@ type Detail = {
   going: number;
   spotsLeft: number;
   imIn: boolean;
-  attendees: { id: string; name: string; photo: string }[];
+  cover: string;
+  description: string;
+  lat: number | null;
+  lng: number | null;
+  host: Person | null;
+  group: { id: string; name: string } | null;
+  attendees: Person[];
 };
 
 const EASE = [0.16, 1, 0.3, 1] as const;
-const MAX_FACES = 5;
+const MAX_FACES = 12;
+
+function clock(d: Date) {
+  return d.toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit", hour12: true }).toLowerCase();
+}
+
+/** Seconds until `start`, ticking every second while the tab is visible. Null when over 24h away or started. */
+function useCountdown(start?: string) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (!start) return;
+    const id = setInterval(() => !document.hidden && setNow(Date.now()), 1000);
+    const wake = () => setNow(Date.now());
+    document.addEventListener("visibilitychange", wake);
+    return () => {
+      clearInterval(id);
+      document.removeEventListener("visibilitychange", wake);
+    };
+  }, [start]);
+  if (!start) return null;
+  const s = Math.floor((+new Date(start) - now) / 1000);
+  return s > 0 && s < 86400 ? s : null;
+}
 
 export default function PlanDetail() {
   const { id } = useParams<{ id: string }>();
@@ -41,6 +64,8 @@ export default function PlanDetail() {
   const reduce = useReducedMotion();
   const [p, setP] = useState<Detail | null | "missing">(null);
   const [busy, setBusy] = useState(false);
+  const [shared, setShared] = useState(false);
+  const left = useCountdown(p && p !== "missing" ? p.startAt : undefined);
 
   const load = useCallback(
     () =>
@@ -71,39 +96,44 @@ export default function PlanDetail() {
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ action: next ? "in" : "out" }),
       });
-      await load(); // pulls the real attendee list so your face slides into (or out of) the stack
+      await load(); // pulls the real attendee list so your face slides into (or out of) the grid
     } finally {
       setBusy(false);
     }
+  }
+
+  async function share() {
+    if (!p || p === "missing") return;
+    const url = window.location.href;
+    try {
+      if (navigator.share) await navigator.share({ title: p.title, url });
+      else {
+        await navigator.clipboard.writeText(url);
+        setShared(true);
+        setTimeout(() => setShared(false), 1600);
+      }
+    } catch {}
   }
 
   const back = (
     <button
       onClick={() => router.back()}
       aria-label="Back"
-      className="press mb-3 grid size-9 place-items-center rounded-full bg-surface text-ink-soft"
-      style={{ boxShadow: "var(--shadow-card)" }}
+      className="press grid size-10 place-items-center rounded-full bg-black/25 text-white backdrop-blur-md"
     >
-      <ArrowLeft size={18} />
+      <ArrowLeft size={19} />
     </button>
   );
 
   if (p === null) {
     return (
-      <div role="status" aria-label="Loading plan" className="px-4 pt-3">
-        {back}
-        <div className="flex gap-1.5">
-          <Skeleton className="h-5 w-24 rounded-full" />
-          <Skeleton className="h-5 w-16 rounded-full" />
+      <div role="status" aria-label="Loading plan">
+        <Skeleton className="h-[45vh] w-full rounded-none" />
+        <div className="-mt-10 space-y-3 px-4">
+          <Skeleton className="h-6 w-24 rounded-full" />
+          <Skeleton className="h-9 w-3/4" />
+          <Skeleton className="mt-4 h-48 w-full rounded-3xl" />
         </div>
-        <Skeleton className="mt-3 h-8 w-3/4" />
-        <div className="mt-5 space-y-3 rounded-3xl border border-line bg-surface p-4">
-          <Skeleton className="h-4 w-2/3" />
-          <Skeleton className="h-4 w-1/2" />
-          <Skeleton className="h-4 w-1/3" />
-        </div>
-        <Skeleton className="mt-4 h-28 w-full rounded-3xl" />
-        <Skeleton className="mt-4 h-[52px] w-full rounded-2xl" />
       </div>
     );
   }
@@ -111,198 +141,254 @@ export default function PlanDetail() {
   if (p === "missing") {
     return (
       <div className="px-4 pt-3">
-        {back}
-        <div className="pop-in mt-6 flex flex-col items-center rounded-3xl border border-line bg-surface px-6 py-10 text-center">
-          <span className="grid size-14 place-items-center rounded-full bg-surface-2 text-ink-soft">
+        <button
+          onClick={() => router.back()}
+          aria-label="Back"
+          className="press grid size-10 place-items-center rounded-full bg-surface text-ink-soft"
+          style={{ boxShadow: "var(--shadow-card)" }}
+        >
+          <ArrowLeft size={18} />
+        </button>
+        <div className="pop-in mt-10 flex flex-col items-center px-6 text-center">
+          <span className="grid size-14 place-items-center rounded-2xl bg-surface-2 text-ink-soft">
             <CalendarX size={26} />
           </span>
-          <h2 className="mt-4 font-display text-xl font-semibold text-ink">
-            This plan is gone
-          </h2>
-          <p className="mt-1.5 max-w-[26ch] text-sm text-ink-soft">
-            It may have been cancelled or already wrapped up.
-          </p>
-          <button
-            onClick={() => router.push("/meet/plans")}
-            className="press mt-5 rounded-full bg-mint px-5 py-2.5 text-[14px] font-semibold text-white"
-          >
+          <p className="mt-4 max-w-[28ch] text-[15px] text-ink-soft">This plan was cancelled or has already wrapped up.</p>
+          <Link href="/meet/plans" className="press mt-5 rounded-full bg-mint px-5 py-2.5 text-[14px] font-semibold text-white">
             See other plans
-          </button>
+          </Link>
         </div>
       </div>
     );
   }
 
+  const start = new Date(p.startAt);
+  const end = new Date(+start + p.durationMins * 6e4);
+  const full = !p.imIn && p.spotsLeft === 0;
   const fill = p.capacity ? Math.min(1, p.going / p.capacity) : 0;
   const faces = p.attendees.slice(0, MAX_FACES);
   const extra = p.going - faces.length;
-  const full = !p.imIn && p.spotsLeft === 0;
+  const mapHref =
+    p.lat != null && p.lng != null
+      ? `https://www.google.com/maps/search/?api=1&query=${p.lat},${p.lng}`
+      : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${p.venue} ${p.neighborhood}`)}`;
+  const dateLong = start.toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long" });
 
   return (
-    <div className="px-4 pt-3 pb-6">
-      {back}
-
-      <div className="stagger">
-        <div>
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span className="rounded-full bg-mint-soft px-2.5 py-0.5 text-[11px] font-semibold text-mint-deep">
-              {p.category}
-            </span>
-            {p.recurring && (
-              <span className="flex items-center gap-1 rounded-full bg-surface-2 px-2 py-0.5 text-[10px] font-semibold text-ink-soft">
-                <Repeat size={10} /> Weekly
-              </span>
-            )}
-            {p.womenOnly && (
-              <span className="rounded-full bg-rose-soft px-2 py-0.5 text-[10px] font-semibold text-rose">
-                Women only
-              </span>
-            )}
-          </div>
-          <h1 className="mt-2.5 font-display text-[1.8rem] font-semibold leading-tight tracking-tight text-ink text-balance">
-            {p.title}
-          </h1>
+    <div className="pb-20">
+      {/* immersive hero: the photo fades into the page and the title sits on its lower edge */}
+      <div className="relative h-[45vh] min-h-[320px] overflow-hidden">
+        <motion.img
+          src={p.cover}
+          alt=""
+          initial={{ opacity: 0, scale: reduce ? 1 : 1.06 }}
+          animate={{ opacity: 1, scale: 1 }}
+          transition={{ duration: 0.8, ease: EASE }}
+          className="absolute inset-0 size-full object-cover"
+        />
+        <div className="absolute inset-x-0 top-0 h-28 bg-gradient-to-b from-black/45 to-transparent" />
+        <div className="absolute inset-x-0 bottom-0 h-[62%] bg-gradient-to-t from-bg via-bg/75 to-transparent" />
+        <div className="absolute inset-x-4 top-3 flex items-center justify-between">
+          {back}
+          <button
+            onClick={share}
+            aria-label={shared ? "Link copied" : "Share plan"}
+            className="press grid size-10 place-items-center rounded-full bg-black/25 text-white backdrop-blur-md"
+          >
+            {shared ? <Check size={18} strokeWidth={3} /> : <Share2 size={18} />}
+          </button>
         </div>
+        <div className="rise absolute inset-x-4 bottom-1">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <WhenChip start={p.startAt} durationMins={p.durationMins} />
+            <span className="rounded-full bg-surface/80 px-2.5 py-1 text-[12px] font-semibold text-ink-soft backdrop-blur">{p.category}</span>
+            {p.recurring && <span className="rounded-full bg-surface/80 px-2.5 py-1 text-[12px] font-semibold text-ink-soft backdrop-blur">Weekly</span>}
+            {p.womenOnly && <span className="rounded-full bg-rose-soft px-2.5 py-1 text-[12px] font-semibold text-rose">Women only</span>}
+          </div>
+          <h1 className="mt-2.5 font-display text-[32px] font-semibold leading-[1.05] tracking-tight text-ink text-balance">{p.title}</h1>
+        </div>
+      </div>
 
-        <div
-          className="mt-4 divide-y divide-line rounded-3xl border border-line bg-surface px-4"
-          style={{ boxShadow: "var(--shadow-card)" }}
-        >
-          <InfoRow Icon={Clock} label={p.when} sub={`${p.durationMins} min`} />
-          <InfoRow
+      <div className="stagger px-4">
+        {left !== null && <Countdown secs={left} />}
+
+        <AnimatePresence initial={false}>
+          {p.imIn && (
+            <motion.div
+              key="ticket"
+              initial={{ opacity: 0, y: reduce ? 0 : 12, scale: reduce ? 1 : 0.97 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, scale: reduce ? 1 : 0.97, transition: { duration: 0.15 } }}
+              transition={{ type: "spring", duration: 0.5, bounce: 0.2 }}
+              style={{ animation: "none" }}
+            >
+              <Ticket p={p} start={start} end={end} />
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        <div className="mt-4 divide-y divide-line rounded-3xl bg-surface px-4" style={{ boxShadow: "var(--shadow-card)" }}>
+          <Fact Icon={CalendarDays} label={dateLong} sub={`${clock(start)} to ${clock(end)} · ${p.durationMins} min`} />
+          <Fact
             Icon={MapPin}
             label={p.venue || p.neighborhood}
             sub={p.venue ? p.neighborhood : undefined}
+            action={
+              <a
+                href={mapHref}
+                target="_blank"
+                rel="noreferrer"
+                className="press flex h-9 items-center gap-1 rounded-full bg-mint-soft px-3 text-[12.5px] font-semibold text-mint-deep"
+              >
+                Map <ArrowUpRight size={14} />
+              </a>
+            }
           />
-          <InfoRow
-            Icon={Gauge}
-            label={p.skillLevel.replace("-", " ")}
-            capitalize
-          />
+          {p.host && (
+            <div className="flex items-center gap-3 py-3.5">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={p.host.photo} alt="" className="size-10 shrink-0 rounded-full object-cover" />
+              <div className="min-w-0">
+                <p className="truncate text-[15px] font-semibold text-ink">{p.host.name}</p>
+                <p className="text-[12.5px] text-ink-faint">Hosting this plan</p>
+              </div>
+            </div>
+          )}
+          <div className="py-3.5">
+            <div className="flex items-center gap-3">
+              <span className="grid size-10 shrink-0 place-items-center rounded-full bg-mint-soft text-mint-deep">
+                <Users size={18} />
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="text-[15px] font-semibold text-ink">
+                  <Tick n={p.going} /> going <span className="font-normal text-ink-faint">of {p.capacity}</span>
+                </p>
+                <p className={`text-[12.5px] ${p.spotsLeft <= 2 ? "font-semibold text-[#b45309]" : "text-ink-faint"}`}>
+                  {p.spotsLeft === 0 ? "No spots left" : (
+                    <>
+                      <Tick n={p.spotsLeft} /> {p.spotsLeft === 1 ? "spot" : "spots"} left
+                    </>
+                  )}
+                </p>
+              </div>
+            </div>
+            <div className="ml-[52px] mt-2.5 h-1.5 overflow-hidden rounded-full bg-surface-2">
+              <motion.div
+                className="h-full origin-left rounded-full bg-mint"
+                initial={{ scaleX: 0 }}
+                animate={{ scaleX: fill }}
+                transition={{ duration: reduce ? 0 : 0.6, ease: EASE }}
+              />
+            </div>
+          </div>
+          <Fact Icon={Gauge} label={p.skillLevel.replace("-", " ")} sub="Level" capitalize />
+          {p.group && (
+            <Link href={`/meet/groups/${p.group.id}`} className="press flex items-center gap-3 py-3.5">
+              <span className="grid size-10 shrink-0 place-items-center rounded-full bg-mint-soft text-mint-deep">
+                <UsersRound size={18} />
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-[15px] font-semibold text-ink">{p.group.name}</p>
+                <p className="text-[12.5px] text-ink-faint">A weekly session of this group</p>
+              </div>
+              <ArrowUpRight size={16} className="text-ink-faint" />
+            </Link>
+          )}
         </div>
 
-        <div
-          className="mt-4 rounded-3xl border border-line bg-surface p-4"
-          style={{ boxShadow: "var(--shadow-card)" }}
-        >
-          <div className="flex items-center justify-between gap-3">
-            <div>
-              <div className="flex items-baseline gap-1.5">
-                <Ticker
-                  value={p.spotsLeft}
-                  reduce={!!reduce}
-                  className="font-display text-[1.75rem] font-semibold leading-none text-mint-deep"
-                />
-                <span className="text-[13px] text-ink-faint">
-                  of {p.capacity}
-                </span>
-              </div>
-              <p className="mt-1 text-[13px] font-semibold text-ink-faint">
-                {p.spotsLeft === 1 ? "spot left" : "spots left"}
-              </p>
-            </div>
+        {p.description && <p className="mt-5 px-1 text-[15px] leading-relaxed text-ink-soft">{p.description}</p>}
 
-            <div className="flex items-center -space-x-2.5">
+        <section className="mt-7">
+          <div className="mb-3 flex items-baseline justify-between px-1">
+            <h2 className="font-display text-[22px] font-semibold leading-none text-ink">Who&apos;s going</h2>
+            <span className="text-[13px] text-ink-faint">
+              <Tick n={p.going} /> people
+            </span>
+          </div>
+          {faces.length === 0 ? (
+            <p className="px-1 text-[14px] text-ink-soft">Nobody yet. Be the first in.</p>
+          ) : (
+            <div className="grid grid-cols-4 gap-x-3 gap-y-4">
               <AnimatePresence initial={false} mode="popLayout">
                 {faces.map((a) => (
-                  <motion.img
+                  <motion.div
                     key={a.id}
                     layout={!reduce}
-                    initial={{ opacity: 0, scale: 0.85, x: reduce ? 0 : -8 }}
-                    animate={{ opacity: 1, scale: 1, x: 0 }}
+                    initial={{ opacity: 0, scale: 0.85 }}
+                    animate={{ opacity: 1, scale: 1 }}
                     exit={{ opacity: 0, scale: 0.85 }}
                     transition={{ type: "spring", duration: 0.4, bounce: 0.2 }}
-                    src={a.photo}
-                    alt={a.name}
-                    title={a.name}
-                    className="size-9 rounded-full border-2 border-surface object-cover"
-                  />
+                    className="text-center"
+                  >
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={a.photo}
+                      alt=""
+                      className={`mx-auto size-16 rounded-full object-cover ${a.id === p.host?.id ? "ring-2 ring-mint ring-offset-2 ring-offset-bg" : ""}`}
+                    />
+                    <p className="mt-1.5 truncate text-[12px] font-medium text-ink-soft">{a.name.split(" ")[0]}</p>
+                  </motion.div>
                 ))}
                 {extra > 0 && (
-                  <motion.span
-                    key="extra"
-                    layout={!reduce}
-                    className="tnum grid size-9 place-items-center rounded-full border-2 border-surface bg-surface-2 text-[11px] font-semibold text-ink-soft"
-                  >
-                    +{extra}
-                  </motion.span>
+                  <motion.div key="extra" layout={!reduce} className="text-center">
+                    <span className="tnum mx-auto grid size-16 place-items-center rounded-full bg-surface-2 text-[14px] font-semibold text-ink-soft">
+                      +{extra}
+                    </span>
+                    <p className="mt-1.5 text-[12px] text-ink-faint">more</p>
+                  </motion.div>
                 )}
               </AnimatePresence>
             </div>
-          </div>
+          )}
+        </section>
+      </div>
 
-          <div className="mt-4 h-1.5 overflow-hidden rounded-full bg-surface-2">
-            <motion.div
-              className="h-full origin-left rounded-full bg-mint"
-              initial={{ scaleX: 0 }}
-              animate={{ scaleX: fill }}
-              transition={{ duration: reduce ? 0 : 0.6, ease: EASE }}
-            />
+      {/* RSVP pill, pinned just above the tab bar */}
+      <div className="pointer-events-none fixed inset-x-0 bottom-[calc(max(0.75rem,env(safe-area-inset-bottom))+80px)] z-30 mx-auto max-w-[440px] px-4">
+        <div
+          className="pointer-events-auto flex items-center gap-3 rounded-full border border-line bg-bg-2/90 py-2 pl-5 pr-2 backdrop-blur-xl"
+          style={{ boxShadow: "var(--shadow-pop)" }}
+        >
+          <div className="min-w-0 flex-1 leading-tight">
+            <p className="truncate text-[14px] font-semibold text-ink">
+              {p.spotsLeft === 0 ? "Full" : (
+                <>
+                  <Tick n={p.spotsLeft} /> {p.spotsLeft === 1 ? "spot" : "spots"} left
+                </>
+              )}
+            </p>
+            <p className="truncate text-[12px] text-ink-faint">{start.toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short" })}, {clock(start)}</p>
           </div>
-          <p className="mt-2 text-[12px] text-ink-soft">
-            <Ticker
-              value={p.going}
-              reduce={!!reduce}
-              className="font-semibold text-ink"
-            />{" "}
-            going
-          </p>
-        </div>
-
-        <div>
           <motion.button
             onClick={toggle}
             disabled={busy || full}
             aria-pressed={p.imIn}
             whileTap={reduce ? undefined : { scale: 0.97 }}
-            className={`relative mt-5 flex h-[52px] w-full items-center justify-center overflow-hidden rounded-2xl border font-semibold transition-[background-color,border-color,color,box-shadow] duration-300 disabled:cursor-default ${
-              p.imIn
-                ? "border-mint bg-mint-soft text-mint-deep"
-                : full
-                  ? "border-line bg-surface-2 text-ink-faint"
-                  : "border-mint bg-mint text-white"
+            className={`relative flex h-12 min-w-[152px] items-center justify-center overflow-hidden rounded-full px-5 text-[15px] font-semibold transition-[background-color,color,box-shadow] duration-300 disabled:cursor-default ${
+              p.imIn ? "bg-mint-soft text-mint-deep" : full ? "bg-surface-2 text-ink-faint" : "bg-mint text-white"
             }`}
-            style={{
-              boxShadow: p.imIn || full ? "none" : "var(--shadow-mint)",
-            }}
+            style={{ boxShadow: p.imIn || full ? "none" : "var(--shadow-mint)" }}
           >
             <AnimatePresence mode="popLayout" initial={false}>
               <motion.span
                 key={p.imIn ? "in" : full ? "full" : "out"}
-                initial={{
-                  opacity: 0,
-                  y: reduce ? 0 : 14,
-                  filter: "blur(4px)",
-                }}
+                initial={{ opacity: 0, y: reduce ? 0 : 14, filter: "blur(4px)" }}
                 animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
-                exit={{
-                  opacity: 0,
-                  y: reduce ? 0 : -14,
-                  filter: "blur(4px)",
-                  transition: { duration: 0.15 },
-                }}
+                exit={{ opacity: 0, y: reduce ? 0 : -14, filter: "blur(4px)", transition: { duration: 0.15 } }}
                 transition={{ duration: 0.28, ease: EASE }}
                 className="flex items-center gap-1.5"
               >
                 {p.imIn ? (
                   <>
                     <motion.span
-                      initial={{
-                        scale: reduce ? 1 : 0.5,
-                        rotate: reduce ? 0 : -30,
-                      }}
+                      initial={{ scale: reduce ? 1 : 0.5, rotate: reduce ? 0 : -30 }}
                       animate={{ scale: 1, rotate: 0 }}
-                      transition={{
-                        type: "spring",
-                        duration: 0.45,
-                        bounce: 0.5,
-                        delay: 0.05,
-                      }}
+                      transition={{ type: "spring", duration: 0.45, bounce: 0.5, delay: 0.05 }}
                       className="grid size-5 place-items-center rounded-full bg-mint text-white"
                     >
                       <Check size={13} strokeWidth={3} />
                     </motion.span>
-                    You are in
+                    You&apos;re in
                   </>
                 ) : full ? (
                   "Plan is full"
@@ -312,77 +398,88 @@ export default function PlanDetail() {
               </motion.span>
             </AnimatePresence>
           </motion.button>
-          <AnimatePresence initial={false}>
-            {p.imIn && (
-              <motion.p
-                key="hint"
-                initial={{ opacity: 0, y: reduce ? 0 : -4 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, transition: { duration: 0.12 } }}
-                transition={{ duration: 0.25, ease: EASE }}
-                className="mt-2 text-center text-[12px] text-ink-faint"
-              >
-                Plans change. Tap again to give your spot back.
-              </motion.p>
-            )}
-          </AnimatePresence>
         </div>
       </div>
     </div>
   );
 }
 
-function InfoRow({
-  Icon,
-  label,
-  sub,
-  capitalize,
-}: {
-  Icon: typeof Clock;
-  label: string;
-  sub?: string;
-  capitalize?: boolean;
-}) {
+function Countdown({ secs }: { secs: number }) {
+  const h = Math.floor(secs / 3600);
+  const m = Math.floor((secs % 3600) / 60);
+  const s = secs % 60;
+  const unit = "ml-0.5 mr-2 text-[13px] font-semibold text-ink-faint";
   return (
-    <div className="flex items-center gap-3 py-3">
-      <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-mint-soft text-mint-deep">
-        <Icon size={17} />
-      </span>
-      <div className="min-w-0">
-        <p
-          className={`truncate text-[14.5px] font-semibold text-ink ${capitalize ? "capitalize" : ""}`}
-        >
-          {label}
-        </p>
-        {sub && <p className="truncate text-[12px] text-ink-faint">{sub}</p>}
+    <div className="mt-3 flex items-baseline rounded-2xl bg-mint-soft px-4 py-3">
+      <span className="mr-auto text-[13px] font-semibold text-mint-deep">Starts in</span>
+      <span className="tnum font-display text-[26px] font-semibold leading-none text-ink">{h}</span>
+      <span className={unit}>h</span>
+      <span className="tnum font-display text-[26px] font-semibold leading-none text-ink">{String(m).padStart(2, "0")}</span>
+      <span className={unit}>m</span>
+      <span className="tnum font-display text-[26px] font-semibold leading-none text-ink">{String(s).padStart(2, "0")}</span>
+      <span className="ml-0.5 text-[13px] font-semibold text-ink-faint">s</span>
+    </div>
+  );
+}
+
+/** Confirmation once you're in: a ticket with a date block and perforated notches. */
+function Ticket({ p, start, end }: { p: Detail; start: Date; end: Date }) {
+  return (
+    <div className="relative mt-4 overflow-hidden rounded-3xl bg-hero text-white" style={{ boxShadow: "var(--shadow-pop)" }}>
+      <div className="flex items-center gap-4 p-4">
+        <div className="grid w-[62px] shrink-0 place-items-center rounded-2xl bg-white/10 py-2.5 text-center">
+          <span className="text-[11px] font-semibold text-mint">{start.toLocaleDateString("en-IN", { month: "short" })}</span>
+          <span className="tnum font-display text-[28px] font-semibold leading-none">{start.getDate()}</span>
+          <span className="mt-0.5 text-[11px] text-white/60">{start.toLocaleDateString("en-IN", { weekday: "short" })}</span>
+        </div>
+        <div className="min-w-0">
+          <p className="text-[12px] font-semibold text-mint">Your spot is saved</p>
+          <p className="mt-0.5 font-display text-[24px] font-semibold leading-tight">You&apos;re in</p>
+          <p className="tnum mt-0.5 truncate text-[13px] text-white/65">
+            {clock(start)} to {clock(end)} · {p.going} going
+          </p>
+        </div>
+      </div>
+      {/* perforation: two notches cut from the page colour, joined by a dashed tear line */}
+      <div className="relative h-0">
+        <span className="absolute -left-3 -top-3 size-6 rounded-full bg-bg" />
+        <span className="absolute -right-3 -top-3 size-6 rounded-full bg-bg" />
+        <span className="absolute inset-x-5 top-0 border-t border-dashed border-white/20" />
+      </div>
+      <div className="flex items-center gap-2 px-4 pb-4 pt-3.5 text-[13px] text-white/75">
+        <MapPin size={14} className="shrink-0 text-mint" />
+        <span className="truncate">
+          {p.venue || p.neighborhood}
+          {p.venue ? `, ${p.neighborhood}` : ""}
+        </span>
       </div>
     </div>
   );
 }
 
-// A number that rolls to its new value: old digit slides out, new one slides in.
-function Ticker({
-  value,
-  reduce,
-  className = "",
+function Fact({
+  Icon,
+  label,
+  sub,
+  capitalize,
+  action,
 }: {
-  value: number;
-  reduce: boolean;
-  className?: string;
+  Icon: typeof MapPin;
+  label: string;
+  sub?: string;
+  capitalize?: boolean;
+  action?: React.ReactNode;
 }) {
   return (
-    <span className={`tnum relative -my-[0.15em] inline-flex overflow-hidden py-[0.15em] ${className}`}>
-      <AnimatePresence mode="popLayout" initial={false}>
-        <motion.span
-          key={value}
-          initial={{ y: reduce ? 0 : "60%", opacity: 0 }}
-          animate={{ y: 0, opacity: 1 }}
-          exit={{ y: reduce ? 0 : "-60%", opacity: 0 }}
-          transition={{ duration: 0.25, ease: EASE }}
-        >
-          {value}
-        </motion.span>
-      </AnimatePresence>
-    </span>
+    <div className="flex items-center gap-3 py-3.5">
+      <span className="grid size-10 shrink-0 place-items-center rounded-full bg-mint-soft text-mint-deep">
+        <Icon size={18} />
+      </span>
+      <div className="min-w-0 flex-1">
+        <p className={`truncate text-[15px] font-semibold text-ink ${capitalize ? "capitalize" : ""}`}>{label}</p>
+        {sub && <p className="truncate text-[12.5px] text-ink-faint">{sub}</p>}
+      </div>
+      {action}
+    </div>
   );
 }

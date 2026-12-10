@@ -31,34 +31,39 @@ export default function DatingLayout({ children }: { children: React.ReactNode }
       <div className="flex-1 pb-24">{children}</div>
 
       <nav className="fixed inset-x-0 bottom-0 z-40 mx-auto max-w-[440px] px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2">
-        <div className="isolate flex items-center justify-between rounded-full border border-line-strong bg-surface/80 px-2 py-2 backdrop-blur-xl" style={{ boxShadow: "var(--shadow-pop)" }}>
+        <div
+          className="isolate flex items-center justify-between rounded-[28px] border border-white/10 bg-white/[0.07] px-2 py-2 backdrop-blur-2xl"
+          style={{ boxShadow: "0 18px 40px -12px rgba(0,0,0,0.8), inset 0 1px 0 rgba(255,255,255,0.06)" }}
+        >
           {TABS.map(({ href, label, Icon }) => {
             const active = path === href;
             return (
               <Link
                 key={href}
                 href={href}
-                className={`press relative flex flex-1 flex-col items-center gap-0.5 rounded-full py-1.5 text-[10px] font-semibold tracking-wide transition-colors ${
-                  active ? "text-rose" : "text-ink-faint"
+                aria-current={active ? "page" : undefined}
+                className={`press relative flex flex-1 flex-col items-center gap-0.5 rounded-2xl py-1.5 text-[10px] font-semibold transition-colors ${
+                  active ? "text-white" : "text-white/50"
                 }`}
               >
                 {active && (
                   <motion.span
                     layoutId="dating-tab"
-                    className="absolute inset-0 -z-10 rounded-full bg-rose-soft"
+                    className="absolute inset-0 -z-10 rounded-2xl bg-gradient-to-b from-rose to-rose-deep"
+                    style={{ boxShadow: "var(--shadow-rose)" }}
                     transition={{ type: "spring", stiffness: 500, damping: 38 }}
                   />
                 )}
-                <Icon size={20} strokeWidth={active ? 2.5 : 2} fill={active && href !== "/dating" ? "currentColor" : "none"} />
+                <Icon size={20} strokeWidth={active ? 2.3 : 1.8} fill={active && href !== "/dating" ? "currentColor" : "none"} />
                 {label}
               </Link>
             );
           })}
           <button
             onClick={toFriends}
-            className="press flex flex-1 flex-col items-center gap-0.5 rounded-full py-1.5 text-[10px] font-semibold tracking-wide text-mint"
+            className="press flex flex-1 flex-col items-center gap-0.5 rounded-2xl py-1.5 text-[10px] font-semibold text-mint"
           >
-            <ArrowLeftRight size={20} strokeWidth={2} />
+            <ArrowLeftRight size={20} strokeWidth={1.8} />
             Friends
           </button>
         </div>

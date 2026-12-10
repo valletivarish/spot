@@ -56,8 +56,8 @@ export default function DatingProfile() {
   if (!p) {
     return (
       <div role="status" aria-label="Loading your profile">
-        <div className="relative h-[58dvh] w-full">
-          <Skeleton className="absolute inset-0 rounded-none!" />
+        <div className="relative mx-4 mt-[max(1rem,env(safe-area-inset-top))] h-[52dvh]">
+          <Skeleton className="absolute inset-0 rounded-[32px]!" />
           <div className="absolute inset-x-0 bottom-0 space-y-2.5 p-5">
             <Skeleton className="h-9 w-1/2 bg-surface!" />
             <Skeleton className="h-3.5 w-2/5 bg-surface!" />
@@ -77,35 +77,37 @@ export default function DatingProfile() {
 
   return (
     <div>
-      <div className="relative h-[58dvh] w-full overflow-hidden">
-        <motion.img
-          src={p.photo}
-          alt={p.name}
-          initial={reduce ? false : { scale: 1.06 }}
-          animate={{ scale: 1 }}
-          transition={{ duration: 1.1, ease: [0.16, 1, 0.3, 1] }}
-          className="h-full w-full object-cover"
-        />
-        <div className="photo-scrim absolute inset-0" />
-        {/* melt the hero into the page instead of ending on a hard edge */}
-        <div className="absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-bg to-transparent" />
-        <div className="rise absolute inset-x-0 bottom-0 p-5">
-          <div className="flex items-end gap-2">
-            <h1 className="font-display text-4xl font-normal leading-none text-white">{p.name}</h1>
-            <span className="tnum pb-1 text-2xl font-light text-white/90">{p.age}</span>
-            {p.verified && <BadgeCheck size={22} className="mb-1 shrink-0 text-white" fill="var(--rose)" aria-label="Verified" />}
+      <div className="px-4 pt-[max(1rem,env(safe-area-inset-top))]">
+        <h1 className="pb-3 font-display text-[32px] font-semibold leading-none text-ink">Your card</h1>
+        <div className="relative h-[52dvh] w-full overflow-hidden rounded-[32px] bg-surface-2" style={{ boxShadow: "var(--shadow-card)" }}>
+          <motion.img
+            src={p.photo}
+            alt={p.name}
+            initial={reduce ? false : { scale: 1.06 }}
+            animate={{ scale: 1 }}
+            transition={{ duration: 1.1, ease: [0.16, 1, 0.3, 1] }}
+            className="h-full w-full object-cover"
+          />
+          <div className="absolute inset-0 bg-gradient-to-t from-[#0b0707] via-[#0b0707]/40 via-30% to-transparent to-55%" />
+          <span className="absolute left-4 top-4 rounded-full bg-white/15 px-3 py-1.5 text-[12px] font-semibold text-white backdrop-blur-md">How others see you</span>
+          <div className="rise absolute inset-x-0 bottom-0 p-5">
+            <div className="flex items-end gap-2.5">
+              <h2 className="font-display text-[44px] font-normal leading-[0.9] text-white">{p.name.split(" ")[0]}</h2>
+              <span className="tnum font-display text-[32px] font-light leading-[0.9] text-white/55">{p.age}</span>
+              {p.verified && <BadgeCheck size={22} className="mb-1 shrink-0 text-white" fill="var(--rose)" aria-label="Verified" />}
+            </div>
+            <p className="mt-3 inline-flex items-center gap-1 rounded-full bg-white/15 px-2.5 py-1.5 text-[12px] font-semibold text-white backdrop-blur-md">
+              <MapPin size={12} /> {p.neighborhood}
+              {p.city ? `, ${p.city}` : ""}
+            </p>
           </div>
-          <p className="mt-2 flex items-center gap-1.5 text-sm text-white/85">
-            <MapPin size={14} className="text-rose" /> {p.neighborhood}
-            {p.city ? `, ${p.city}` : ""}
-          </p>
         </div>
       </div>
 
       <div className="stagger space-y-5 px-4 py-5">
-        <section className="rounded-3xl border border-line bg-surface p-4">
+        <section className="rounded-[24px] border border-white/[0.08] bg-white/[0.04] p-5">
           <div className="flex items-center justify-between">
-            <h2 className="text-[13px] font-semibold text-ink-faint">About you</h2>
+            <h2 className="font-sans text-[13px] font-semibold tracking-normal text-ink-faint">About you</h2>
             <button onClick={() => setEditing((v) => !v)} className="press -my-1.5 -mr-2 flex items-center gap-1 rounded-full px-2 py-1.5 text-xs font-semibold text-rose">
               <Pencil size={13} /> {editing ? "Done" : "Edit"}
             </button>
@@ -140,8 +142,8 @@ export default function DatingProfile() {
           )}
         </section>
 
-        <section className="rounded-3xl border border-line bg-surface p-4">
-          <h2 className="text-[13px] font-semibold text-ink-faint">Show me</h2>
+        <section className="rounded-[24px] border border-white/[0.08] bg-white/[0.04] p-5">
+          <h2 className="font-sans text-[13px] font-semibold tracking-normal text-ink-faint">Show me</h2>
           <div className="mt-3 flex gap-2">
             {SEEKING.map((s) => {
               const active = p.seeking === s.key;
@@ -162,7 +164,7 @@ export default function DatingProfile() {
                     <motion.span
                       layoutId="seeking-pill"
                       transition={reduce ? { duration: 0 } : { type: "spring", stiffness: 500, damping: 38 }}
-                      className="absolute inset-0 rounded-full bg-rose"
+                      className="absolute inset-0 rounded-full bg-gradient-to-r from-[#ff6a8b] to-rose-deep"
                       style={{ boxShadow: "var(--shadow-rose)" }}
                     />
                   )}
@@ -174,11 +176,11 @@ export default function DatingProfile() {
         </section>
 
         {p.interests.length > 0 && (
-          <section className="rounded-3xl border border-line bg-surface p-4">
-            <h2 className="text-[13px] font-semibold text-ink-faint">Interests</h2>
+          <section className="rounded-[24px] border border-white/[0.08] bg-white/[0.04] p-5">
+            <h2 className="font-sans text-[13px] font-semibold tracking-normal text-ink-faint">Interests</h2>
             <div className="mt-3 flex flex-wrap gap-2">
               {p.interests.map((t) => (
-                <span key={t} className="rounded-full bg-rose-soft px-3 py-1.5 text-[13px] font-semibold text-rose">
+                <span key={t} className="rounded-full border border-white/15 px-3 py-1.5 text-[13px] font-medium text-ink">
                   {t}
                 </span>
               ))}

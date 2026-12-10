@@ -26,6 +26,10 @@ export default function ChatThread() {
   const [menu, setMenu] = useState(false);
   const [toast, setToast] = useState("");
   const endRef = useRef<HTMLDivElement>(null);
+  // follow new messages only while the reader is at the bottom; never yank them out of the history
+  const pinnedRef = useRef(true);
+  const inFlight = useRef(0);
+  const savedIds = useRef(new Set<string>());
   // messages already there on load render in place; only new ones animate in
   const [loadedCount, setLoadedCount] = useState(0);
   const reduce = useReducedMotion();
@@ -53,10 +57,33 @@ export default function ChatThread() {
       .catch(() => setData(null));
   }, [id]);
 
-  const count = data?.messages.length ?? 0;
+  // poll every 4 s while the tab is visible; only messages we have not seen are appended
+  const loaded = Boolean(data);
   useEffect(() => {
-    // jump to the bottom on first paint, glide for new messages
+    if (!loaded) return;
+    const t = setInterval(async () => {
+      if (document.hidden || inFlight.current) return;
+      try {
+        const d = await fetch(`/api/chat/${id}`).then((r) => r.json());
+        if (d.error || inFlight.current) return;
+        setData((cur) => {
+          if (!cur) return cur;
+          const have = new Set(cur.messages.map((m) => m.id));
+          const fresh = (d.messages as Msg[]).filter((m) => !have.has(m.id) && !savedIds.current.has(m.id));
+          return fresh.length ? { ...cur, messages: [...cur.messages, ...fresh] } : cur;
+        });
+      } catch {}
+    }, 4000);
+    return () => clearInterval(t);
+  }, [id, loaded]);
+
+  const count = data?.messages.length ?? 0;
+  const lastMine = data ? data.messages[count - 1]?.fromId === data.meId : false;
+  useEffect(() => {
+    // jump to the bottom on first paint, glide for new messages if the reader is there (or just sent one)
+    if (!pinnedRef.current && !lastMine) return;
     endRef.current?.scrollIntoView({ behavior: count > loadedCount ? "smooth" : "auto" });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- runs only when the message count changes
   }, [count]);
 
   const send = useCallback(async () => {
@@ -64,6 +91,7 @@ export default function ChatThread() {
     if (!body || !data) return;
     setText("");
     setSending(true);
+    inFlight.current++;
     const optimistic: Msg = { id: `tmp-${Date.now()}`, fromId: data.meId, text: body, createdAt: new Date().toISOString() };
     setData({ ...data, messages: [...data.messages, optimistic] });
     try {
@@ -73,11 +101,13 @@ export default function ChatThread() {
         body: JSON.stringify({ text: body }),
       });
       const saved = await r.json();
+      if (saved?.id) savedIds.current.add(String(saved.id));
       // keep the optimistic id as the React key so the bubble does not remount and re-animate
       setData((cur) =>
         cur ? { ...cur, messages: cur.messages.map((m) => (m.id === optimistic.id ? { ...saved, id: m.id } : m)) } : cur
       );
     } finally {
+      inFlight.current--;
       setSending(false);
     }
   }, [text, data, id]);
@@ -120,7 +150,13 @@ export default function ChatThread() {
         </button>
       </header>
 
-      <div className="flex-1 overflow-y-auto px-4 py-4">
+      <div
+        className="flex-1 overflow-y-auto px-4 py-4"
+        onScroll={(e) => {
+          const el = e.currentTarget;
+          pinnedRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
+        }}
+      >
         {data.messages.length === 0 ? (
           <div className="grid h-full place-items-center text-center">
             <div className="rise">

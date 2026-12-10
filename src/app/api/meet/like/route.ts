@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { ObjectId } from "mongodb";
 import { getDb } from "@/lib/db";
 import { getCurrentUser } from "@/lib/session";
+import { notify } from "@/lib/notify";
 
 export async function POST(req: Request) {
   const me = await getCurrentUser();
@@ -17,5 +18,6 @@ export async function POST(req: Request) {
     { _id: new ObjectId(postId) },
     (liked ? { $pull: { likes: myId } } : { $addToSet: { likes: myId } }) as never
   );
+  if (!liked && post.authorId) await notify(post.authorId, "like", `${me.name} liked your post`, "/meet", me._id);
   return NextResponse.json({ liked: !liked });
 }

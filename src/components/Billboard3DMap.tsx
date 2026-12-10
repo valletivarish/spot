@@ -21,11 +21,10 @@ const LANDMARKS = [
   { name: "KBR Park", lng: 78.428, lat: 17.418 },
 ];
 
-// Bump Unsplash/picsum covers toward 4K so the billboards stay crisp.
+// Bump Unsplash covers toward 4K so the billboards stay crisp.
 function hi(url: string) {
   if (!url) return url;
   if (url.includes("images.unsplash.com")) return url.replace(/([?&])w=\d+/, "$1w=1600").includes("w=") ? url.replace(/([?&])w=\d+/, "$1w=1600") : url + (url.includes("?") ? "&" : "?") + "w=1600&q=80&auto=format";
-  if (url.includes("picsum.photos")) return url.replace(/\/\d+\/\d+/, "/1200/800");
   return url;
 }
 

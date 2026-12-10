@@ -1,37 +1,17 @@
 "use client";
 
-import { useEffect, useRef, useState, useCallback } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, useCallback } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { ArrowLeft, Send, Radio } from "lucide-react";
 import { Skeleton } from "@/components/Skeleton";
-import { portraitFor } from "@/lib/photos";
+import { Avatars, LiveDot, Tick } from "@/components/ui";
 
 type Msg = { id: string; fromId: string; name: string; photo: string; text: string };
-type Room = { meId: string; title: string; topic: string; neighborhood: string; live: number; messages: Msg[] };
+type Room = { meId: string; title: string; topic: string; neighborhood: string; live: number; faces?: string[]; messages: Msg[] };
 
 const EASE = [0.23, 1, 0.32, 1] as const;
-
-// Number that rolls to its new value instead of snapping.
-function Tick({ n }: { n: number }) {
-  const reduce = useReducedMotion();
-  return (
-    <span className="relative inline-flex overflow-hidden align-bottom">
-      <AnimatePresence mode="popLayout" initial={false}>
-        <motion.span
-          key={n}
-          className="tnum"
-          initial={{ y: reduce ? 0 : "100%", opacity: 0 }}
-          animate={{ y: 0, opacity: 1 }}
-          exit={{ y: reduce ? 0 : "-100%", opacity: 0 }}
-          transition={{ duration: 0.22, ease: EASE }}
-        >
-          {n}
-        </motion.span>
-      </AnimatePresence>
-    </span>
-  );
-}
+const POLL_MS = 5000;
 
 export default function VibeRoom() {
   const { id } = useParams<{ id: string }>();
@@ -40,19 +20,59 @@ export default function VibeRoom() {
   const [room, setRoom] = useState<Room | null>(null);
   const [text, setText] = useState("");
   const [myPhoto, setMyPhoto] = useState("");
-  // Index of the message where you joined (your first post), for the "you joined" marker.
+  // Index of your first message this visit, for the "you joined" marker (the list is append-only).
   const [joinedAt, setJoinedAt] = useState<number | null>(null);
-  const endRef = useRef<HTMLDivElement>(null);
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const atBottom = useRef(true);
+  const forceScroll = useRef(true);
+  const firstScroll = useRef(true);
+  // Messages sent but not yet seen in a server copy; kept across polls so they never flicker out.
+  const pending = useRef<Msg[]>([]);
 
   const load = useCallback(() => {
-    fetch(`/api/meet/vibes/${id}`).then((r) => r.json()).then((d) => setRoom(d.error ? null : d)).catch(() => setRoom(null));
+    return fetch(`/api/meet/vibes/${id}`)
+      .then((r) => r.json())
+      .then((d: Room & { error?: string }) => {
+        if (d.error) return;
+        const seen = new Set(d.messages.map((m) => m.id));
+        pending.current = pending.current.filter((m) => !seen.has(m.id));
+        setRoom({ ...d, messages: [...d.messages, ...pending.current] });
+      })
+      .catch(() => {});
   }, [id]);
 
-  useEffect(() => { load(); }, [load]);
+  // Poll while the tab is visible; catch up immediately when it comes back.
+  useEffect(() => {
+    load();
+    const t = setInterval(() => !document.hidden && load(), POLL_MS);
+    const onVis = () => !document.hidden && load();
+    document.addEventListener("visibilitychange", onVis);
+    return () => {
+      clearInterval(t);
+      document.removeEventListener("visibilitychange", onVis);
+    };
+  }, [load]);
+
   useEffect(() => {
     fetch("/api/me/profile").then((r) => r.json()).then((d) => d?.photo && setMyPhoto(d.photo)).catch(() => {});
   }, []);
-  useEffect(() => { endRef.current?.scrollIntoView({ behavior: "smooth" }); }, [room?.messages.length]);
+
+  // Follow new messages only if you were already at the bottom (or just sent one).
+  const count = room?.messages.length ?? 0;
+  useLayoutEffect(() => {
+    const el = scrollRef.current;
+    if (!el || !count) return;
+    if (forceScroll.current || atBottom.current) {
+      el.scrollTo({ top: el.scrollHeight, behavior: firstScroll.current || reduce ? "auto" : "smooth" });
+      forceScroll.current = false;
+      firstScroll.current = false;
+    }
+  }, [count, reduce]);
+
+  function onScroll() {
+    const el = scrollRef.current;
+    if (el) atBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
+  }
 
   const inRoom = !!room && (joinedAt !== null || room.messages.some((m) => m.fromId === room.meId));
 
@@ -60,27 +80,30 @@ export default function VibeRoom() {
     const body = text.trim();
     if (!body || !room) return;
     setText("");
-    const optimistic: Msg = { id: `tmp-${Date.now()}`, fromId: room.meId, name: "You", photo: "", text: body };
+    const msg: Msg = { id: `tmp-${Date.now()}`, fromId: room.meId, name: "You", photo: "", text: body };
+    pending.current.push(msg);
+    forceScroll.current = true;
     // Posting is what puts you in the room server-side, so the first post bumps the live count.
     if (!inRoom) setJoinedAt(room.messages.length);
-    setRoom({ ...room, live: room.live + (inRoom ? 0 : 1), messages: [...room.messages, optimistic] });
-    await fetch(`/api/meet/vibes/${id}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text: body }) }).catch(() => {});
+    setRoom({ ...room, live: room.live + (inRoom ? 0 : 1), messages: [...room.messages, msg] });
+    try {
+      const r = await fetch(`/api/meet/vibes/${id}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text: body }) });
+      const d = await r.json();
+      // Swap in the real id so the next poll recognises this message instead of adding it twice.
+      if (d.id) msg.id = d.id;
+    } catch {}
     load();
   }
 
   if (!room) {
     return (
       <div role="status" aria-label="Loading" className="theme-day flex h-dvh flex-col bg-bg">
-        <div className="flex items-center gap-3 border-b border-line bg-surface px-3 py-2.5 pt-[max(0.625rem,env(safe-area-inset-top))]">
-          <Skeleton className="size-9 rounded-full" />
-          <Skeleton className="size-9" />
-          <div className="flex-1 space-y-1.5">
-            <Skeleton className="h-4 w-2/5" />
-            <Skeleton className="h-3 w-1/4" />
-          </div>
-          <Skeleton className="h-6 w-12 rounded-full" />
+        <div className="bg-mint px-4 pb-12 pt-[max(0.75rem,env(safe-area-inset-top))]">
+          <Skeleton className="size-10 rounded-full bg-white/20" />
+          <Skeleton className="mt-5 h-8 w-3/5 bg-white/20" />
+          <Skeleton className="mt-2 h-4 w-2/5 bg-white/20" />
         </div>
-        <div className="flex-1 space-y-4 px-4 py-5">
+        <div className="-mt-6 flex-1 space-y-4 rounded-t-[32px] bg-bg px-4 py-6">
           <Skeleton className="h-10 w-3/5 rounded-2xl" />
           <Skeleton className="ml-auto h-10 w-1/2 rounded-2xl" />
           <Skeleton className="h-14 w-2/3 rounded-2xl" />
@@ -90,152 +113,139 @@ export default function VibeRoom() {
   }
 
   const others = Math.max(0, room.live - (inRoom ? 1 : 0));
-  const seats = Math.min(4, others);
-
-  // Build the timeline; keys are positional because the list is append-only, so the optimistic
-  // bubble keeps its key when the server copy replaces it and does not animate twice.
-  const timeline: React.ReactNode[] = [];
-  room.messages.forEach((m, i) => {
-    if (i === joinedAt) {
-      timeline.push(
-        <motion.div
-          key="joined"
-          initial={{ opacity: 0, scale: reduce ? 1 : 0.9 }}
-          animate={{ opacity: 1, scale: 1 }}
-          transition={{ duration: 0.3, ease: EASE }}
-          className="flex justify-center"
-        >
-          <span className="rounded-full bg-mint-soft px-3 py-1 text-[11px] font-semibold text-mint-deep">You joined the room</span>
-        </motion.div>,
-      );
-    }
-    const mine = m.fromId === room.meId;
-    const prev = room.messages[i - 1];
-    const grouped = !!prev && prev.fromId === m.fromId;
-    timeline.push(
-      <motion.div
-        key={i}
-        initial={{ opacity: 0, x: reduce ? 0 : mine ? 18 : -18, scale: reduce ? 1 : 0.96 }}
-        animate={{ opacity: 1, x: 0, scale: 1 }}
-        transition={{ duration: 0.26, ease: EASE }}
-        style={{ transformOrigin: mine ? "bottom right" : "bottom left" }}
-        className={`flex items-end gap-2 ${mine ? "justify-end" : "justify-start"} ${grouped ? "-mt-1.5" : ""}`}
-      >
-        {!mine && (m.photo && !grouped ? <img src={m.photo} alt="" className="size-7 shrink-0 rounded-full object-cover" /> : <span className="w-7 shrink-0" />)}
-        <div className={`max-w-[76%] ${mine ? "items-end" : ""}`}>
-          {!mine && !grouped && <p className="mb-0.5 ml-1 text-[11px] font-semibold text-ink-faint">{m.name}</p>}
-          <span
-            className={`block rounded-2xl px-3.5 py-2 text-[15px] leading-snug ${
-              mine ? "rounded-br-md bg-mint text-white" : "rounded-bl-md border border-line bg-surface text-ink"
-            }`}
-            style={mine ? { boxShadow: "var(--shadow-mint)" } : undefined}
-          >
-            {m.text}
-          </span>
-        </div>
-      </motion.div>,
-    );
-  });
+  const faces = [...(inRoom && myPhoto ? [myPhoto] : []), ...(room.faces ?? [])];
 
   return (
     <div className="theme-day flex h-dvh flex-col bg-bg text-ink">
-      <header className="border-b border-line bg-surface/85 px-3 py-2.5 backdrop-blur-xl pt-[max(0.625rem,env(safe-area-inset-top))]">
-        <div className="flex items-center gap-3">
-          <button onClick={() => router.push("/meet/vibes")} className="press grid size-9 place-items-center rounded-full text-ink-soft" aria-label="Back to vibes">
+      <header className="relative shrink-0 overflow-hidden bg-mint px-4 pb-12 pt-[max(0.75rem,env(safe-area-inset-top))] text-white">
+        <span aria-hidden className="pointer-events-none absolute inset-0 bg-[radial-gradient(90%_120%_at_100%_0%,rgba(5,60,32,0.35),transparent_60%)]" />
+        <div className="relative flex items-center justify-between">
+          <button
+            onClick={() => router.push("/meet/nearby?tab=rooms")}
+            className="press grid size-10 place-items-center rounded-full bg-white/15 backdrop-blur"
+            aria-label="Back to Nearby"
+          >
             <ArrowLeft size={20} />
           </button>
-          <span className="grid size-9 place-items-center rounded-xl bg-mint-soft text-mint-deep">
-            <Radio size={18} />
-          </span>
-          <div className="min-w-0 flex-1">
-            <p className="truncate font-display text-base font-semibold leading-tight text-ink">{room.title}</p>
-            <p className="truncate text-[11px] text-ink-faint">
-              {room.topic}
-              {room.neighborhood ? ` · ${room.neighborhood}` : ""}
-            </p>
-          </div>
-          <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-mint-soft px-2.5 py-1 text-[11px] font-semibold text-mint-deep">
-            <span className="relative flex size-1.5">
-              <span className="pulse-ring absolute inline-flex size-full rounded-full bg-mint-deep" />
-              <span className="relative inline-flex size-1.5 rounded-full bg-mint-deep" />
+          <span className="inline-flex items-center gap-2 rounded-full bg-white/15 px-3 py-1.5 text-[13px] font-semibold backdrop-blur">
+            <LiveDot className="bg-white" />
+            <span>
+              <Tick n={room.live} /> here
             </span>
-            <Tick n={room.live} /> live
           </span>
         </div>
-
-        {room.live > 0 && (
-          <div className="mt-2 flex items-center gap-2 pl-12">
-            <div className="flex -space-x-2">
-              <AnimatePresence initial={false}>
-                {inRoom && (
-                  <motion.span
-                    key="me"
-                    initial={{ opacity: 0, x: reduce ? 0 : -12, scale: reduce ? 1 : 0.85 }}
-                    animate={{ opacity: 1, x: 0, scale: 1 }}
-                    transition={{ duration: 0.3, ease: EASE }}
-                    className="relative z-10 grid size-6 place-items-center overflow-hidden rounded-full border-2 border-surface bg-mint-soft ring-2 ring-mint"
-                  >
-                    {myPhoto && <img src={myPhoto} alt="You" className="size-full object-cover" />}
-                  </motion.span>
-                )}
-              </AnimatePresence>
-              {Array.from({ length: seats }, (_, k) => (
-                <img
-                  key={k}
-                  src={portraitFor(`${id}-s${k}`)}
-                  alt=""
-                  className="pop-in size-6 rounded-full border-2 border-surface object-cover"
-                  style={{ animationDelay: `${80 + k * 60}ms` }}
-                />
-              ))}
-            </div>
-            <p className="text-[11px] text-ink-soft">
-              {inRoom ? "You and " : ""}
-              <span className="font-semibold text-ink">{others}</span> {inRoom ? (others === 1 ? "other is" : "others are") : "here now"}
-              {inRoom ? " here" : ""}
+        <h1 className="relative mt-5 font-display text-[30px] font-semibold leading-[1.05] text-balance">{room.title}</h1>
+        <p className="relative mt-1 truncate text-[14px] text-white/80">
+          {room.topic}
+          {room.neighborhood ? ` · ${room.neighborhood}` : ""}
+        </p>
+        {faces.length > 0 && (
+          <div className="relative mt-4 flex items-center gap-2.5">
+            <Avatars photos={faces} max={6} size={30} ring="ring-mint" />
+            <p className="text-[13px] text-white/85">
+              {inRoom ? (
+                <>
+                  You and <Tick n={others} className="font-semibold text-white" /> {others === 1 ? "other" : "others"}
+                </>
+              ) : (
+                <>
+                  <Tick n={others} className="font-semibold text-white" /> talking now
+                </>
+              )}
             </p>
           </div>
         )}
       </header>
 
-      <div className="flex flex-1 flex-col overflow-y-auto px-4 py-4">
-        {room.messages.length === 0 && (
-          <div className="rise grid flex-1 place-items-center text-center">
-            <div>
-              <span className="relative mx-auto grid size-14 place-items-center">
-                <span className="relative grid size-14 place-items-center rounded-full bg-mint-soft text-mint-deep">
-                  <Radio size={26} />
+      <div className="relative -mt-8 flex min-h-0 flex-1 flex-col rounded-t-[32px] bg-bg" style={{ boxShadow: "0 -8px 24px -12px rgba(18,40,28,0.25)" }}>
+        <div ref={scrollRef} onScroll={onScroll} className="flex flex-1 flex-col overflow-y-auto px-4 pb-4 pt-6">
+          {room.messages.length === 0 && (
+            <div className="rise grid flex-1 place-items-center text-center">
+              <div>
+                <span className="mx-auto grid size-14 place-items-center rounded-2xl bg-mint-soft text-mint-deep">
+                  <Radio size={24} />
                 </span>
-              </span>
-              <p className="mt-3 font-display text-lg font-semibold text-ink">You are early</p>
-              <p className="mt-1 text-sm text-ink-soft">Be the first to say something in {room.title}.</p>
+                <p className="mt-3 font-display text-lg font-semibold text-ink">Quiet so far</p>
+                <p className="mt-1 text-sm text-ink-soft">Say hi and get {room.title.toLowerCase()} going</p>
+              </div>
             </div>
+          )}
+          {/* mt-auto keeps a short conversation anchored above the composer, like any chat */}
+          <div className="mt-auto space-y-3">
+            <AnimatePresence initial={false}>
+              {room.messages.flatMap((m, i) => {
+                const mine = m.fromId === room.meId;
+                const prev = room.messages[i - 1];
+                const grouped = !!prev && prev.fromId === m.fromId;
+                const out = [];
+                if (i === joinedAt) {
+                  out.push(
+                    <motion.div
+                      key="joined"
+                      initial={{ opacity: 0, scale: reduce ? 1 : 0.9 }}
+                      animate={{ opacity: 1, scale: 1 }}
+                      transition={{ duration: 0.3, ease: EASE }}
+                      className="flex justify-center"
+                    >
+                      <span className="rounded-full bg-mint-soft px-3 py-1 text-[12px] font-semibold text-mint-deep">You joined the room</span>
+                    </motion.div>,
+                  );
+                }
+                out.push(
+                  // Keyed by index: the list is append-only, so a sent bubble keeps its key when the server copy replaces it.
+                  <motion.div
+                    key={i}
+                    initial={{ opacity: 0, y: reduce ? 0 : 10, scale: reduce ? 1 : 0.97 }}
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    transition={{ duration: 0.26, ease: EASE }}
+                    style={{ transformOrigin: mine ? "bottom right" : "bottom left" }}
+                    className={`flex items-end gap-2 ${mine ? "justify-end" : "justify-start"} ${grouped ? "-mt-1.5" : ""}`}
+                  >
+                    {!mine &&
+                      (m.photo && !grouped ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img src={m.photo} alt="" className="size-8 shrink-0 rounded-full object-cover" />
+                      ) : (
+                        <span className="w-8 shrink-0" />
+                      ))}
+                    <div className="max-w-[76%]">
+                      {!mine && !grouped && <p className="mb-0.5 ml-1 text-[12px] font-semibold text-ink-soft">{m.name}</p>}
+                      <span
+                        className={`block rounded-[20px] px-3.5 py-2 text-[15px] leading-snug ${
+                          mine ? "rounded-br-md bg-mint text-white" : "rounded-bl-md bg-surface text-ink"
+                        }`}
+                        style={{ boxShadow: mine ? "var(--shadow-mint)" : "var(--shadow-card)" }}
+                      >
+                        {m.text}
+                      </span>
+                    </div>
+                  </motion.div>,
+                );
+                return out;
+              })}
+            </AnimatePresence>
           </div>
-        )}
-        {/* mt-auto keeps a short conversation anchored above the composer, like any chat */}
-        <div className="mt-auto space-y-3">
-          <AnimatePresence initial={false}>{timeline}</AnimatePresence>
         </div>
-        <div ref={endRef} />
-      </div>
 
-      <div className="border-t border-line bg-surface px-3 py-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom))]">
-        <div className="flex items-center gap-2">
-          <input
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-            onKeyDown={(e) => e.key === "Enter" && send()}
-            placeholder={inRoom ? "Say something to the room" : "Say hi to join the room"}
-            className="h-11 flex-1 rounded-full border border-line-strong bg-bg-2 px-4 text-[15px] text-ink outline-none transition-colors duration-150 placeholder:text-ink-faint focus:border-mint"
-          />
-          <button
-            onClick={send}
-            disabled={!text.trim()}
-            className="press grid size-11 shrink-0 place-items-center rounded-full bg-mint text-white transition-opacity duration-150 disabled:opacity-40"
-            aria-label="Send"
-          >
-            <Send size={18} />
-          </button>
+        <div className="shrink-0 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2">
+          <div className="flex items-center gap-2 rounded-full bg-surface p-1.5 pl-4" style={{ boxShadow: "var(--shadow-pop)" }}>
+            <input
+              value={text}
+              onChange={(e) => setText(e.target.value)}
+              onKeyDown={(e) => e.key === "Enter" && send()}
+              placeholder={inRoom ? "Say something to the room" : "Say hi to join the room"}
+              aria-label="Message"
+              className="h-10 min-w-0 flex-1 bg-transparent text-[15px] text-ink outline-none placeholder:text-ink-faint"
+            />
+            <button
+              onClick={send}
+              disabled={!text.trim()}
+              className="press grid size-10 shrink-0 place-items-center rounded-full bg-mint text-white transition-opacity duration-150 disabled:opacity-40"
+              aria-label="Send"
+            >
+              <Send size={17} />
+            </button>
+          </div>
         </div>
       </div>
     </div>

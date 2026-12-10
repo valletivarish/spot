@@ -426,6 +426,7 @@ export interface Notification {
   kind: string;
   text: string;
   href?: string;
+  actorId?: Id; // who did the thing; their face shows in the Inbox
   read: boolean;
   createdAt: Date;
 }

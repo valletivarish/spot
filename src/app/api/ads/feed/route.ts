@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { ObjectId } from "mongodb";
 import { getDb } from "@/lib/db";
 import { getCurrentUser } from "@/lib/session";
+import { businessPhotoFor } from "@/lib/covers";
 
 // All geo-matched, in-budget sponsored cards for the user's city. The feed
 // interleaves and rotates through these so no single ad dominates.
@@ -29,7 +30,7 @@ export async function GET() {
         body: a.body ?? "",
         ctaLabel: a.ctaLabel ?? "Learn more",
         ctaHref: a.ctaHref ?? "/",
-        cover: `https://picsum.photos/seed/${encodeURIComponent(a.coverSeed ?? "ad")}/640/320`,
+        cover: businessPhotoFor(String(biz?.bizType ?? biz?.category ?? "other"), String(a.coverSeed ?? a._id), 1200),
         business: { name: biz?.name ?? "A local business", verified: Boolean(biz?.verified) },
         local: Boolean(a.city),
       };

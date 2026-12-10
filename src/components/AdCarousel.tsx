@@ -50,8 +50,7 @@ export function AdCarousel({ ads, accent = "mint" }: { ads: FeedAd[]; accent?: "
   }
 
   if (!ads.length) return null;
-  const ctaBg = accent === "rose" ? "bg-rose" : "bg-mint";
-  const dot = accent === "rose" ? "bg-rose" : "bg-mint";
+  const tone = accent === "rose" ? "text-rose" : "text-mint-deep";
 
   return (
     <div>
@@ -63,32 +62,27 @@ export function AdCarousel({ ads, accent = "mint" }: { ads: FeedAd[]; accent?: "
       >
         {ads.map((ad) => (
           <div key={ad.id} className="w-full shrink-0 snap-center px-px">
-            <button onClick={() => go(ad)} className="press lift block w-full overflow-hidden rounded-2xl border border-line bg-surface text-left" style={{ boxShadow: "var(--shadow-card)" }}>
-              <div className="relative h-32 overflow-hidden">
-                <img src={ad.cover} alt="" className="h-full w-full object-cover" />
-                <div className="pointer-events-none absolute inset-x-0 bottom-0 h-10 bg-gradient-to-t from-black/20 to-transparent" />
-                <span className="absolute left-2 top-2 rounded-full bg-bg/65 px-2 py-0.5 text-[11px] font-semibold text-ink backdrop-blur">Sponsored</span>
-              </div>
-              <div className="flex items-center gap-2 p-3">
-                <div className="min-w-0 flex-1">
-                  <p className="flex items-center gap-1 text-[11px] font-semibold text-ink-soft">
-                    {ad.business.name}
-                    {ad.business.verified && <BadgeCheck size={11} className={accent === "rose" ? "text-rose" : "text-mint-deep"} fill="currentColor" />}
-                  </p>
-                  <p className="truncate font-display text-[15px] font-semibold leading-tight text-ink">{ad.headline}</p>
-                </div>
-                <span className={`flex shrink-0 items-center gap-1 rounded-full ${ctaBg} px-3 py-2 text-[12px] font-semibold text-white`}>
-                  {ad.ctaLabel} <ArrowUpRight size={13} />
+            {/* Native, quiet: reads like a place card, never louder than real content */}
+            <button onClick={() => go(ad)} className="press flex w-full items-center gap-3 rounded-3xl border border-line bg-surface p-3 text-left">
+              <img src={ad.cover} alt="" className="size-[72px] shrink-0 rounded-2xl object-cover" />
+              <span className="min-w-0 flex-1">
+                <span className="flex items-center gap-1 text-[12px] text-ink-faint">
+                  Sponsored ·<span className="truncate font-semibold text-ink-soft">{ad.business.name}</span>
+                  {ad.business.verified && <BadgeCheck size={12} className={`shrink-0 ${tone}`} />}
                 </span>
-              </div>
+                <span className="mt-0.5 block truncate font-display text-[17px] font-semibold leading-tight text-ink">{ad.headline}</span>
+                <span className={`mt-1 flex items-center gap-0.5 text-[13px] font-semibold ${tone}`}>
+                  {ad.ctaLabel} <ArrowUpRight size={14} />
+                </span>
+              </span>
             </button>
           </div>
         ))}
       </div>
       {ads.length > 1 && (
-        <div className="mt-2 flex justify-center gap-1.5">
+        <div className="mt-2.5 flex justify-center gap-1">
           {ads.map((_, i) => (
-            <span key={i} aria-hidden className={`h-1.5 rounded-full transition-[width,background-color] duration-300 ease-[var(--ease-out)] ${i === idx ? `w-5 ${dot}` : "w-1.5 bg-line-strong"}`} />
+            <span key={i} aria-hidden className={`h-1 rounded-full transition-[width,background-color] duration-300 ease-[var(--ease-out)] ${i === idx ? "w-3 bg-ink-faint" : "w-1 bg-line-strong"}`} />
           ))}
         </div>
       )}

@@ -38,6 +38,8 @@ export async function GET(req: Request) {
       },
       lastText: (c.lastText as string) ?? "",
       lastMessageAt: c.lastMessageAt ?? null,
+      // no per-user read receipts yet: "their turn to reply" stands in for unread
+      lastFromThem: Boolean(c.lastFrom && c.lastFrom !== myId),
     };
   });
 

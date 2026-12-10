@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { ObjectId } from "mongodb";
 import { getDb } from "@/lib/db";
 import { getCurrentUser } from "@/lib/session";
+import { notify } from "@/lib/notify";
 import { DEFAULT_CATEGORIES } from "@/lib/config";
 import { hashString } from "@/lib/utils";
 import { portraitFor } from "@/lib/photos";
@@ -112,11 +113,17 @@ export async function POST(req: Request) {
   if (reciprocal) {
     matched = true;
     const pair = [myId, String(targetId)].sort();
-    await d.collection("datingMatches").updateOne(
+    const m = await d.collection("datingMatches").updateOne(
       { pair },
       { $set: { pair, createdAt: new Date() } },
       { upsert: true }
     );
+    if (m.upsertedCount) {
+      const them = await d.collection("users").findOne({ _id: new ObjectId(String(targetId)) }, { projection: { name: 1 } });
+      await notify(targetId, "match", `${me.name} matched with you`, "/dating/matches", me._id);
+      // the actor is the other person here, so this one is not filtered as "your own action"
+      await notify(myId, "match", `${them?.name ?? "Someone"} matched with you`, "/dating/matches", String(targetId));
+    }
   }
 
   const other = await d.collection("users").findOne({ _id: new ObjectId(String(targetId)) });

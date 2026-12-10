@@ -1,10 +1,12 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { animate, useReducedMotion } from "framer-motion";
 import { Skeleton } from "@/components/Skeleton";
-import { MapPin, CalendarDays, UsersRound, Flame, ArrowLeftRight, LogOut, Settings, Heart, Grid3x3 } from "lucide-react";
+import { coverFor } from "@/lib/covers";
+import { MapPin, CalendarDays, UsersRound, Flame, ArrowLeftRight, LogOut, Settings, Heart, PenLine, ChevronRight, ImageIcon } from "lucide-react";
 
 type Post = { id: string; text: string; image: string | null; likeCount: number; ago: string };
 type Me = {
@@ -18,6 +20,8 @@ type Me = {
   plansJoined: number;
   posts: Post[];
 };
+
+const WEEKS = 8;
 
 export default function You() {
   const router = useRouter();
@@ -45,96 +49,160 @@ export default function You() {
 
   // drafts saved with neither text nor image render as empty cards; hide them
   const posts = me.posts.filter((p) => p.text || p.image);
-
-  const stats = [
-    { Icon: CalendarDays, label: "Plans", value: me.plansJoined },
-    { Icon: UsersRound, label: "Groups", value: me.groupsJoined },
-    { Icon: Flame, label: "Week streak", value: me.streak },
-  ];
+  const photoPosts = posts.filter((p) => p.image);
+  const textPosts = posts.filter((p) => !p.image);
+  const place = [me.neighborhood, me.city].filter(Boolean).join(", ");
 
   return (
-    <div className="px-4 pt-4">
-      <div className="flex flex-col items-center text-center">
-        <div className="pop-in relative">
-          <span aria-hidden className="absolute -inset-1.5 rounded-full bg-mint-soft" />
-          <img src={me.photo} alt={me.name} className="relative size-24 rounded-full border-2 border-surface object-cover" style={{ boxShadow: "var(--shadow-card)" }} />
+    <div className="px-4 pt-2">
+      {/* cover: their neighbourhood at dusk, tinted toward Friends mint */}
+      <section className="relative">
+        <div className="relative h-44 overflow-hidden rounded-[28px] bg-mint-deep">
+          <img src={coverFor("neighbourhood", me.neighborhood, 900)} alt="" className="h-full w-full object-cover" />
+          <div aria-hidden className="absolute inset-0 bg-gradient-to-t from-[#06301b]/85 via-[#0a8b4b]/35 to-transparent" />
+          <p className="absolute bottom-4 right-4 flex items-center gap-1.5 rounded-full bg-white/20 px-2.5 py-1 text-[12px] font-semibold text-white backdrop-blur-md">
+            <MapPin size={12} /> {me.neighborhood}
+          </p>
+          <Link
+            href="/settings"
+            aria-label="Settings"
+            className="press absolute right-3 top-3 grid size-10 place-items-center rounded-full bg-black/25 text-white backdrop-blur-md"
+          >
+            <Settings size={18} />
+          </Link>
         </div>
-        <h1 className="rise mt-4 font-display text-[1.75rem] font-semibold leading-tight tracking-tight text-ink" style={{ animationDelay: "60ms" }}>{me.name}</h1>
-        <p className="rise mt-1 flex items-center gap-1.5 text-sm text-ink-soft" style={{ animationDelay: "110ms" }}>
-          <MapPin size={14} className="text-mint-deep" /> {me.neighborhood}
-          {me.city ? `, ${me.city}` : ""}
-        </p>
-      </div>
 
-      <div className="stagger mt-6 grid grid-cols-3 gap-3">
-        {stats.map((s) => (
-          <div key={s.label} className="rounded-2xl border border-line bg-surface p-3 text-center" style={{ boxShadow: "var(--shadow-card)" }}>
-            <span className="mx-auto grid size-8 place-items-center rounded-full bg-mint-soft">
-              <s.Icon size={16} className="text-mint-deep" />
-            </span>
-            <p className="tnum mt-1.5 font-display text-2xl font-semibold text-ink"><CountUp to={s.value} /></p>
-            <p className="text-[11px] font-semibold text-ink-faint">{s.label}</p>
+        <div className="-mt-12 flex items-end justify-between px-4">
+          <img
+            src={me.photo}
+            alt={me.name}
+            className="pop-in relative size-24 rounded-full object-cover ring-4 ring-bg"
+            style={{ boxShadow: "var(--shadow-pop)" }}
+          />
+          <Link
+            href="/settings"
+            className="press mb-1 flex h-10 items-center gap-1.5 rounded-full border border-line-strong bg-surface px-4 text-[13px] font-semibold text-ink"
+          >
+            <PenLine size={14} /> Edit profile
+          </Link>
+        </div>
+      </section>
+
+      <header className="rise mt-3 px-1" style={{ animationDelay: "60ms" }}>
+        <h1 className="font-display text-[32px] font-semibold leading-tight text-ink">{me.name}</h1>
+        <p className="mt-0.5 text-[14px] text-ink-soft">
+          {place}
+          {me.streak > 0 && <span className="text-ink-faint"> · out {me.streak} weeks running</span>}
+        </p>
+      </header>
+
+      <div className="stagger mt-5 grid grid-cols-2 gap-3">
+        <Stat Icon={CalendarDays} value={me.plansJoined} label="Plans joined" />
+        <Stat Icon={UsersRound} value={me.groupsJoined} label={me.groupsJoined === 1 ? "Group" : "Groups"} />
+        <div className="rounded-3xl bg-mint-soft p-4">
+          <div className="flex items-start justify-between">
+            <p className="font-display text-[40px] font-semibold leading-none text-mint-deep"><CountUp to={me.streak} /></p>
+            <Flame size={18} className="text-mint-deep" />
           </div>
-        ))}
+          <p className="mt-1 text-[13px] font-medium text-ink-soft">Week streak</p>
+          {/* the last eight weeks, filled for each week they showed up */}
+          <div className="mt-3 flex gap-1" aria-hidden>
+            {Array.from({ length: WEEKS }, (_, k) => (
+              <span key={k} className={`h-1.5 flex-1 rounded-full ${k >= WEEKS - Math.min(me.streak, WEEKS) ? "bg-mint" : "bg-mint/20"}`} />
+            ))}
+          </div>
+        </div>
+        <Stat Icon={PenLine} value={posts.length} label={posts.length === 1 ? "Post" : "Posts"} />
       </div>
 
       {me.interests.length > 0 && (
-        <section className="mt-5 rounded-3xl border border-line bg-surface p-4">
-          <h2 className="text-[13px] font-semibold text-ink-faint">Interests</h2>
+        <section className="mt-7">
+          <h2 className="px-1 font-display text-[22px] font-semibold text-ink">Into</h2>
           <div className="mt-3 flex flex-wrap gap-2">
             {me.interests.map((t) => (
-              <span key={t} className="rounded-full bg-mint-soft px-3 py-1.5 text-[13px] font-semibold text-mint-deep">{t}</span>
+              <span key={t} className="rounded-full border border-line bg-surface px-3.5 py-2 text-[13px] font-semibold text-ink">{t}</span>
             ))}
           </div>
         </section>
       )}
 
-      <section className="mt-5">
-        <h2 className="mb-2 flex items-center gap-1.5 px-1 font-display text-base font-semibold text-ink">
-          <Grid3x3 size={15} className="text-mint-deep" /> Your posts
-        </h2>
+      <section className="mt-7">
+        <div className="flex items-end justify-between px-1">
+          <h2 className="font-display text-[22px] font-semibold text-ink">Posts</h2>
+          {posts.length > 0 && <span className="tnum text-[13px] text-ink-faint">{posts.length}</span>}
+        </div>
         {posts.length === 0 ? (
-          <p className="rounded-3xl border border-line bg-surface p-6 text-center text-sm text-ink-soft">No posts yet. Share something from Home.</p>
-        ) : (
-          <div className="stagger space-y-3">
-            {posts.map((p) => (
-              <div key={p.id} className="overflow-hidden rounded-3xl border border-line bg-surface" style={{ boxShadow: "var(--shadow-card)" }}>
-                {p.image && <img src={p.image} alt="" className="w-full object-cover" />}
-                <div className="p-4">
-                  {p.text && <p className="text-[15px] leading-relaxed text-ink">{p.text}</p>}
-                  <div className="mt-2 flex items-center gap-3 text-[12px] text-ink-faint">
-                    <span className="flex items-center gap-1"><Heart size={13} /> {p.likeCount}</span>
-                    <span>{p.ago}</span>
-                  </div>
-                </div>
-              </div>
-            ))}
+          <div className="mt-3 flex flex-col items-center rounded-3xl border border-line bg-surface px-6 py-8 text-center">
+            <span className="grid size-12 place-items-center rounded-2xl bg-mint-soft text-mint-deep"><ImageIcon size={20} /></span>
+            <p className="mt-3 text-[14px] text-ink-soft">Nothing posted yet</p>
+            <Link href="/meet" className="press mt-3 rounded-full bg-mint px-4 py-2 text-[13px] font-semibold text-white">Share from Home</Link>
           </div>
+        ) : (
+          <>
+            {photoPosts.length > 0 && (
+              <div className="stagger mt-3 grid grid-cols-3 gap-1 overflow-hidden rounded-2xl">
+                {photoPosts.map((p) => (
+                  <div key={p.id} className="relative aspect-square bg-surface-2">
+                    <img src={p.image!} alt={p.text || "Post photo"} className="h-full w-full object-cover" />
+                    {p.likeCount > 0 && (
+                      <span className="tnum absolute bottom-1.5 left-1.5 flex items-center gap-1 text-[11px] font-semibold text-white drop-shadow">
+                        <Heart size={11} fill="currentColor" /> {p.likeCount}
+                      </span>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+            {textPosts.length > 0 && (
+              <div className="stagger mt-3 space-y-2">
+                {textPosts.map((p) => (
+                  <article key={p.id} className="rounded-2xl border border-line bg-surface px-4 py-3.5">
+                    <p className="font-display text-[17px] leading-snug text-ink">{p.text}</p>
+                    <p className="tnum mt-2 flex items-center gap-3 text-[12px] text-ink-faint">
+                      <span className="flex items-center gap-1"><Heart size={12} /> {p.likeCount}</span>
+                      <span>{p.ago} ago</span>
+                    </p>
+                  </article>
+                ))}
+              </div>
+            )}
+          </>
         )}
       </section>
 
-      <div className="mt-6 space-y-2.5">
-        <button
-          onClick={toDating}
-          className="press flex w-full items-center justify-center gap-2 rounded-2xl border border-rose/40 bg-rose-soft py-3 font-semibold text-rose"
-        >
-          <ArrowLeftRight size={17} /> Switch to Dating
-        </button>
-        <button
-          onClick={() => router.push("/settings")}
-          className="press flex w-full items-center justify-center gap-2 rounded-2xl border border-line-strong py-3 font-semibold text-ink-soft"
-        >
-          <Settings size={17} /> Settings
-        </button>
-        <button
-          onClick={logout}
-          className="press flex w-full items-center justify-center gap-2 rounded-2xl border border-line-strong py-3 font-semibold text-ink-soft"
-        >
-          <LogOut size={17} /> Log out
-        </button>
-      </div>
+      <nav className="mt-7 overflow-hidden rounded-3xl border border-line bg-surface">
+        <Row onClick={toDating} tile="bg-rose text-white" Icon={ArrowLeftRight} label="Switch to Dating" />
+        <Row href="/settings" tile="bg-ink text-bg" Icon={Settings} label="Settings" />
+        <Row onClick={logout} tile="bg-surface-2 text-ink-soft" Icon={LogOut} label="Log out" last />
+      </nav>
     </div>
   );
+}
+
+function Stat({ Icon, value, label }: { Icon: typeof Flame; value: number; label: string }) {
+  return (
+    <div className="rounded-3xl bg-mint-soft p-4">
+      <div className="flex items-start justify-between">
+        <p className="font-display text-[40px] font-semibold leading-none text-mint-deep"><CountUp to={value} /></p>
+        <Icon size={18} className="text-mint-deep" />
+      </div>
+      <p className="mt-1 text-[13px] font-medium text-ink-soft">{label}</p>
+    </div>
+  );
+}
+
+function Row({ href, onClick, tile, Icon, label, last }: { href?: string; onClick?: () => void; tile: string; Icon: typeof Flame; label: string; last?: boolean }) {
+  const body = (
+    <>
+      <span className={`grid size-8 shrink-0 place-items-center rounded-[10px] ${tile}`}><Icon size={16} /></span>
+      <span className={`flex flex-1 items-center justify-between self-stretch py-3.5 ${last ? "" : "border-b border-line"}`}>
+        <span className="text-[15px] font-medium text-ink">{label}</span>
+        <ChevronRight size={17} className="text-ink-faint" />
+      </span>
+    </>
+  );
+  const cls = "flex w-full items-center gap-3 pl-4 pr-3 text-left transition-colors active:bg-surface-2";
+  return href ? <Link href={href} className={cls}>{body}</Link> : <button onClick={onClick} className={cls}>{body}</button>;
 }
 
 // counts from 0 to the value once on mount; text is written straight to the node, no re-renders
@@ -144,36 +212,25 @@ function CountUp({ to }: { to: number }) {
   useEffect(() => {
     const el = ref.current;
     if (!el || reduce || to <= 0) return;
-    const c = animate(0, to, { duration: 0.7, delay: 0.15, ease: [0.16, 1, 0.3, 1], onUpdate: (v) => (el.textContent = String(Math.round(v))) });
+    const c = animate(0, to, { duration: 0.8, delay: 0.15, ease: [0.16, 1, 0.3, 1], onUpdate: (v) => (el.textContent = String(Math.round(v))) });
     return () => c.stop();
   }, [to, reduce]);
-  return <span ref={ref}>{to}</span>;
+  return <span ref={ref} className="tnum">{to}</span>;
 }
 
 function YouSkeleton() {
   return (
-    <div role="status" aria-label="Loading profile" className="px-4 pt-4">
-      <div className="flex flex-col items-center">
-        <Skeleton className="size-24 rounded-full!" />
-        <Skeleton className="mt-4 h-6 w-32" />
-        <Skeleton className="mt-2 h-3.5 w-44" />
+    <div role="status" aria-label="Loading profile" className="px-4 pt-2">
+      <Skeleton className="h-44 w-full rounded-[28px]!" />
+      <div className="-mt-12 px-4">
+        <Skeleton className="size-24 rounded-full! ring-4 ring-bg" />
       </div>
-      <div className="mt-6 grid grid-cols-3 gap-3">
-        {[0, 1, 2].map((i) => (
-          <div key={i} className="flex flex-col items-center rounded-2xl border border-line bg-surface p-3">
-            <Skeleton className="size-8 rounded-full!" />
-            <Skeleton className="mt-2 h-6 w-8" />
-            <Skeleton className="mt-1.5 h-2.5 w-12" />
-          </div>
+      <Skeleton className="mt-3 h-8 w-40" />
+      <Skeleton className="mt-2 h-3.5 w-56" />
+      <div className="mt-5 grid grid-cols-2 gap-3">
+        {[0, 1, 2, 3].map((i) => (
+          <Skeleton key={i} className="h-[104px] rounded-3xl!" />
         ))}
-      </div>
-      <div className="mt-5 rounded-3xl border border-line bg-surface p-4">
-        <Skeleton className="h-2.5 w-20" />
-        <div className="mt-3 flex flex-wrap gap-2">
-          {["w-24", "w-20", "w-16", "w-28"].map((w) => (
-            <Skeleton key={w} className={`h-8 rounded-full! ${w}`} />
-          ))}
-        </div>
       </div>
     </div>
   );

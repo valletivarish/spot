@@ -1,7 +1,10 @@
 import { NextResponse } from "next/server";
+import { ObjectId } from "mongodb";
 import { getDb } from "@/lib/db";
 import { getCurrentUser } from "@/lib/session";
 import { DEFAULT_CATEGORIES } from "@/lib/config";
+import { coverFor } from "@/lib/covers";
+import { portraitFor } from "@/lib/photos";
 
 const CAT: Record<string, string> = Object.fromEntries(
   (DEFAULT_CATEGORIES as { id: string; label: string }[]).map((c) => [c.id, c.label])
@@ -21,13 +24,25 @@ export async function GET() {
   const now = Date.now();
   const acts = await d.collection("activities").find({}).toArray();
 
-  const plans = acts
+  const upcoming = acts
     .map((a) => ({ a, start: new Date(a.startAt as string | Date) }))
     .filter((x) => x.start.getTime() >= now - 2 * 3600 * 1000)
     .sort((x, y) => x.start.getTime() - y.start.getTime())
-    .slice(0, 20)
-    .map(({ a, start }) => {
-      const going = ((a.rsvps as { status: string }[]) ?? []).filter((r) => r.status === "in").length;
+    .slice(0, 20);
+
+  // Faces of who's going: one users query for every attendee shown.
+  type Rsvp = { userId: unknown; status: string };
+  const ins = (a: Record<string, unknown>) => ((a.rsvps as Rsvp[]) ?? []).filter((r) => r.status === "in");
+  const faceIds = [...new Set(upcoming.flatMap(({ a }) => ins(a).slice(0, 5).map((r) => String(r.userId))))];
+  const users = await d
+    .collection("users")
+    .find({ _id: { $in: faceIds.map((id) => new ObjectId(id)) } }, { projection: { photo: 1, avatarSeed: 1, gender: 1 } })
+    .toArray();
+  const face = new Map(users.map((u) => [String(u._id), (u.photo as string) || portraitFor((u.avatarSeed as string) ?? String(u._id), u.gender as string)]));
+  const meId = String(me._id);
+
+  const plans = upcoming.map(({ a, start }) => {
+      const going = ins(a).length;
       const capacity = (a.capacity as number) ?? 0;
       const coords = (a.location as { coordinates?: number[] } | undefined)?.coordinates;
       return {
@@ -37,6 +52,13 @@ export async function GET() {
         neighborhood: (a.neighborhood as string) ?? "Nearby",
         venue: (a.venueName as string) ?? "",
         when: whenLabel(start),
+        startAt: start.toISOString(),
+        durationMins: (a.durationMins as number) ?? 90,
+        categoryId: a.category as string,
+        cover: coverFor(a.category as string, (a.coverSeed as string) ?? String(a._id)),
+        faces: ins(a).slice(0, 5).map((r) => face.get(String(r.userId))).filter(Boolean),
+        imIn: ins(a).some((r) => String(r.userId) === meId),
+        groupId: a.groupId ? String(a.groupId) : null,
         going,
         capacity,
         spotsLeft: Math.max(0, capacity - going),
@@ -67,6 +89,7 @@ export async function POST(req: Request) {
     title: String(b.title).trim().slice(0, 120),
     description: String(b.description ?? "").slice(0, 600),
     category: b.category ?? "cafe",
+    coverSeed: String(b.category ?? "cafe"), // matches the live preview on /meet/create
     organizerId: myId,
     venueName: String(b.venueName ?? "").slice(0, 120),
     neighborhood: me.neighborhood ?? "",

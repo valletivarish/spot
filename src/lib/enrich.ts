@@ -3,6 +3,7 @@ import { distanceKm } from "./utils";
 import type { User, Activity, Group, Post, Vibe, Recap } from "./types";
 import type { UserDTO, ActivityDTO, GroupDTO, PostDTO, VibeDTO, RecapDTO } from "./dto";
 import { db } from "./collections";
+import { coverFor } from "./covers";
 
 export type UserMap = Map<string, User>;
 
@@ -111,6 +112,7 @@ export function activityDTO(a: Activity, um: UserMap, viewer?: User | null, metS
     recurrence: a.recurrence,
     groupId: a.groupId?.toString(),
     coverSeed: a.coverSeed,
+    cover: coverFor(a.category, a.coverSeed),
     status: a.status,
     sponsoredBy: a.sponsoredBy?.toString(),
     going,
@@ -143,6 +145,7 @@ export function groupDTO(g: Group, um: UserMap, viewerId?: string, full = false)
     neighborhood: g.neighborhood,
     city: g.city,
     coverSeed: g.coverSeed,
+    cover: coverFor(g.category, g.coverSeed),
     access: g.access,
     womenOnly: g.womenOnly,
     memberCount: g.members?.length ?? 0,

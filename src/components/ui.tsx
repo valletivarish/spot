@@ -69,8 +69,8 @@ export function Avatars({
       ))}
       {extra > 0 && (
         <span
-          className={`tnum grid place-items-center rounded-full bg-surface-2 text-[11px] font-semibold text-ink-soft ring-2 ${ring}`}
-          style={{ width: size, height: size, marginLeft: -size * 0.32 }}
+          className={`tnum grid place-items-center rounded-full bg-surface-2 px-1.5 text-[11px] font-semibold text-ink-soft ring-2 ${ring}`}
+          style={{ minWidth: size, height: size, marginLeft: -size * 0.32 }}
         >
           +{extra}
         </span>

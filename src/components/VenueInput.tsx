@@ -84,7 +84,7 @@ export function VenueInput({
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, scale: 0.98, transition: { duration: 0.12 } }}
             transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
-            className="absolute z-30 mt-1.5 max-h-64 w-full origin-top overflow-auto rounded-xl border border-line-strong bg-surface py-1"
+            className="absolute z-30 mt-1.5 max-h-64 w-full origin-top overflow-auto rounded-2xl border border-line-strong bg-surface py-1"
             style={{ boxShadow: "var(--shadow-pop)" }}
           >
             {sug.map((p, i) => (
@@ -97,7 +97,7 @@ export function VenueInput({
                   onPick?.(p);
                   setOpen(false);
                 }}
-                className="press flex w-full items-start gap-2 px-3 py-2 text-left transition-colors duration-150 hover:bg-surface-2"
+                className="press flex w-full items-start gap-2 px-3 py-2 text-left transition-colors duration-150 [@media(hover:hover)]:hover:bg-surface-2"
               >
                 <MapPin size={14} className="mt-0.5 shrink-0 text-mint-deep" />
                 <span className="min-w-0">

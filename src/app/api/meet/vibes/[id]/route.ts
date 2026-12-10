@@ -3,6 +3,7 @@ import { ObjectId } from "mongodb";
 import { getDb } from "@/lib/db";
 import { getCurrentUser } from "@/lib/session";
 import { portraitFor } from "@/lib/photos";
+import { facesFor, prettyTopic } from "../faces";
 
 export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
   const me = await getCurrentUser();
@@ -18,12 +19,16 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   const users = await d.collection("users").find({ _id: { $in: ids.map((x) => new ObjectId(x)) } }).toArray();
   const byId = new Map(users.map((u) => [String(u._id), u]));
 
+  const participants = (vibe.participants as unknown[]) ?? [];
+  const [faces] = await facesFor([participants.filter((p) => String(p) !== String(me._id))], 5);
+
   return NextResponse.json({
     meId: String(me._id),
     title: vibe.title,
-    topic: vibe.topic ?? "",
+    topic: prettyTopic(vibe.topic),
     neighborhood: vibe.neighborhood ?? "",
-    live: ((vibe.participants as string[]) ?? []).length,
+    live: participants.length,
+    faces,
     messages: msgs.map((m) => {
       const u = byId.get(String(m.fromId));
       return {

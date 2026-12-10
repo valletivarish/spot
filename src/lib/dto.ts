@@ -60,6 +60,7 @@ export interface ActivityDTO {
   recurrence: string;
   groupId?: string;
   coverSeed: string;
+  cover: string;
   status: string;
   sponsoredBy?: string;
   // enriched
@@ -84,6 +85,7 @@ export interface GroupDTO {
   neighborhood: string;
   city: string;
   coverSeed: string;
+  cover: string;
   access: string;
   womenOnly: boolean;
   memberCount: number;

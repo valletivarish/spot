@@ -2,9 +2,8 @@
 
 import { useEffect, useState, useCallback, useRef } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
-import { Heart, MessageCircle, Radio, Sparkles, ChevronRight, Send, Camera, ImagePlus, X, BarChart2, MapPin, Plus } from "lucide-react";
+import { Heart, MessageCircle, Sparkles, Send, ImagePlus, X, BarChart2, MapPin, Plus, Navigation, ArrowRight } from "lucide-react";
 import { LocationPill } from "@/components/LocationPill";
 import type { FeedAd } from "@/components/SponsoredCard";
 import { AdCarousel } from "@/components/AdCarousel";
@@ -12,6 +11,8 @@ import { fileToResizedDataUrl } from "@/lib/img";
 import { LikeBurst } from "@/components/LikeBurst";
 import { VenueInput } from "@/components/VenueInput";
 import { Skeleton, CardSkeleton } from "@/components/Skeleton";
+import { Tick, LiveDot, Avatars, WhenChip, SectionHeader } from "@/components/ui";
+import { whenLabel } from "@/lib/when";
 
 const EASE = [0.16, 1, 0.3, 1] as const;
 // small enter/exit used for composer panels and other things that come and go
@@ -44,9 +45,9 @@ function Ticker({ value, className = "" }: { value: number; className?: string }
 
 function RailSkeleton({ w, h, round = "rounded-2xl" }: { w: string; h: string; round?: string }) {
   return (
-    <section className="mt-5" aria-hidden>
-      <Skeleton className="mb-2 h-4 w-28" />
-      <div className="-mx-4 flex gap-2.5 overflow-hidden px-4">
+    <section className="mt-8" aria-hidden>
+      <Skeleton className="mx-4 mb-3 h-5 w-36" />
+      <div className="flex gap-3 overflow-hidden px-4">
         {[0, 1, 2].map((i) => (
           <Skeleton key={i} className={`${w} ${h} shrink-0 ${round}`} />
         ))}
@@ -69,17 +70,33 @@ type Post = {
   commentCount: number;
   ago: string;
 };
-type Vibe = { id: string; title: string; topic: string; neighborhood: string; live: number };
-type Person = { id: string; name: string; photo: string; sameArea: boolean };
+type Vibe = { id: string; title: string; topic: string; neighborhood: string; live: number; faces?: string[] };
+type Plan = {
+  id: string;
+  title: string;
+  venue: string;
+  neighborhood: string;
+  startAt: string;
+  durationMins: number;
+  cover: string;
+  faces: string[];
+  going: number;
+  capacity: number;
+  spotsLeft: number;
+  imIn: boolean;
+  categoryId: string;
+};
+type Person = { id: string; name: string; photo: string; neighborhood: string; sameArea: boolean; shared: string[] };
 type Recap = { id: string; caption: string; neighborhood: string; photo: string; likes: number; author: { name: string; photo: string } };
 
 export default function Home() {
-  const router = useRouter();
   const [feed, setFeed] = useState<Post[] | null>(null);
   const [vibes, setVibes] = useState<Vibe[] | null>(null);
   const [people, setPeople] = useState<Person[] | null>(null);
   const [recaps, setRecaps] = useState<Recap[] | null>(null);
   const [ads, setAds] = useState<FeedAd[] | null>(null);
+  const [plans, setPlans] = useState<Plan[] | null>(null);
+  const [now] = useState(() => Date.now()); // page-load time; the hero keeps its own ticking clock
   const reduce = useReducedMotion();
   const [draft, setDraft] = useState("");
   const [draftImage, setDraftImage] = useState("");
@@ -106,11 +123,19 @@ export default function Home() {
 
   useEffect(() => {
     load();
-    fetch("/api/meet/vibes").then((r) => r.json()).then((d) => setVibes(d.vibes ?? [])).catch(() => setVibes([]));
+    fetch("/api/meet/plans").then((r) => r.json()).then((d) => setPlans(d.plans ?? [])).catch(() => setPlans([]));
     fetch("/api/meet/people").then((r) => r.json()).then((d) => setPeople(d.people ?? [])).catch(() => setPeople([]));
     fetch("/api/meet/recaps").then((r) => r.json()).then((d) => setRecaps(d.recaps ?? [])).catch(() => setRecaps([]));
     fetch("/api/ads/feed").then((r) => r.json()).then((d) => setAds(d.ads ?? [])).catch(() => setAds([]));
   }, [load]);
+
+  // Live rooms refresh while the screen is visible, so the counts tick as people come and go.
+  useEffect(() => {
+    const pull = () => fetch("/api/meet/vibes").then((r) => r.json()).then((d) => setVibes(d.vibes ?? [])).catch(() => setVibes((v) => v ?? []));
+    pull();
+    const t = setInterval(() => !document.hidden && pull(), 20000);
+    return () => clearInterval(t);
+  }, []);
 
   async function like(p: Post) {
     if (!p.likedByMe) {
@@ -164,12 +189,156 @@ export default function Home() {
     }
   }
 
+  const open = (plans ?? []).filter((p) => +new Date(p.startAt) + p.durationMins * 6e4 > now);
+  const mine = open.find((p) => p.imIn) ?? null;
+  const joinable = open.find((p) => !p.imIn && p.spotsLeft > 0) ?? null;
+  const hero = mine ?? joinable;
+  const tonight = open.filter((p) => ["live", "soon", "today"].includes(whenLabel(p.startAt, p.durationMins).tone));
+  const rail = open.filter((p) => !p.imIn && p.id !== hero?.id).slice(0, 8);
+  const inRooms = (vibes ?? []).reduce((n, v) => n + v.live, 0);
+
+  async function join(p: Plan) {
+    setPlans((cur) => cur?.map((x) => (x.id === p.id ? { ...x, imIn: true, going: x.going + 1, spotsLeft: Math.max(0, x.spotsLeft - 1) } : x)) ?? cur);
+    const ok = await fetch(`/api/meet/plans/${p.id}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "join" }) })
+      .then((r) => r.ok)
+      .catch(() => false);
+    if (!ok) setPlans((cur) => cur?.map((x) => (x.id === p.id ? p : x)) ?? cur);
+  }
+
   return (
-    <div className="px-4 pt-4">
-      <div className="mb-3">
+    <div className="pt-2">
+      {/* City pulse */}
+      <div className="flex min-h-10 items-center justify-between gap-3 px-4">
+        {vibes === null ? (
+          <Skeleton className="h-4 w-40" />
+        ) : (
+          <div className="rise min-w-0">
+            <p className="flex items-center gap-2 text-[13px] font-semibold text-ink">
+              {inRooms > 0 && <LiveDot />}
+              <span className="truncate">
+                {inRooms > 0 ? (
+                  <>
+                    <Tick n={inRooms} /> people in {vibes.length} live {vibes.length === 1 ? "room" : "rooms"}
+                  </>
+                ) : (
+                  "Quiet right now"
+                )}
+              </span>
+            </p>
+            {plans !== null && (
+              <p className="mt-0.5 truncate text-[12px] text-ink-soft">
+                {tonight.length > 0 ? `${tonight.length} ${tonight.length === 1 ? "plan" : "plans"} tonight` : `${open.length}${open.length >= 20 ? "+" : ""} ${open.length === 1 ? "plan" : "plans"} coming up`}
+              </p>
+            )}
+          </div>
+        )}
         <LocationPill />
       </div>
 
+      {/* Up next */}
+      <div className="mt-3 px-4">
+        {plans === null ? (
+          <HeroSkeleton />
+        ) : hero ? (
+          <UpNext plan={hero} mine={hero === mine} onJoin={() => join(hero)} />
+        ) : (
+          <div className="rise rounded-[28px] bg-hero p-5 text-white">
+            <p className="text-[13px] font-medium text-white/60">Nothing planned yet</p>
+            <p className="mt-1 font-display text-[26px] font-semibold leading-tight">Start something tonight</p>
+            <Link href="/meet/create" className="press mt-4 inline-flex h-11 items-center rounded-full bg-mint px-5 text-[14px] font-semibold text-white">
+              Start a plan
+            </Link>
+          </div>
+        )}
+      </div>
+
+      {/* Plans rail */}
+      {plans === null ? (
+        <RailSkeleton w="w-[78%]" h="aspect-[16/10]" round="rounded-[28px]" />
+      ) : rail.length > 0 && (
+        <section className="mt-8">
+          <SectionHeader title={tonight.some((p) => !p.imIn) ? "Tonight near you" : "Coming up near you"} href="/meet/plans" />
+          <div className="stagger no-bar flex snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto px-4 pb-1">
+            {rail.map((p) => (
+              <PlanCard key={p.id} plan={p} />
+            ))}
+          </div>
+        </section>
+      )}
+
+      {/* Live rooms rail */}
+      {vibes === null ? (
+        <RailSkeleton w="w-[44%]" h="h-[164px]" round="rounded-3xl" />
+      ) : vibes.length > 0 && (
+        <section className="mt-8">
+          <SectionHeader title="Live now" href="/meet/nearby?tab=rooms" />
+          <div className="stagger no-bar flex snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto px-4 pb-1">
+            {vibes.slice(0, 6).map((v, i) => (
+              <RoomTile key={v.id} vibe={v} featured={i === 0} />
+            ))}
+          </div>
+        </section>
+      )}
+
+      {/* One quiet sponsored block */}
+      {ads !== null && ads.length > 0 && (
+        <div className="rise mt-8 px-4">
+          <AdCarousel ads={ads} />
+        </div>
+      )}
+
+      {/* Recaps */}
+      {recaps === null ? (
+        <RailSkeleton w="w-[34%]" h="aspect-[4/5]" round="rounded-3xl" />
+      ) : recaps.length > 0 && (
+        <section className="mt-8">
+          <SectionHeader title="Recaps" />
+          <div className="stagger no-bar flex snap-x snap-mandatory scroll-px-4 gap-2.5 overflow-x-auto px-4 pb-1">
+            {recaps.map((r) => (
+              <figure key={r.id} className="relative aspect-[4/5] w-[34%] shrink-0 snap-start overflow-hidden rounded-3xl bg-surface-2">
+                <img src={r.photo} alt="" className="size-full object-cover" />
+                <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/5 to-transparent" />
+                <img src={r.author.photo} alt="" className="absolute left-2.5 top-2.5 size-7 rounded-full object-cover ring-2 ring-white/80" />
+                <figcaption className="absolute inset-x-0 bottom-0 p-3">
+                  <p className="line-clamp-2 text-[13px] font-semibold leading-snug text-white">{r.caption}</p>
+                  <p className="mt-0.5 flex items-center gap-1 text-[11px] text-white/70">
+                    <span className="truncate">{r.neighborhood || r.author.name}</span>
+                    <Heart size={11} className="ml-auto shrink-0" /> <span className="tnum">{r.likes}</span>
+                  </p>
+                </figcaption>
+              </figure>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {/* People to meet */}
+      {people === null ? (
+        <RailSkeleton w="w-[40%]" h="aspect-[3/4]" round="rounded-3xl" />
+      ) : people.length > 0 && (
+        <section className="mt-8">
+          <SectionHeader title="People to meet" href="/meet/nearby?tab=people" />
+          <div className="stagger no-bar flex snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto px-4 pb-1">
+            {people.slice(0, 10).map((p) => (
+              <Link key={p.id} href="/meet/nearby?tab=people" className="press relative aspect-[3/4] w-[40%] shrink-0 snap-start overflow-hidden rounded-3xl bg-surface-2">
+                <img src={p.photo} alt="" className="size-full object-cover" />
+                <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/0 to-transparent" />
+                {p.shared[0] && (
+                  <span className="absolute left-2.5 top-2.5 max-w-[calc(100%-20px)] truncate rounded-full bg-white/20 px-2.5 py-1 text-[11px] font-semibold text-white backdrop-blur-md">
+                    {p.shared[0]}
+                  </span>
+                )}
+                <div className="absolute inset-x-0 bottom-0 p-3">
+                  <p className="truncate font-display text-[18px] font-semibold leading-tight text-white">{p.name.split(" ")[0]}</p>
+                  <p className="truncate text-[12px] text-white/75">{p.neighborhood}</p>
+                </div>
+              </Link>
+            ))}
+          </div>
+        </section>
+      )}
+
+      <div className="mt-8 px-4">
       {/* Composer */}
       <div className="rounded-3xl border border-line bg-surface p-3" style={{ boxShadow: "var(--shadow-card)" }}>
         <textarea
@@ -251,105 +420,9 @@ export default function Home() {
         </div>
       </div>
 
-      {/* Priority ad carousel - auto-rotating, every advertiser gets a slot */}
-      {ads === null ? (
-        <Skeleton className="mt-3 h-[187px] w-full rounded-2xl" />
-      ) : ads.length > 0 && (
-        <div className="rise mt-3">
-          <AdCarousel ads={ads} />
-        </div>
-      )}
-
-      {/* Live vibes rail */}
-      {vibes === null ? (
-        <RailSkeleton w="w-44" h="h-[94px]" />
-      ) : vibes.length > 0 && (
-        <section className="mt-5">
-          <div className="mb-2 flex items-center justify-between">
-            <h2 className="flex items-center gap-1.5 font-display text-base font-semibold text-ink">
-              <Radio size={15} className="text-mint-deep" /> Live now
-            </h2>
-            <Link href="/meet/vibes" className="press flex items-center text-[12px] font-semibold text-mint-deep">
-              All vibes <ChevronRight size={14} />
-            </Link>
-          </div>
-          <div className="stagger no-bar -mx-4 flex gap-2.5 overflow-x-auto px-4 pb-2">
-            {vibes.slice(0, 6).map((v) => (
-              <Link
-                key={v.id}
-                href="/meet/vibes"
-                className="press lift w-44 shrink-0 rounded-2xl border border-line bg-surface p-3"
-                style={{ boxShadow: "var(--shadow-card)" }}
-              >
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-mint-soft px-2 py-0.5 text-[10px] font-semibold text-mint-deep">
-                  <span className="relative flex size-1.5">
-                    <span className="absolute inline-flex size-full animate-ping rounded-full bg-mint-deep opacity-75" />
-                    <span className="relative inline-flex size-1.5 rounded-full bg-mint-deep" />
-                  </span>
-                  <span className="tnum">{v.live}</span> live
-                </span>
-                <p className="mt-2 truncate font-display text-[15px] font-semibold text-ink">{v.title}</p>
-                <p className="mt-0.5 truncate text-[12px] text-ink-soft">{v.topic}</p>
-              </Link>
-            ))}
-          </div>
-        </section>
-      )}
-
-      {/* People rail */}
-      {people === null ? (
-        <RailSkeleton w="w-16" h="h-16" round="rounded-full" />
-      ) : people.length > 0 && (
-        <section className="mt-5">
-          <div className="mb-2 flex items-center justify-between">
-            <h2 className="font-display text-base font-semibold text-ink">People to meet</h2>
-            <Link href="/meet/people" className="press flex items-center text-[12px] font-semibold text-mint-deep">
-              See all <ChevronRight size={14} />
-            </Link>
-          </div>
-          <div className="stagger no-bar -mx-4 flex gap-3 overflow-x-auto px-4 pb-1">
-            {people.slice(0, 10).map((p) => (
-              <Link key={p.id} href="/meet/people" className="press lift group w-16 shrink-0 text-center">
-                <span className={`block rounded-full p-0.5 ${p.sameArea ? "bg-mint" : "bg-line"}`}>
-                  <img src={p.photo} alt={p.name} className="size-[60px] rounded-full border-2 border-surface object-cover" />
-                </span>
-                <p className="mt-1 truncate text-[11px] font-medium text-ink-soft">{p.name.split(" ")[0]}</p>
-              </Link>
-            ))}
-          </div>
-        </section>
-      )}
-
-      {/* Moments (recaps) */}
-      {recaps === null ? (
-        <RailSkeleton w="w-40" h="h-[196px]" />
-      ) : recaps.length > 0 && (
-        <section className="mt-5">
-          <h2 className="mb-2 flex items-center gap-1.5 font-display text-base font-semibold text-ink">
-            <Camera size={15} className="text-mint-deep" /> Moments
-          </h2>
-          <div className="stagger no-bar -mx-4 flex gap-2.5 overflow-x-auto px-4 pb-2">
-            {recaps.map((r) => (
-              <div key={r.id} className="w-40 shrink-0 overflow-hidden rounded-2xl border border-line bg-surface" style={{ boxShadow: "var(--shadow-card)" }}>
-                <div className="relative h-40">
-                  <img src={r.photo} alt="" className="h-full w-full object-cover" />
-                  <div className="photo-scrim absolute inset-0" />
-                  <p className="absolute inset-x-0 bottom-0 line-clamp-2 p-2.5 text-[12px] font-semibold text-white">{r.caption}</p>
-                </div>
-                <div className="flex items-center gap-1.5 p-2">
-                  <img src={r.author.photo} alt="" className="size-5 rounded-full object-cover" />
-                  <span className="truncate text-[11px] text-ink-soft">{r.author.name}</span>
-                  <span className="ml-auto flex items-center gap-0.5 text-[11px] text-ink-faint"><Heart size={11} /> <span className="tnum">{r.likes}</span></span>
-                </div>
-              </div>
-            ))}
-          </div>
-        </section>
-      )}
-
       {/* Feed */}
-      <section className="mt-5">
-        <h2 className="mb-2 font-display text-base font-semibold text-ink">Your neighborhood</h2>
+      <section className="mt-8">
+        <h2 className="mb-3 font-display text-[22px] font-semibold leading-none text-ink">Your neighbourhood</h2>
         {feed === null ? (
           <div role="status" aria-label="Loading posts" className="space-y-3">
             <CardSkeleton />
@@ -369,7 +442,7 @@ export default function Home() {
             {feed.map((p) => (
               <article
                 key={p.id}
-                className="rounded-3xl border border-line bg-surface p-4"
+                className="overflow-hidden rounded-3xl border border-line bg-surface p-4"
                 style={{ boxShadow: "var(--shadow-card)" }}
               >
                 <div className="flex items-center gap-2.5">
@@ -394,7 +467,7 @@ export default function Home() {
                   </a>
                 )}
                 {p.text && <p className="mt-2.5 text-[15px] leading-relaxed text-ink">{p.text}</p>}
-                {p.image && <img src={p.image} alt="" className="mt-2.5 w-full rounded-2xl object-cover" />}
+                {p.image && <img src={p.image} alt="" className="-mx-4 mt-3 w-[calc(100%+2rem)] max-w-none object-cover" />}
                 {p.poll && (() => {
                   const poll = p.poll;
                   const voted = poll.myVote !== null;
@@ -452,6 +525,227 @@ export default function Home() {
           </div>
         )}
       </section>
+      </div>
     </div>
+  );
+}
+
+/* ---------- Home pieces ---------- */
+
+const pretty = (s: string) => (s.includes("-") ? s.replace(/-/g, " ").replace(/^\w/, (m) => m.toUpperCase()) : s);
+
+/** Ticks once a second until `until`, paused while the tab is hidden. */
+function useNow(until: number) {
+  const [now, setNow] = useState(() => Date.now());
+  const done = now >= until;
+  useEffect(() => {
+    if (done) return;
+    let t: ReturnType<typeof setInterval> | undefined;
+    const start = () => {
+      clearInterval(t);
+      setNow(Date.now());
+      t = setInterval(() => setNow(Date.now()), 1000);
+    };
+    const onVis = () => (document.hidden ? clearInterval(t) : start());
+    t = setInterval(() => setNow(Date.now()), 1000);
+    document.addEventListener("visibilitychange", onVis);
+    return () => {
+      clearInterval(t);
+      document.removeEventListener("visibilitychange", onVis);
+    };
+  }, [done]);
+  return now;
+}
+
+/** Two digits, each rolling on its own, so only the digit that changes moves. */
+function Digits({ v }: { v: number }) {
+  const s = String(v).padStart(2, "0");
+  return (
+    <span className="inline-flex">
+      {s.split("").map((d, i) => (
+        <Tick key={s.length - i} n={+d} />
+      ))}
+    </span>
+  );
+}
+
+function Countdown({ to }: { to: number }) {
+  const now = useNow(to);
+  const left = Math.max(0, to - now);
+  const d = Math.floor(left / 864e5);
+  const h = Math.floor((left % 864e5) / 36e5);
+  const m = Math.floor((left % 36e5) / 6e4);
+  const s = Math.floor((left % 6e4) / 1e3);
+  const units: [number, string][] = d > 0 ? [[d, "d"], [h, "h"], [m, "m"], [s, "s"]] : [[h, "h"], [m, "m"], [s, "s"]];
+  return (
+    <p className="flex items-baseline gap-2" aria-label={`Starts in ${d ? `${d} days ` : ""}${h} hours ${m} minutes`}>
+      {units.map(([n, u]) => (
+        <span key={u} aria-hidden className="flex items-baseline gap-0.5">
+          <span className="font-display text-[32px] font-medium leading-none tracking-tight">{u === "d" ? <Tick n={n} /> : <Digits v={n} />}</span>
+          <span className="text-[12px] font-medium text-white/45">{u}</span>
+        </span>
+      ))}
+    </p>
+  );
+}
+
+/** Faces orbiting a centre count: who you are going with. */
+function FaceRing({ faces, going }: { faces: string[]; going: number }) {
+  const shown = faces.slice(0, 6);
+  const R = 36;
+  return (
+    <div className="relative size-[96px] shrink-0" aria-label={`${going} going`}>
+      <span className="absolute inset-[12px] rounded-full border border-white/10" />
+      <span className="absolute inset-[30px] grid place-items-center rounded-full bg-white/[0.06] text-center">
+        <span className="font-display text-[18px] font-semibold leading-none">
+          <Tick n={going} />
+        </span>
+      </span>
+      {shown.map((f, i) => {
+        const a = (i / shown.length) * Math.PI * 2 - Math.PI / 2;
+        return (
+          <img
+            key={f + i}
+            src={f}
+            alt=""
+            className="pop-in absolute size-[30px] rounded-full object-cover ring-2 ring-hero"
+            style={{ left: 48 + R * Math.cos(a) - 15, top: 48 + R * Math.sin(a) - 15, animationDelay: `${120 + i * 50}ms` }}
+          />
+        );
+      })}
+    </div>
+  );
+}
+
+function UpNext({ plan, mine, onJoin }: { plan: Plan; mine: boolean; onJoin: () => void }) {
+  const start = +new Date(plan.startAt);
+  const now = useNow(start);
+  const live = now >= start;
+  const w = whenLabel(plan.startAt, plan.durationMins, new Date(now));
+  const maps = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([plan.venue, plan.neighborhood].filter(Boolean).join(", "))}`;
+  return (
+    <article className="rise relative isolate overflow-hidden rounded-[28px] bg-hero p-5 text-white" style={{ boxShadow: "var(--shadow-pop)" }}>
+      {/* the plan's own photo, dimmed into the dusk of the block */}
+      <img src={plan.cover} alt="" className="absolute inset-y-0 right-0 -z-10 h-full w-3/4 object-cover opacity-40" />
+      <div className="absolute inset-0 -z-10 bg-gradient-to-r from-hero via-hero/90 to-hero/40" />
+      <div className="absolute inset-x-0 bottom-0 -z-10 h-1/2 bg-gradient-to-t from-hero to-transparent" />
+
+      <div className="flex items-center justify-between gap-3">
+        <p className="text-[13px] font-medium text-white/60">{mine ? "Up next" : w.tone === "today" || w.tone === "soon" || live ? "Tonight near you" : "Coming up near you"}</p>
+        {live ? (
+          <WhenChip start={plan.startAt} durationMins={plan.durationMins} />
+        ) : (
+          <span className="text-[13px] font-semibold text-mint">
+            {/* the countdown already says "in 2h", so name the clock time instead */}
+            {w.tone === "soon" ? new Date(start).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" }).toLowerCase() : w.label}
+          </span>
+        )}
+      </div>
+      <Link href={`/meet/plans/${plan.id}`} className="mt-1.5 block">
+        <h2 className="line-clamp-2 font-display text-[28px] font-semibold leading-[1.1]">{plan.title}</h2>
+      </Link>
+      <p className="mt-1.5 truncate text-[14px] text-white/65">{[plan.venue, plan.neighborhood].filter(Boolean).join(" · ")}</p>
+
+      <div className="mt-4 flex items-center justify-between gap-3">
+        <div className="min-w-0">
+          {live ? (
+            <p className="whitespace-nowrap font-display text-[30px] font-medium leading-none">Happening now</p>
+          ) : (
+            <Countdown to={start} />
+          )}
+          <p className="mt-2.5 text-[13px] text-white/60">
+            <span className="tnum font-semibold text-white">{plan.going}</span> going
+            {plan.spotsLeft > 0 ? ` · ${plan.spotsLeft} ${plan.spotsLeft === 1 ? "spot" : "spots"} left` : " · full"}
+          </p>
+        </div>
+        <FaceRing faces={plan.faces} going={plan.going} />
+      </div>
+
+      <div className="mt-5 flex gap-2.5">
+        {mine ? (
+          <Link href={`/meet/plans/${plan.id}`} className="press flex h-11 flex-1 items-center justify-center gap-1.5 rounded-full bg-mint text-[14px] font-semibold text-white">
+            View plan <ArrowRight size={16} />
+          </Link>
+        ) : (
+          <button onClick={onJoin} className="press flex h-11 flex-1 items-center justify-center rounded-full bg-mint text-[14px] font-semibold text-white">
+            Join, {plan.spotsLeft} {plan.spotsLeft === 1 ? "spot" : "spots"} left
+          </button>
+        )}
+        {mine ? (
+          <a href={maps} target="_blank" rel="noopener noreferrer" className="press flex h-11 items-center gap-1.5 rounded-full bg-white/10 px-5 text-[14px] font-semibold text-white">
+            <Navigation size={15} /> Directions
+          </a>
+        ) : (
+          <Link href={`/meet/plans/${plan.id}`} className="press flex h-11 items-center rounded-full bg-white/10 px-5 text-[14px] font-semibold text-white">
+            Details
+          </Link>
+        )}
+      </div>
+    </article>
+  );
+}
+
+function HeroSkeleton() {
+  return (
+    <div role="status" aria-label="Loading your next plan" className="h-[300px] rounded-[28px] bg-hero p-5">
+      <div className="h-3 w-16 rounded-full bg-white/10" />
+      <div className="mt-4 h-7 w-3/4 rounded-full bg-white/10" />
+      <div className="mt-3 h-3 w-1/2 rounded-full bg-white/10" />
+      <div className="mt-5 flex items-center justify-between">
+        <div className="h-9 w-48 rounded-xl bg-white/10" />
+        <div className="size-[96px] rounded-full border border-white/10" />
+      </div>
+      <div className="mt-5 h-11 rounded-full bg-white/10" />
+    </div>
+  );
+}
+
+function PlanCard({ plan: p }: { plan: Plan }) {
+  return (
+    <Link href={`/meet/plans/${p.id}`} className="press group w-[78%] shrink-0 snap-start">
+      <div className="relative aspect-[16/10] overflow-hidden rounded-[28px] bg-surface-2">
+        <img src={p.cover.replace("w=1200", "w=800")} alt="" className="size-full object-cover" />
+        <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/10 to-transparent" />
+        <WhenChip start={p.startAt} durationMins={p.durationMins} className="absolute left-3 top-3" />
+        <div className="absolute inset-x-3 bottom-3 flex items-center gap-2 text-[13px] font-semibold text-white">
+          <Avatars photos={p.faces} total={p.going} size={26} ring="ring-black/30" />
+          <span className="tnum">{p.going} going</span>
+        </div>
+      </div>
+      <p className="mt-3 truncate px-1 font-display text-[20px] font-semibold leading-tight text-ink">{p.title}</p>
+      <p className="mt-0.5 truncate px-1 text-[13px] text-ink-soft">
+        {p.venue || p.neighborhood}
+        {p.spotsLeft === 0 ? (
+          " · Full"
+        ) : p.spotsLeft <= 2 ? (
+          <span className="font-semibold text-[#b45309]"> · {p.spotsLeft} {p.spotsLeft === 1 ? "spot" : "spots"} left</span>
+        ) : (
+          ` · ${p.spotsLeft} spots left`
+        )}
+      </p>
+    </Link>
+  );
+}
+
+function RoomTile({ vibe: v, featured }: { vibe: Vibe; featured: boolean }) {
+  return (
+    <Link
+      href={`/vibe/${v.id}`}
+      className={`press flex h-[164px] shrink-0 snap-start flex-col justify-between rounded-3xl bg-mint-soft p-4 ${featured ? "w-[64%]" : "w-[44%]"}`}
+    >
+      <span className="flex items-center gap-2 text-[13px] font-semibold text-mint-deep">
+        <LiveDot className="bg-mint-deep" />
+        <span>
+          <Tick n={v.live} /> here
+        </span>
+      </span>
+      <span className="min-w-0">
+        <span className={`line-clamp-2 font-display font-semibold leading-tight text-ink ${featured ? "text-[22px]" : "text-[18px]"}`}>{v.title}</span>
+        <span className="mt-1 block truncate text-[12px] text-ink-soft">
+          {pretty(v.topic)} · {v.neighborhood}
+        </span>
+      </span>
+      {v.faces?.length ? <Avatars photos={v.faces} total={v.live} max={featured ? 4 : 3} size={featured ? 28 : 24} ring="ring-mint-soft" /> : <span />}
+    </Link>
   );
 }

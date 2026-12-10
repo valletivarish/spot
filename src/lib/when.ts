@@ -29,10 +29,11 @@ export function whenLabel(start: string | Date, durationMins = 90, now: Date = n
   const diff = +s - +now;
   if (+now >= +s && +now < +end) return { label: "Live now", tone: "live" };
   if (+now >= +end) return { label: "Ended", tone: "past" };
-  if (diff < HOUR) return { label: `Starts in ${Math.max(1, Math.round(diff / 6e4))} min`, tone: "soon" };
+  if (diff < HOUR) return { label: `Starts in ${Math.max(1, Math.ceil(diff / 6e4))} min`, tone: "soon" };
   if (diff < 3 * HOUR) {
-    const h = Math.floor(diff / HOUR);
-    const m = Math.round((diff - h * HOUR) / 6e4);
+    const mins = Math.ceil(diff / 6e4);
+    const h = Math.floor(mins / 60);
+    const m = mins % 60;
     return { label: m ? `Starts in ${h}h ${m}m` : `Starts in ${h}h`, tone: "soon" };
   }
   if (sameDay(s, now)) return { label: `${s.getHours() >= 17 ? "Tonight" : "Today"} ${clock(s)}`, tone: "today" };

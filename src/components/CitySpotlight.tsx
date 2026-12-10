@@ -22,7 +22,6 @@ const LANDMARKS = [
 function hi(url: string) {
   if (!url) return url;
   if (url.includes("images.unsplash.com")) return /[?&]w=\d+/.test(url) ? url.replace(/([?&])w=\d+/, "$1w=1200") : url + (url.includes("?") ? "&" : "?") + "w=1200&q=80&auto=format";
-  if (url.includes("picsum.photos")) return url.replace(/\/\d+\/\d+/, "/1200/800");
   return url;
 }
 

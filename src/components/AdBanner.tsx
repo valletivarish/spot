@@ -23,8 +23,7 @@ export function AdBanner({ ad, accent = "mint" }: { ad: FeedAd; accent?: "mint" 
   return (
     <button
       onClick={go}
-      className="press lift flex w-full items-center gap-3 rounded-2xl border border-line bg-surface p-2.5 text-left"
-      style={{ boxShadow: "var(--shadow-card)" }}
+      className="press flex w-full items-center gap-3 rounded-3xl border border-line bg-surface p-2.5 text-left"
     >
       <img src={ad.cover} alt="" className="size-14 shrink-0 rounded-xl object-cover" />
       <div className="min-w-0 flex-1">
@@ -35,7 +34,7 @@ export function AdBanner({ ad, accent = "mint" }: { ad: FeedAd; accent?: "mint" 
         </p>
         <p className="mt-0.5 truncate font-display text-[15px] font-semibold leading-tight text-ink">{ad.headline}</p>
       </div>
-      <span className={`flex shrink-0 items-center gap-1 rounded-full px-3 py-2 text-[12px] font-semibold text-white ${accent === "rose" ? "bg-rose" : "bg-mint"}`}>
+      <span className={`flex shrink-0 items-center gap-1 rounded-full px-3 py-2 text-[12px] font-semibold ${accent === "rose" ? "bg-rose-soft text-rose" : "bg-mint-soft text-mint-deep"}`}>
         {ad.ctaLabel} <ArrowUpRight size={13} />
       </span>
     </button>
