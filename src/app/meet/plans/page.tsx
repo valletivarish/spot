@@ -84,13 +84,13 @@ function Plans() {
       .catch(() => setPlans([]));
   }, []);
 
+  // Groups load up front so switching tabs never shows an empty frame.
   useEffect(() => {
-    if (tab !== "groups" || groups) return;
     fetch("/api/meet/groups")
       .then((r) => r.json())
       .then((d) => setGroups(d.groups ?? []))
       .catch(() => setGroups([]));
-  }, [tab, groups]);
+  }, []);
 
   const setTab = (k: TabKey) => router.replace(k === "upcoming" ? path : `${path}?tab=${k}`, { scroll: false });
 

@@ -134,7 +134,7 @@ function Tile({ Icon, className }: { Icon: typeof Bell; className: string }) {
 function Toggle({ label, hint, Icon, tile, on, set, last }: { label: string; hint: string; Icon: typeof Bell; tile: string; on: boolean; set: (v: boolean) => void; last?: boolean }) {
   const reduce = useReducedMotion();
   return (
-    <button role="switch" aria-checked={on} onClick={() => set(!on)} className="flex w-full items-center gap-3 pl-4 pr-3 text-left transition-colors active:bg-surface-2">
+    <button role="switch" aria-checked={on} onClick={() => set(!on)} className="group flex w-full items-center gap-3 pl-4 pr-3 text-left transition-colors active:bg-surface-2">
       <Tile Icon={Icon} className={tile} />
       <span className={`flex flex-1 items-center gap-3 py-3 ${last ? "" : "border-b border-line"}`}>
         <span className="flex-1">
@@ -145,9 +145,8 @@ function Toggle({ label, hint, Icon, tile, on, set, last }: { label: string; hin
           {/* layout spring slides the knob; it stretches toward travel while pressed, like iOS */}
           <motion.span
             layout
-            whileTap={reduce ? undefined : { width: 34 }}
             transition={reduce ? { duration: 0 } : { type: "spring", duration: 0.32, bounce: 0.22 }}
-            className="h-[27px] w-[27px] rounded-full bg-white"
+            className="h-[27px] w-[27px] rounded-full bg-white transition-[width] duration-150 group-active:w-[34px] motion-reduce:transition-none"
             style={{ boxShadow: "0 3px 8px rgba(0,0,0,0.15), 0 1px 1px rgba(0,0,0,0.16)" }}
           />
         </span>

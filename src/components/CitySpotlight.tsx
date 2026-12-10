@@ -35,21 +35,24 @@ async function recordClick(ad: Ad) {
   if (/^https?:\/\//.test(href)) window.open(href, "_blank");
 }
 
+// MapLibre positions a marker by setting `transform` on its element, so the
+// pop-in animation runs on an inner wrapper, never on the marker element itself.
 function billboardEl(ad: Ad): HTMLElement {
   const el = document.createElement("div");
-  el.style.cssText = "cursor:pointer;width:188px;animation:bbPop .55s cubic-bezier(.16,1,.3,1) both";
+  el.style.cssText = "cursor:pointer;width:188px";
   el.innerHTML = `
-    <div style="position:relative;border-radius:17px;overflow:hidden;background:#fff;box-shadow:0 24px 46px -12px rgba(8,20,14,.55);border:1px solid rgba(8,20,14,.08)">
-      <span style="position:absolute;top:8px;left:8px;z-index:2;background:rgba(8,20,14,.62);color:#fff;font:800 8px system-ui;letter-spacing:.14em;padding:3px 7px;border-radius:6px;backdrop-filter:blur(6px)">SPONSORED</span>
-      <img src="${hi(ad.cover)}" alt="" style="width:100%;height:108px;object-fit:cover;display:block"/>
-      <div style="padding:10px 12px 12px">
-        <div style="font:800 9px system-ui;letter-spacing:.08em;text-transform:uppercase;color:#0a8b4b">${ad.business.name}</div>
-        <div style="font:700 15px/1.16 system-ui;color:#13201a;margin-top:2px">${ad.headline}</div>
-        <div style="margin-top:10px;text-align:center;background:#0fae5f;color:#fff;font:800 11px system-ui;padding:8px;border-radius:11px">${ad.ctaLabel || "Open"}</div>
+    <div style="transform-origin:50% 100%;animation:bbPop .55s cubic-bezier(.16,1,.3,1)">
+      <div style="position:relative;border-radius:18px;overflow:hidden;background:#fff;box-shadow:0 24px 46px -12px rgba(8,20,14,.45);border:1px solid rgba(8,20,14,.08)">
+        <img src="${hi(ad.cover)}" alt="" style="width:100%;height:108px;object-fit:cover;display:block"/>
+        <div style="padding:10px 12px 12px;font-family:var(--font-sans)">
+          <div style="font-size:11px;font-weight:500;color:#5c6b63">Sponsored · ${ad.business.name}</div>
+          <div style="font-family:var(--font-display);font-size:16px;font-weight:600;line-height:1.18;color:#13201a;margin-top:3px">${ad.headline}</div>
+          <div style="margin-top:10px;text-align:center;background:#0fae5f;color:#fff;font-size:12px;font-weight:600;padding:8px;border-radius:999px">${ad.ctaLabel || "Open"}</div>
+        </div>
       </div>
+      <div style="width:4px;height:34px;margin:0 auto;background:linear-gradient(#7d978d,#cbd8d2)"></div>
+      <div style="width:40px;height:7px;margin:-2px auto 0;background:rgba(8,20,14,.22);border-radius:50%;filter:blur(3px)"></div>
     </div>
-    <div style="width:5px;height:36px;margin:0 auto;background:linear-gradient(#7d978d,#cbd8d2)"></div>
-    <div style="width:42px;height:7px;margin:-2px auto 0;background:rgba(8,20,14,.22);border-radius:50%;filter:blur(3px)"></div>
   `;
   el.addEventListener("click", () => recordClick(ad));
   return el;
@@ -80,9 +83,14 @@ export function CitySpotlight() {
     const n = list.length;
     const idx = ((i % n) + n) % n;
     const L = LANDMARKS[idx % LANDMARKS.length];
-    map.flyTo({ center: [L.lng, L.lat], zoom: 15.7, pitch: 62, bearing: L.bearing, duration: 2600, offset: [0, 70], essential: true });
     if (billboardRef.current) billboardRef.current.remove();
-    billboardRef.current = new maplibregl.Marker({ element: billboardEl(list[idx]), anchor: "bottom" }).setLngLat([L.lng, L.lat]).addTo(map);
+    billboardRef.current = null;
+    map.flyTo({ center: [L.lng, L.lat], zoom: 15.7, pitch: 62, bearing: L.bearing, duration: 2600, offset: [0, 70], essential: true });
+    // The billboard rises when the camera lands, so its entrance is seen.
+    map.once("moveend", () => {
+      if (billboardRef.current) billboardRef.current.remove();
+      billboardRef.current = new maplibregl.Marker({ element: billboardEl(list[idx]), anchor: "bottom" }).setLngLat([L.lng, L.lat]).addTo(map);
+    });
   }
 
   useEffect(() => {
@@ -105,14 +113,14 @@ export function CitySpotlight() {
       try {
         map.addLayer({
           id: "3d-buildings",
-          source: "carto",
-          "source-layer": "building",
+          source: "protomaps",
+          "source-layer": "buildings",
           type: "fill-extrusion",
           minzoom: 13,
           paint: {
-            "fill-extrusion-color": ["interpolate", ["linear"], ["coalesce", ["get", "render_height"], 12], 0, "#e6ece8", 30, "#d2ded7", 90, "#b9cabf"],
-            "fill-extrusion-height": ["*", ["coalesce", ["get", "render_height"], 14], 1.5],
-            "fill-extrusion-base": ["coalesce", ["get", "render_min_height"], 0],
+            "fill-extrusion-color": ["interpolate", ["linear"], ["coalesce", ["get", "render_height"], ["get", "height"], 12], 0, "#e6ece8", 30, "#d2ded7", 90, "#b9cabf"],
+            "fill-extrusion-height": ["*", ["coalesce", ["get", "render_height"], ["get", "height"], 14], 1.5],
+            "fill-extrusion-base": ["coalesce", ["get", "render_min_height"], ["get", "min_height"], 0],
             "fill-extrusion-opacity": 0.92,
           },
         });
@@ -125,8 +133,7 @@ export function CitySpotlight() {
         const list: Ad[] = (r.ads ?? []).slice(0, LANDMARKS.length);
         adsRef.current = list;
         setAds(list);
-        setReady(true);
-        focus(0);
+        setReady(true); // the [active, ready] effect flies to the first spot
       } catch {
         setReady(true);
       }
@@ -158,7 +165,9 @@ export function CitySpotlight() {
   return (
     <div className="fixed inset-0 z-[60] mx-auto max-w-[440px] overflow-hidden bg-bg">
       <style>{`@keyframes bbPop{from{opacity:0;transform:translateY(12px) scale(.92)}to{opacity:1;transform:translateY(0) scale(1)}}`}</style>
-      <div ref={ref} className="absolute inset-0" />
+      <div className="absolute inset-0">
+        <div ref={ref} className="h-full w-full" />
+      </div>
 
       <div className="pointer-events-none absolute inset-x-0 top-0 h-28 bg-gradient-to-b from-bg/40 to-transparent" />
       <div className="absolute inset-x-0 top-0 flex items-center gap-3 p-4 pt-[max(1rem,env(safe-area-inset-top))]">
