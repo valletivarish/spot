@@ -2,8 +2,9 @@
 
 import { useEffect, useRef, useState, useCallback } from "react";
 import { useParams, useRouter } from "next/navigation";
-import { motion, AnimatePresence } from "framer-motion";
-import { ArrowLeft, Send, Loader2, MoreVertical, Ban, Flag, Check } from "lucide-react";
+import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
+import { ArrowLeft, ArrowUp, MoreVertical, Ban, Flag, Check, MessageCircleOff } from "lucide-react";
+import { Skeleton } from "@/components/Skeleton";
 
 type Msg = { id: string; fromId: string; text: string; createdAt: string };
 type Data = {
@@ -13,15 +14,21 @@ type Data = {
   messages: Msg[];
 };
 
+const EASE_OUT = [0.16, 1, 0.3, 1] as const;
+
 export default function ChatThread() {
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
-  const [data, setData] = useState<Data | null>(null);
+  // undefined = loading, null = failed or not found
+  const [data, setData] = useState<Data | null | undefined>(undefined);
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
   const [menu, setMenu] = useState(false);
   const [toast, setToast] = useState("");
   const endRef = useRef<HTMLDivElement>(null);
+  // messages already there on load render in place; only new ones animate in
+  const [loadedCount, setLoadedCount] = useState(0);
+  const reduce = useReducedMotion();
 
   async function block() {
     if (!data) return;
@@ -39,13 +46,18 @@ export default function ChatThread() {
   useEffect(() => {
     fetch(`/api/chat/${id}`)
       .then((r) => r.json())
-      .then((d) => setData(d.error ? null : d))
+      .then((d) => {
+        if (!d.error) setLoadedCount(d.messages.length);
+        setData(d.error ? null : d);
+      })
       .catch(() => setData(null));
   }, [id]);
 
+  const count = data?.messages.length ?? 0;
   useEffect(() => {
-    endRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [data?.messages.length]);
+    // jump to the bottom on first paint, glide for new messages
+    endRef.current?.scrollIntoView({ behavior: count > loadedCount ? "smooth" : "auto" });
+  }, [count]);
 
   const send = useCallback(async () => {
     const body = text.trim();
@@ -61,34 +73,44 @@ export default function ChatThread() {
         body: JSON.stringify({ text: body }),
       });
       const saved = await r.json();
+      // keep the optimistic id as the React key so the bubble does not remount and re-animate
       setData((cur) =>
-        cur ? { ...cur, messages: cur.messages.map((m) => (m.id === optimistic.id ? { ...saved } : m)) } : cur
+        cur ? { ...cur, messages: cur.messages.map((m) => (m.id === optimistic.id ? { ...saved, id: m.id } : m)) } : cur
       );
     } finally {
       setSending(false);
     }
   }, [text, data, id]);
 
+  if (data === undefined) return <ThreadSkeleton />;
+
   if (data === null) {
     return (
-      <div className="grid h-dvh place-items-center bg-bg">
-        <Loader2 className="animate-spin text-ink-faint" />
+      <div className="theme-day grid h-dvh place-items-center bg-bg px-8 text-center text-ink">
+        <div className="rise">
+          <span className="mx-auto grid size-14 place-items-center rounded-full bg-surface-2 text-ink-soft">
+            <MessageCircleOff size={24} />
+          </span>
+          <p className="mt-4 font-display text-xl font-semibold">This chat is unavailable</p>
+          <p className="mt-1.5 text-sm text-ink-soft">It may have been removed, or the link is wrong.</p>
+          <button onClick={() => router.back()} className="press mt-5 rounded-full bg-ink px-5 py-2.5 text-sm font-semibold text-bg">Go back</button>
+        </div>
       </div>
     );
   }
 
   const friends = data.kind === "friends";
-  const accentBtn = friends ? "bg-mint text-bg" : "bg-rose text-white";
-  const mine = friends ? "bg-mint text-bg" : "bg-rose text-white";
-  const back = () => router.push(friends ? "/meet" : "/dating/matches");
+  const accent = friends ? "bg-mint text-bg" : "bg-rose text-white";
+  const back = () => router.push(friends ? "/meet/chats" : "/dating/matches");
+  const hasText = text.trim().length > 0;
 
   return (
     <div className={`${friends ? "theme-day " : ""}flex h-dvh flex-col bg-bg text-ink`}>
       <header className="flex items-center gap-3 border-b border-line bg-surface/80 px-3 py-2.5 backdrop-blur-xl pt-[max(0.625rem,env(safe-area-inset-top))]">
-        <button onClick={back} className="press grid size-9 place-items-center rounded-full text-ink-soft">
+        <button onClick={back} className="press grid size-9 place-items-center rounded-full text-ink-soft" aria-label="Back">
           <ArrowLeft size={20} />
         </button>
-        <img src={data.other.photo} alt="" className="size-9 rounded-full object-cover" />
+        <img src={data.other.photo} alt="" className="pop-in size-9 rounded-full object-cover" />
         <div className="min-w-0 flex-1">
           <p className="truncate font-display text-base font-semibold leading-tight text-ink">{data.other.name}</p>
           {data.other.neighborhood && <p className="truncate text-[11px] text-ink-faint">{data.other.neighborhood}</p>}
@@ -98,30 +120,40 @@ export default function ChatThread() {
         </button>
       </header>
 
-      <div className="flex-1 space-y-2 overflow-y-auto px-4 py-4">
+      <div className="flex-1 overflow-y-auto px-4 py-4">
         {data.messages.length === 0 ? (
           <div className="grid h-full place-items-center text-center">
-            <div>
-              <img src={data.other.photo} alt="" className="mx-auto size-20 rounded-full object-cover" />
+            <div className="rise">
+              <img src={data.other.photo} alt="" className="mx-auto size-20 rounded-full border-2 border-surface object-cover" style={{ boxShadow: "var(--shadow-card)" }} />
               <p className="mt-3 font-display text-lg font-semibold text-ink">Say hello to {data.other.name}</p>
               <p className="mt-1 text-sm text-ink-soft">{friends ? "You share interests nearby." : "You liked each other."}</p>
             </div>
           </div>
         ) : (
-          data.messages.map((m) => {
+          data.messages.map((m, i) => {
             const isMine = m.fromId === data.meId;
+            const prev = data.messages[i - 1];
+            const next = data.messages[i + 1];
+            const startsRun = !prev || prev.fromId !== m.fromId;
+            const endsRun = !next || next.fromId !== m.fromId;
+            const isNew = i >= loadedCount;
             return (
               <motion.div
                 key={m.id}
-                initial={{ opacity: 0, y: 6, scale: 0.98 }}
-                animate={{ opacity: 1, y: 0, scale: 1 }}
-                transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
-                className={`flex ${isMine ? "justify-end" : "justify-start"}`}
+                // sent bubbles rise from the composer (bottom right), received ones slide in from the left
+                initial={isNew ? (reduce ? { opacity: 0 } : { opacity: 0, x: isMine ? 12 : -12, y: isMine ? 14 : 4, scale: 0.96 }) : false}
+                animate={{ opacity: 1, x: 0, y: 0, scale: 1 }}
+                transition={{ duration: 0.26, ease: EASE_OUT }}
+                style={{ transformOrigin: isMine ? "bottom right" : "bottom left" }}
+                className={`flex ${isMine ? "justify-end" : "justify-start"} ${startsRun && i > 0 ? "mt-3" : "mt-1"}`}
               >
                 <span
                   className={`max-w-[78%] rounded-2xl px-3.5 py-2 text-[15px] leading-snug ${
-                    isMine ? `${mine} rounded-br-md` : "rounded-bl-md border border-line bg-surface text-ink"
+                    isMine
+                      ? `${accent} ${endsRun ? "rounded-br-md" : ""}`
+                      : `border border-line bg-surface text-ink ${endsRun ? "rounded-bl-md" : ""}`
                   }`}
+                  style={isMine && endsRun ? { boxShadow: friends ? "var(--shadow-mint)" : "var(--shadow-rose)" } : undefined}
                 >
                   {m.text}
                 </span>
@@ -139,16 +171,29 @@ export default function ChatThread() {
             onChange={(e) => setText(e.target.value)}
             onKeyDown={(e) => e.key === "Enter" && send()}
             placeholder={`Message ${data.other.name}`}
-            className="h-11 flex-1 rounded-full border border-line-strong bg-bg-2 px-4 text-[15px] text-ink outline-none placeholder:text-ink-faint focus:border-ink-faint"
+            className="h-11 flex-1 rounded-full border border-line-strong bg-bg-2 px-4 text-[15px] text-ink outline-none transition-colors placeholder:text-ink-faint focus:border-ink-faint"
           />
-          <button
+          {/* morphs only when the field flips between empty and filled, not on every keystroke */}
+          <motion.button
             onClick={send}
-            disabled={sending || !text.trim()}
-            className={`press grid size-11 shrink-0 place-items-center rounded-full ${accentBtn} disabled:opacity-40`}
+            disabled={sending || !hasText}
+            animate={{ scale: hasText ? 1 : 0.9 }}
+            whileTap={hasText ? { scale: 0.9 } : undefined}
+            transition={{ type: "spring", duration: 0.3, bounce: 0.25 }}
+            className={`grid size-11 shrink-0 place-items-center rounded-full transition-colors duration-200 ${
+              hasText ? accent : "bg-surface-2 text-ink-faint"
+            }`}
+            style={hasText ? { boxShadow: friends ? "var(--shadow-mint)" : "var(--shadow-rose)" } : undefined}
             aria-label="Send"
           >
-            <Send size={18} />
-          </button>
+            <motion.span
+              animate={reduce ? {} : { rotate: hasText ? 0 : 90, y: hasText ? 0 : 1 }}
+              transition={{ duration: 0.22, ease: EASE_OUT }}
+              className="grid place-items-center"
+            >
+              <ArrowUp size={19} strokeWidth={2.5} />
+            </motion.span>
+          </motion.button>
         </div>
       </div>
 
@@ -156,34 +201,80 @@ export default function ChatThread() {
         {menu && (
           <motion.div
             initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+            transition={{ duration: 0.2 }}
             onClick={() => setMenu(false)}
             className="fixed inset-0 z-50 mx-auto flex max-w-[440px] items-end bg-bg/60 backdrop-blur-sm"
           >
             <motion.div
-              initial={{ y: 60 }} animate={{ y: 0 }} exit={{ y: 60 }}
-              transition={{ type: "spring", stiffness: 400, damping: 34 }}
+              initial={{ y: "100%" }} animate={{ y: 0 }} exit={{ y: "100%" }}
+              transition={{ type: "spring", duration: 0.35, bounce: 0.1 }}
               onClick={(e) => e.stopPropagation()}
               className="w-full rounded-t-3xl border-t border-line bg-surface p-3 pb-[max(1rem,env(safe-area-inset-bottom))]"
+              style={{ boxShadow: "var(--shadow-pop)" }}
             >
+              <div className="mx-auto mb-2 h-1 w-10 rounded-full bg-line-strong" />
               <button onClick={report} className="press flex w-full items-center gap-3 rounded-2xl px-4 py-3.5 text-left text-[15px] font-semibold text-ink">
                 <Flag size={18} className="text-ink-soft" /> Report {data.other.name}
               </button>
               <button onClick={block} className="press flex w-full items-center gap-3 rounded-2xl px-4 py-3.5 text-left text-[15px] font-semibold text-rose">
                 <Ban size={18} /> Block {data.other.name}
               </button>
-              <button onClick={() => setMenu(false)} className="press mt-1 w-full rounded-2xl px-4 py-3.5 text-[15px] font-semibold text-ink-soft">Cancel</button>
+              <button onClick={() => setMenu(false)} className="press mt-1 w-full rounded-2xl bg-bg-2 px-4 py-3.5 text-[15px] font-semibold text-ink-soft">Cancel</button>
             </motion.div>
           </motion.div>
         )}
       </AnimatePresence>
 
-      {toast && (
-        <div className="fixed inset-x-0 bottom-24 z-50 mx-auto flex max-w-[440px] justify-center px-4">
-          <div className="flex items-center gap-2 rounded-full bg-ink px-4 py-2.5 text-sm font-semibold text-bg">
-            <Check size={15} /> {toast}
-          </div>
+      <AnimatePresence>
+        {toast && (
+          <motion.div
+            initial={{ opacity: 0, y: 12, scale: 0.96 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 8, transition: { duration: 0.15 } }}
+            transition={{ duration: 0.25, ease: EASE_OUT }}
+            className="fixed inset-x-0 bottom-24 z-50 mx-auto flex max-w-[440px] justify-center px-4"
+          >
+            <div className="flex items-center gap-2 rounded-full bg-ink px-4 py-2.5 text-sm font-semibold text-bg" style={{ boxShadow: "var(--shadow-pop)" }}>
+              <Check size={15} /> {toast}
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}
+
+// header + alternating bubbles + composer, so the layout does not jump when data lands
+function ThreadSkeleton() {
+  const rows = [
+    { mine: false, w: "w-44" },
+    { mine: false, w: "w-28" },
+    { mine: true, w: "w-52" },
+    { mine: false, w: "w-36" },
+    { mine: true, w: "w-24" },
+    { mine: true, w: "w-40" },
+  ];
+  return (
+    <div className="theme-day flex h-dvh flex-col bg-bg" role="status" aria-label="Loading chat">
+      <div className="flex items-center gap-3 border-b border-line bg-surface/80 px-3 py-2.5 pt-[max(0.625rem,env(safe-area-inset-top))]">
+        <div className="size-9" />
+        <Skeleton className="size-9 rounded-full!" />
+        <div className="flex-1 space-y-1.5">
+          <Skeleton className="h-3.5 w-28" />
+          <Skeleton className="h-2.5 w-16" />
         </div>
-      )}
+      </div>
+      <div className="flex-1 space-y-2 px-4 py-4">
+        {rows.map((r, i) => (
+          <div key={i} className={`flex ${r.mine ? "justify-end" : "justify-start"}`}>
+            <Skeleton className={`h-9 ${r.w} rounded-2xl!`} />
+          </div>
+        ))}
+      </div>
+      <div className="flex items-center gap-2 border-t border-line bg-surface px-3 py-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom))]">
+        <Skeleton className="h-11 flex-1 rounded-full!" />
+        <Skeleton className="size-11 rounded-full!" />
+      </div>
     </div>
   );
 }

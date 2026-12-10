@@ -1,10 +1,21 @@
 "use client";
 
-import { useState, useEffect, useCallback, useMemo } from "react";
+import { useState, useEffect, useLayoutEffect, useCallback, useMemo, useRef } from "react";
 import { useRouter } from "next/navigation";
-import { motion, useMotionValue, useTransform, animate, AnimatePresence, type PanInfo } from "framer-motion";
-import { Heart, X, BadgeCheck, MapPin, RotateCcw, Loader2, Sparkles, ChevronUp, Star } from "lucide-react";
+import {
+  motion,
+  useMotionValue,
+  useTransform,
+  animate,
+  AnimatePresence,
+  useDragControls,
+  useReducedMotion,
+  type PanInfo,
+} from "framer-motion";
+import { Heart, X, BadgeCheck, MapPin, RotateCcw, Sparkles, ChevronUp, Star } from "lucide-react";
 import type { FeedAd } from "@/components/SponsoredCard";
+import { Skeleton } from "@/components/Skeleton";
+import { LikeBurst } from "@/components/LikeBurst";
 
 type Card = {
   id: string;
@@ -20,51 +31,91 @@ type Card = {
   ad?: FeedAd;
 };
 
+type Exit = "like" | "pass" | "super";
+
+// iOS-style drawer curve: quick to respond, long gentle settle.
+const DRAWER = [0.32, 0.72, 0, 1] as const;
+const BTN_SPRING = { type: "spring", stiffness: 600, damping: 22 } as const;
+
+// Rose-filled badge with a crisp white check (fill="currentColor" turned the check into a blob).
+function Verified({ size = 20 }: { size?: number }) {
+  return <BadgeCheck size={size} className="mb-1 shrink-0 text-white" fill="var(--rose)" aria-label="Verified" />;
+}
+
 // A full Hinge-style profile: real portrait + prompt cards derived from real data (no stock filler).
 function ProfileSheet({ card, onClose, onPass, onLike }: { card: Card; onClose: () => void; onPass: () => void; onLike: () => void }) {
+  const controls = useDragControls();
+  const reduce = useReducedMotion();
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+
   return (
     <motion.div
-      initial={{ y: "100%" }}
-      animate={{ y: 0 }}
-      exit={{ y: "100%" }}
-      transition={{ type: "spring", stiffness: 320, damping: 34 }}
+      role="dialog"
+      aria-modal="true"
+      aria-label={`${card.name}'s profile`}
+      initial={reduce ? { opacity: 0 } : { y: "100%" }}
+      animate={reduce ? { opacity: 1 } : { y: 0 }}
+      exit={reduce ? { opacity: 0, transition: { duration: 0.15 } } : { y: "100%", transition: { duration: 0.32, ease: DRAWER } }}
+      transition={{ duration: 0.5, ease: DRAWER }}
+      // drag-to-dismiss, started only from the header so the body still scrolls
+      drag={reduce ? false : "y"}
+      dragControls={controls}
+      dragListener={false}
+      dragConstraints={{ top: 0, bottom: 0 }}
+      dragElastic={{ top: 0.04, bottom: 1 }}
+      onDragEnd={(_e, info) => {
+        if (info.offset.y > 140 || (info.velocity.y > 500 && info.offset.y > 20)) onClose();
+      }}
       className="fixed inset-0 z-50 mx-auto max-w-[440px] overflow-y-auto bg-bg"
     >
-      <header className="sticky top-0 z-10 flex items-center gap-3 bg-bg/85 px-4 py-3 backdrop-blur-xl pt-[max(0.75rem,env(safe-area-inset-top))]">
-        <button onClick={onClose} className="press grid size-9 place-items-center rounded-full bg-surface text-ink-soft">
-          <ChevronUp size={20} className="rotate-180" />
-        </button>
-        <p className="font-display text-lg font-semibold text-ink">{card.name}</p>
+      <header
+        onPointerDown={(e) => controls.start(e)}
+        className="sticky top-0 z-10 touch-none bg-bg/85 px-4 pb-3 pt-[max(0.5rem,env(safe-area-inset-top))] backdrop-blur-xl"
+      >
+        <div className="mx-auto mb-2 h-1 w-10 rounded-full bg-line-strong" aria-hidden />
+        <div className="flex items-center gap-3">
+          <button onClick={onClose} className="press grid size-9 place-items-center rounded-full bg-surface text-ink-soft" aria-label="Close profile">
+            <ChevronUp size={20} className="rotate-180" />
+          </button>
+          <p className="font-display text-lg font-semibold text-ink">{card.name}</p>
+        </div>
       </header>
 
-      <div className="space-y-3 px-4 pb-32 pt-1">
-        <div className="relative overflow-hidden rounded-[var(--radius-card)]">
+      <div className="stagger space-y-3 px-4 pb-36 pt-1">
+        <div className="relative overflow-hidden rounded-[var(--radius-card)]" style={{ boxShadow: "var(--shadow-card)" }}>
           <img src={card.photo} alt={card.name} className="aspect-[4/5] w-full object-cover" />
           <div className="photo-scrim absolute inset-0" />
           {card.isNew && (
-            <span className="absolute left-4 top-4 rounded-full bg-rose px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.14em] text-white">New here</span>
+            <span className="absolute left-4 top-4 rounded-full bg-rose px-2.5 py-1 text-[11px] font-semibold text-white">New here</span>
           )}
-          <div className="absolute inset-x-0 bottom-0 flex items-end gap-2 p-5">
-            <h2 className="font-display text-3xl font-normal leading-none text-white">{card.name}</h2>
-            <span className="tnum pb-0.5 text-2xl font-light text-white/90">{card.age}</span>
-            {card.verified && <BadgeCheck size={20} className="mb-1 text-rose" fill="currentColor" />}
+          <div className="absolute inset-x-0 bottom-0 p-5">
+            <div className="flex items-end gap-2">
+              <h2 className="font-display text-3xl font-normal leading-none text-white">{card.name}</h2>
+              <span className="tnum pb-0.5 text-2xl font-light text-white/90">{card.age}</span>
+              {card.verified && <Verified />}
+            </div>
+            <p className="mt-2 flex items-center gap-1.5 text-sm text-white/85">
+              <MapPin size={14} className="text-rose" /> {card.neighborhood}
+              {card.distanceKm != null && <span className="tnum text-white/60">{` · ${card.distanceKm} km away`}</span>}
+            </p>
           </div>
         </div>
-        <p className="flex items-center gap-1.5 px-1 text-sm text-ink-soft">
-          <MapPin size={15} className="text-rose" /> {card.neighborhood}
-          {card.distanceKm != null && <span className="tnum text-ink-faint">{` · ${card.distanceKm} km away`}</span>}
-        </p>
 
         {card.bio && (
           <div className="rounded-3xl border border-line bg-surface p-4">
-            <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-ink-faint">About me</p>
-            <p className="mt-1.5 text-[17px] leading-snug text-ink">{card.bio}</p>
+            <p className="text-[13px] font-semibold text-ink-faint">About me</p>
+            <p className="mt-1.5 font-display text-[20px] leading-snug text-ink">{card.bio}</p>
           </div>
         )}
 
         {card.interests.length > 0 && (
           <div className="rounded-3xl border border-line bg-surface p-4">
-            <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-ink-faint">Into</p>
+            <p className="text-[13px] font-semibold text-ink-faint">Into</p>
             <div className="mt-2.5 flex flex-wrap gap-2">
               {card.interests.map((t) => (
                 <span key={t} className="rounded-full bg-rose-soft px-3 py-1.5 text-[13px] font-semibold text-rose">{t}</span>
@@ -74,42 +125,42 @@ function ProfileSheet({ card, onClose, onPass, onLike }: { card: Card; onClose: 
         )}
 
         <div className="rounded-3xl border border-line bg-surface p-4">
-          <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-ink-faint">You will find me around</p>
+          <p className="text-[13px] font-semibold text-ink-faint">You will find me around</p>
           <p className="mt-1.5 flex items-center gap-1.5 text-[17px] leading-snug text-ink">
             <MapPin size={16} className="text-rose" /> {card.neighborhood}
           </p>
         </div>
       </div>
 
-      <div className="fixed inset-x-0 bottom-0 mx-auto flex max-w-[440px] items-center justify-center gap-6 bg-gradient-to-t from-bg via-bg/90 to-transparent px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-6">
-        <button onClick={onPass} className="press grid size-[58px] place-items-center rounded-full border border-line-strong bg-surface text-ink-soft" style={{ boxShadow: "var(--shadow-pop)" }} aria-label="Pass">
+      <div className="fixed inset-x-0 bottom-0 mx-auto flex max-w-[440px] items-center justify-center gap-6 bg-gradient-to-t from-bg via-bg/90 to-transparent px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-8">
+        <motion.button whileTap={{ scale: 0.88 }} transition={BTN_SPRING} onClick={onPass} className="grid size-[58px] place-items-center rounded-full border border-line-strong bg-surface text-ink-soft" style={{ boxShadow: "var(--shadow-pop)" }} aria-label="Pass">
           <X size={26} strokeWidth={2.5} />
-        </button>
-        <button onClick={onLike} className="press grid size-[72px] place-items-center rounded-full bg-rose text-white" style={{ boxShadow: "var(--shadow-rose)" }} aria-label="Like">
+        </motion.button>
+        <motion.button whileTap={{ scale: 0.88 }} transition={BTN_SPRING} onClick={onLike} className="grid size-[72px] place-items-center rounded-full bg-rose text-white" style={{ boxShadow: "var(--shadow-rose)" }} aria-label="Like">
           <Heart size={32} fill="currentColor" />
-        </button>
+        </motion.button>
       </div>
     </motion.div>
   );
 }
 
-function CardFace({ card, dim = false, onCta, onInfo }: { card: Card; dim?: boolean; onCta?: (ad: FeedAd) => void; onInfo?: (card: Card) => void }) {
+function CardFace({ card, onCta, onInfo }: { card: Card; onCta?: (ad: FeedAd) => void; onInfo?: (card: Card) => void }) {
   if (card.ad) {
     const ad = card.ad;
     return (
       <div className="absolute inset-0 overflow-hidden rounded-[var(--radius-card)] bg-surface-2" style={{ boxShadow: "var(--shadow-card)" }}>
         <img src={ad.cover} alt="" className="h-full w-full object-cover" draggable={false} />
         <div className="photo-scrim absolute inset-0" />
-        {dim && <div className="absolute inset-0 bg-bg/40" />}
-        <span className="absolute left-5 top-5 rounded-full bg-bg/65 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.16em] text-white backdrop-blur">Sponsored</span>
+        <span className="absolute left-5 top-5 rounded-full bg-bg/65 px-2.5 py-1 text-[11px] font-semibold text-white backdrop-blur">Sponsored</span>
         <div className="absolute inset-x-0 bottom-0 p-5">
-          <p className="text-[12px] font-bold text-white/80">{ad.business.name}</p>
+          <p className="text-[12px] font-semibold text-white/80">{ad.business.name}</p>
           <h2 className="mt-1 font-display text-[1.9rem] font-normal leading-tight text-white">{ad.headline}</h2>
           {ad.body && <p className="mt-1.5 max-w-[34ch] text-[14px] leading-snug text-white/80">{ad.body}</p>}
           {onCta && (
             <button
               onClick={(e) => { e.stopPropagation(); onCta(ad); }}
-              className="press mt-4 w-full rounded-full bg-white py-3 text-center text-[15px] font-bold text-bg"
+              onPointerDown={(e) => e.stopPropagation()}
+              className="press mt-4 w-full rounded-full bg-white py-3 text-center text-[15px] font-semibold text-bg"
             >
               {ad.ctaLabel}
             </button>
@@ -122,13 +173,13 @@ function CardFace({ card, dim = false, onCta, onInfo }: { card: Card; dim?: bool
     <div className="absolute inset-0 overflow-hidden rounded-[var(--radius-card)] bg-surface-2" style={{ boxShadow: "var(--shadow-card)" }}>
       <img src={card.photo} alt={card.name} className="h-full w-full object-cover" draggable={false} />
       <div className="photo-scrim absolute inset-0" />
-      {dim && <div className="absolute inset-0 bg-bg/40" />}
       {card.isNew && (
-        <span className="absolute left-5 top-5 rounded-full bg-rose px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.14em] text-white">New here</span>
+        <span className="absolute left-5 top-5 rounded-full bg-rose px-2.5 py-1 text-[11px] font-semibold text-white">New here</span>
       )}
       {onInfo && (
         <button
           onClick={(e) => { e.stopPropagation(); onInfo(card); }}
+          onPointerDown={(e) => e.stopPropagation()}
           className="press absolute right-4 top-4 grid size-9 place-items-center rounded-full bg-bg/45 text-white backdrop-blur"
           aria-label="View profile"
         >
@@ -139,7 +190,7 @@ function CardFace({ card, dim = false, onCta, onInfo }: { card: Card; dim?: bool
         <div className="flex items-end gap-2">
           <h2 className="font-display text-[2rem] font-normal leading-none text-white">{card.name}</h2>
           <span className="tnum pb-0.5 text-2xl font-light text-white/90">{card.age}</span>
-          {card.verified && <BadgeCheck size={20} className="mb-1 text-rose" fill="currentColor" />}
+          {card.verified && <Verified />}
         </div>
         <p className="mt-2 flex items-center gap-1.5 text-sm text-white/85">
           <MapPin size={14} className="text-rose" />
@@ -161,6 +212,42 @@ function CardFace({ card, dim = false, onCta, onInfo }: { card: Card; dim?: bool
   );
 }
 
+// Loading state shaped like the deck: a stacked card plus the action row.
+function DeckSkeleton() {
+  return (
+    <div role="status" aria-label="Loading people near you" className="flex flex-col px-4 pt-[max(1rem,env(safe-area-inset-top))]">
+      <div className="flex items-center justify-between pb-3">
+        <div className="flex items-center gap-2">
+          <Skeleton className="size-7 rounded-full!" />
+          <Skeleton className="h-6 w-28" />
+        </div>
+        <Skeleton className="h-7 w-24 rounded-full!" />
+      </div>
+      <div className="relative mx-auto h-[calc(100dvh-16rem)] max-h-[600px] w-full max-w-[400px]">
+        <div className="absolute inset-0 translate-y-6 scale-[0.94] rounded-[var(--radius-card)] border border-line bg-surface opacity-60" />
+        <div className="absolute inset-0 rounded-[var(--radius-card)] border border-line bg-surface" style={{ boxShadow: "var(--shadow-card)" }}>
+          <div className="absolute inset-x-0 bottom-0 space-y-2.5 p-5">
+            <Skeleton className="h-8 w-1/2" />
+            <Skeleton className="h-3.5 w-1/3" />
+            <Skeleton className="h-3.5 w-2/3" />
+            <div className="flex gap-1.5 pt-1">
+              <Skeleton className="h-6 w-16 rounded-full!" />
+              <Skeleton className="h-6 w-20 rounded-full!" />
+              <Skeleton className="h-6 w-14 rounded-full!" />
+            </div>
+          </div>
+        </div>
+      </div>
+      <div className="flex items-center justify-center gap-5 py-5">
+        <Skeleton className="size-[46px] rounded-full!" />
+        <Skeleton className="size-[58px] rounded-full!" />
+        <Skeleton className="size-[72px] rounded-full!" />
+        <Skeleton className="size-[46px] rounded-full!" />
+      </div>
+    </div>
+  );
+}
+
 export default function DatingDiscover() {
   const [cards, setCards] = useState<Card[] | null>(null);
   const [i, setI] = useState(0);
@@ -169,7 +256,15 @@ export default function DatingDiscover() {
   const [ad, setAd] = useState<FeedAd | null>(null);
   const [detailOpen, setDetailOpen] = useState(false);
   const [likedMe, setLikedMe] = useState(0);
+  const [flying, setFlying] = useState(false);
+  const [burst, setBurst] = useState<{ k: number; kind: "like" | "super" } | null>(null);
   const router = useRouter();
+  const reduce = useReducedMotion();
+
+  // how each card left the deck, so rewind can bring it back from the same side
+  const exits = useRef<Exit[]>([]);
+  const rewinding = useRef<Exit | null>(null);
+  const busy = useRef(false);
 
   async function openMatchChat(targetId: string) {
     const r = await fetch("/api/chat/start", {
@@ -183,13 +278,26 @@ export default function DatingDiscover() {
 
   const x = useMotionValue(0);
   const y = useMotionValue(0);
-  const rotate = useTransform(x, [-240, 240], [-16, 16]);
-  const likeOp = useTransform(x, [25, 120], [0, 1]);
-  const nopeOp = useTransform(x, [-120, -25], [1, 0]);
-  const likeScale = useTransform(x, [20, 120], [0.6, 1]);
-  const nopeScale = useTransform(x, [-120, -20], [1, 0.6]);
-  const nextScale = useTransform(x, [-170, 0, 170], [1, 0.94, 1]);
-  const nextOpacity = useTransform(x, [-170, 0, 170], [1, 0.55, 1]);
+  // +1 when grabbed on the top half, -1 on the bottom half: the card pivots around the finger
+  const grab = useMotionValue(1);
+  const rotate = useTransform(() => (reduce ? 0 : (x.get() / 240) * 14 * grab.get()));
+  // 0 at rest, 1 once the top card is far enough out to be committed
+  const progress = useTransform(() => Math.min(1, Math.max(Math.abs(x.get()) / 160, Math.abs(y.get()) / 260)));
+
+  const likeOp = useTransform(x, [30, 110], [0, 1]);
+  const nopeOp = useTransform(x, [-110, -30], [1, 0]);
+  const superOp = useTransform(y, [-170, -50], [1, 0]);
+  const likeScale = useTransform(x, [30, 110], [0.85, 1]);
+  const nopeScale = useTransform(x, [-110, -30], [1, 0.85]);
+  const likeTint = useTransform(x, [0, 160], [0, 1]);
+  const nopeTint = useTransform(x, [-160, 0], [1, 0]);
+
+  // cards behind rise up as the top one leaves; "after" ends where "next" starts, so the hand-off is seamless
+  const nextScale = useTransform(progress, [0, 1], [0.94, 1]);
+  const nextY = useTransform(progress, [0, 1], [24, 0]);
+  const nextDim = useTransform(progress, [0, 1], [1, 0]);
+  const afterScale = useTransform(progress, [0, 1], [0.88, 0.94]);
+  const afterY = useTransform(progress, [0, 1], [46, 24]);
 
   useEffect(() => {
     fetch("/api/dating/discover")
@@ -213,6 +321,38 @@ export default function DatingDiscover() {
       .catch(() => {});
   }, []);
 
+  // Runs after the new top card mounts but before paint: reset the drag values, or
+  // (on rewind) park the card where it left and spring it back into the stack.
+  useLayoutEffect(() => {
+    const from = rewinding.current;
+    rewinding.current = null;
+    if (!from || reduce) {
+      x.set(0);
+      y.set(0);
+      return;
+    }
+    const w = window.innerWidth;
+    grab.set(1);
+    if (from === "super") {
+      x.set(0);
+      y.set(-(window.innerHeight + 200));
+    } else {
+      y.set(0);
+      x.set((from === "like" ? 1 : -1) * (w + 120));
+    }
+    const spring = { type: "spring", stiffness: 260, damping: 28 } as const;
+    const a = animate(x, 0, spring);
+    const b = animate(y, 0, spring);
+    b.then(() => {
+      busy.current = false;
+      setFlying(false);
+    });
+    return () => {
+      a.stop();
+      b.stop();
+    };
+  }, [i, reduce, x, y, grab]);
+
   const commit = useCallback(
     async (card: Card, action: "like" | "pass") => {
       if (card.ad) return; // sponsored card: swiping just dismisses it
@@ -229,36 +369,48 @@ export default function DatingDiscover() {
     []
   );
 
+  // Throw the top card off-screen, carrying the finger's velocity into the spring, then advance.
   const fling = useCallback(
-    (card: Card, action: "like" | "pass") => {
-      const dir = action === "like" ? 1 : -1;
-      // throw the card fully off-screen, then swap in the next one
-      const controls = animate(x, dir * 1000, { duration: 0.45, ease: [0.22, 0.7, 0.3, 1] });
-      window.setTimeout(() => {
-        controls.stop();
-        x.set(0);
+    (card: Card, action: Exit, velocity = 0) => {
+      if (busy.current) return;
+      busy.current = true;
+      setFlying(true);
+      const isSuper = action === "super";
+      const dir = action === "pass" ? -1 : 1;
+      const mv = isSuper ? y : x;
+      const target = isSuper ? -(window.innerHeight + 200) : dir * (window.innerWidth + 200);
+      if (isSuper) animate(x, 0, { duration: 0.15 });
+      const opts = reduce
+        ? { duration: 0.18 }
+        : ({ type: "spring", velocity, stiffness: 240, damping: 30, restDelta: 30, restSpeed: 600 } as const);
+      animate(mv, target, opts).then(() => {
+        exits.current[i] = action;
+        busy.current = false;
+        setFlying(false);
         setI((v) => v + 1);
-        commit(card, action);
-      }, 360);
+        commit(card, isSuper ? "like" : action === "like" ? "like" : "pass");
+      });
     },
-    [x, commit]
+    [x, y, i, reduce, commit]
   );
 
-  // Super like: a distinct animation - the card launches straight up.
-  const superFling = useCallback(
-    (card: Card) => {
-      const c1 = animate(y, -1100, { duration: 0.5, ease: [0.3, 0.7, 0.3, 1] });
-      const c2 = animate(x, 0, { duration: 0.1 });
-      window.setTimeout(() => {
-        c1.stop();
-        c2.stop();
-        y.set(0);
-        setI((v) => v + 1);
-        commit(card, "like");
-      }, 420);
-    },
-    [x, y, commit]
-  );
+  function rewind() {
+    if (i === 0 || busy.current) return;
+    busy.current = true;
+    setFlying(true);
+    rewinding.current = exits.current[i - 1] ?? "pass";
+    if (reduce) {
+      busy.current = false;
+      setFlying(false);
+    }
+    setI((v) => v - 1);
+  }
+
+  function tapLike(card: Card, kind: "like" | "super") {
+    if (busy.current) return;
+    setBurst((b) => ({ k: (b?.k ?? 0) + 1, kind }));
+    fling(card, kind);
+  }
 
   // Inject a sponsored card into the deck after every 6 profiles.
   const deck = useMemo(() => {
@@ -288,21 +440,33 @@ export default function DatingDiscover() {
     [router]
   );
 
+  useEffect(() => {
+    if (!match) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setMatch(null);
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [match]);
+
+  function onDragStart(e: PointerEvent | MouseEvent | TouchEvent) {
+    const el = (e.target as HTMLElement | null)?.closest("[data-top-card]");
+    const pt = "touches" in e ? e.touches[0] : e;
+    if (el && pt) {
+      const r = el.getBoundingClientRect();
+      grab.set(pt.clientY < r.top + r.height / 2 ? 1 : -1);
+    }
+  }
+
   function onDragEnd(_e: unknown, info: PanInfo) {
     const top = deck?.[i];
     if (!top) return;
-    if (info.offset.x > 120 || info.velocity.x > 700) fling(top, "like");
-    else if (info.offset.x < -120 || info.velocity.x < -700) fling(top, "pass");
-    else animate(x, 0, { type: "spring", stiffness: 320, damping: 32 });
+    const { offset, velocity } = info;
+    // a quick flick commits even when the distance is short
+    if (offset.x > 110 || (velocity.x > 450 && offset.x > 16)) fling(top, "like", velocity.x);
+    else if (offset.x < -110 || (velocity.x < -450 && offset.x < -16)) fling(top, "pass", velocity.x);
+    else animate(x, 0, { type: "spring", velocity: velocity.x, stiffness: 420, damping: 30 });
   }
 
-  if (deck === null) {
-    return (
-      <div className="grid h-[80dvh] place-items-center">
-        <Loader2 className="animate-spin text-rose" />
-      </div>
-    );
-  }
+  if (deck === null) return <DeckSkeleton />;
 
   const top = deck[i];
   const next = deck[i + 1];
@@ -313,81 +477,97 @@ export default function DatingDiscover() {
     <div className="flex flex-col px-4 pt-[max(1rem,env(safe-area-inset-top))]">
       <header className="flex items-center justify-between pb-3">
         <div className="flex items-center gap-2">
-          <span className="grid size-7 place-items-center rounded-full bg-rose text-white">
+          <span className="grid size-7 place-items-center rounded-full bg-rose text-white" style={{ boxShadow: "var(--shadow-rose)" }}>
             <Heart size={13} fill="currentColor" />
           </span>
           <h1 className="font-display text-2xl font-semibold tracking-tight text-ink">Discover</h1>
         </div>
         {likedMe > 0 ? (
-          <button onClick={() => router.push("/dating/matches")} className="press flex items-center gap-1.5 rounded-full bg-rose-soft px-3 py-1.5 text-[12px] font-bold text-rose">
-            <Heart size={12} fill="currentColor" /> {likedMe} like{likedMe === 1 ? "" : "s"} you
+          <button onClick={() => router.push("/dating/matches")} className="press flex items-center gap-1.5 rounded-full bg-rose-soft px-3 py-1.5 text-[12px] font-semibold text-rose">
+            <Heart size={12} fill="currentColor" />
+            <span><span className="tnum">{likedMe}</span> like{likedMe === 1 ? "" : "s"} you</span>
           </button>
         ) : (
-          <span className="text-[11px] font-medium uppercase tracking-[0.18em] text-ink-faint">people near you</span>
+          <span className="text-[13px] font-medium text-ink-faint">People near you</span>
         )}
       </header>
 
       <div className="relative mx-auto h-[calc(100dvh-16rem)] max-h-[600px] w-full max-w-[400px]">
         {done ? (
-          <div className="absolute inset-0 grid place-items-center rounded-[var(--radius-card)] border border-line bg-surface text-center">
+          <div className="pop-in absolute inset-0 grid place-items-center rounded-[var(--radius-card)] border border-line bg-surface text-center">
             <div className="px-8">
               <span className="mx-auto grid size-14 place-items-center rounded-full bg-rose-soft text-rose">
                 <Sparkles size={26} />
               </span>
               <h2 className="mt-4 font-display text-xl font-semibold text-ink">That is everyone for now</h2>
               <p className="mt-1.5 text-sm text-ink-soft">New people join every day. Check back this evening.</p>
-              <button
-                onClick={() => {
-                  setI(0);
-                  setCards(null);
-                  fetch("/api/dating/discover").then((r) => r.json()).then((d) => setCards(d.cards ?? []));
-                }}
-                className="press mt-5 inline-flex items-center gap-2 rounded-full bg-ink px-5 py-2.5 text-sm font-semibold text-bg"
-              >
-                <RotateCcw size={15} /> Refresh
-              </button>
+              <div className="mt-5 flex items-center justify-center gap-2">
+                {i > 0 && (
+                  <button onClick={rewind} className="press inline-flex items-center gap-2 rounded-full border border-line-strong px-4 py-2.5 text-sm font-semibold text-ember">
+                    <RotateCcw size={15} /> Undo
+                  </button>
+                )}
+                <button
+                  onClick={() => {
+                    setI(0);
+                    exits.current = [];
+                    setCards(null);
+                    fetch("/api/dating/discover").then((r) => r.json()).then((d) => setCards(d.cards ?? [])).catch(() => setCards([]));
+                  }}
+                  className="press inline-flex items-center gap-2 rounded-full bg-ink px-5 py-2.5 text-sm font-semibold text-bg"
+                >
+                  <RotateCcw size={15} /> Refresh
+                </button>
+              </div>
             </div>
           </div>
         ) : (
           <>
             {after && (
-              <div className="absolute inset-0 scale-[0.9] translate-y-3">
-                <CardFace card={after} dim />
-              </div>
+              <motion.div key={`after-${after.id}`} className="pointer-events-none absolute inset-0" style={{ scale: afterScale, y: afterY }}>
+                <CardFace card={after} />
+                <div className="absolute inset-0 rounded-[var(--radius-card)] bg-bg/55" />
+              </motion.div>
             )}
             {next && (
-              <motion.div className="absolute inset-0 translate-y-1.5" style={{ scale: nextScale, opacity: nextOpacity }}>
-                <CardFace card={next} dim />
+              <motion.div key={`next-${next.id}`} className="pointer-events-none absolute inset-0" style={{ scale: nextScale, y: nextY }}>
+                <CardFace card={next} />
+                <motion.div style={{ opacity: nextDim }} className="absolute inset-0 rounded-[var(--radius-card)] bg-bg/45" />
               </motion.div>
             )}
             <motion.div
               key={top.id}
+              data-top-card
               className="absolute inset-0 cursor-grab touch-none active:cursor-grabbing"
               style={{ x, y, rotate }}
-              drag="x"
-              dragSnapToOrigin
-              dragElastic={0.55}
+              drag={flying ? false : "x"}
+              dragMomentum={false}
+              onDragStart={onDragStart}
               onDragEnd={onDragEnd}
-              initial={{ scale: 0.96, y: 8, opacity: 0.5 }}
-              animate={{ scale: 1, y: 0, opacity: 1 }}
-              transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1] }}
             >
               <CardFace card={top} onCta={openAd} onInfo={() => setDetailOpen(true)} />
               {!top.ad && (
                 <>
-                  <motion.div style={{ opacity: likeOp }} className="pointer-events-none absolute inset-0 rounded-[var(--radius-card)] bg-mint/25" />
-                  <motion.div style={{ opacity: nopeOp }} className="pointer-events-none absolute inset-0 rounded-[var(--radius-card)] bg-rose/30" />
+                  {/* tint washes in from the side the card is heading to */}
+                  <motion.div style={{ opacity: likeTint }} className="pointer-events-none absolute inset-0 rounded-[var(--radius-card)] bg-gradient-to-br from-rose/45 via-rose/10 to-transparent" />
+                  <motion.div style={{ opacity: nopeTint }} className="pointer-events-none absolute inset-0 rounded-[var(--radius-card)] bg-gradient-to-bl from-bg/70 via-bg/25 to-transparent" />
                   <motion.div
                     style={{ opacity: likeOp, scale: likeScale }}
-                    className="pointer-events-none absolute left-6 top-8 -rotate-[18deg] rounded-2xl border-4 border-mint px-4 py-1.5 text-3xl font-black uppercase tracking-wider text-mint"
+                    className="pointer-events-none absolute left-6 top-9 -rotate-[14deg] rounded-xl border-[3px] border-rose bg-bg/30 px-3.5 py-1 font-display text-[2rem] font-semibold uppercase tracking-[0.08em] text-rose backdrop-blur-sm"
                   >
                     Like
                   </motion.div>
                   <motion.div
                     style={{ opacity: nopeOp, scale: nopeScale }}
-                    className="pointer-events-none absolute right-6 top-8 rotate-[18deg] rounded-2xl border-4 border-rose px-4 py-1.5 text-3xl font-black uppercase tracking-wider text-rose"
+                    className="pointer-events-none absolute right-6 top-9 rotate-[14deg] rounded-xl border-[3px] border-white/90 bg-bg/30 px-3.5 py-1 font-display text-[2rem] font-semibold uppercase tracking-[0.08em] text-white backdrop-blur-sm"
                   >
                     Nope
+                  </motion.div>
+                  <motion.div
+                    style={{ opacity: superOp }}
+                    className="pointer-events-none absolute inset-x-0 bottom-40 mx-auto w-max -rotate-[6deg] rounded-xl border-[3px] border-ember bg-bg/30 px-3.5 py-1 font-display text-[1.75rem] font-semibold uppercase tracking-[0.08em] text-ember backdrop-blur-sm"
+                  >
+                    Super like
                   </motion.div>
                 </>
               )}
@@ -399,16 +579,11 @@ export default function DatingDiscover() {
       {!done && (
         <div className="flex items-center justify-center gap-5 py-5">
           <motion.button
-            onClick={() => {
-              if (i > 0) {
-                x.set(0);
-                setI((v) => v - 1);
-              }
-            }}
+            onClick={rewind}
             disabled={i === 0}
-            whileTap={{ scale: 0.82 }}
-            transition={{ type: "spring", stiffness: 500, damping: 18 }}
-            className="grid size-[46px] place-items-center rounded-full border border-line-strong bg-surface text-ember disabled:opacity-30"
+            whileTap={i === 0 ? undefined : { scale: 0.86, rotate: -40 }}
+            transition={BTN_SPRING}
+            className="grid size-[46px] place-items-center rounded-full border border-line-strong bg-surface text-ember transition-opacity disabled:opacity-30"
             style={{ boxShadow: "var(--shadow-pop)" }}
             aria-label="Rewind"
           >
@@ -416,8 +591,8 @@ export default function DatingDiscover() {
           </motion.button>
           <motion.button
             onClick={() => fling(top, "pass")}
-            whileTap={{ scale: 0.82 }}
-            transition={{ type: "spring", stiffness: 500, damping: 18 }}
+            whileTap={{ scale: 0.86 }}
+            transition={BTN_SPRING}
             className="grid size-[58px] place-items-center rounded-full border border-line-strong bg-surface text-ink-soft"
             style={{ boxShadow: "var(--shadow-pop)" }}
             aria-label="Pass"
@@ -425,24 +600,26 @@ export default function DatingDiscover() {
             <X size={26} strokeWidth={2.5} />
           </motion.button>
           <motion.button
-            onClick={() => fling(top, "like")}
-            whileTap={{ scale: 0.82 }}
-            transition={{ type: "spring", stiffness: 500, damping: 18 }}
-            className="grid size-[72px] place-items-center rounded-full bg-rose text-white"
+            onClick={() => tapLike(top, "like")}
+            whileTap={{ scale: 0.86 }}
+            transition={BTN_SPRING}
+            className="relative grid size-[72px] place-items-center rounded-full bg-rose text-white"
             style={{ boxShadow: "var(--shadow-rose)" }}
             aria-label="Like"
           >
             <Heart size={32} fill="currentColor" />
+            {burst?.kind === "like" && !reduce && <LikeBurst key={burst.k} color="#fff" />}
           </motion.button>
           <motion.button
-            onClick={() => superFling(top)}
-            whileTap={{ scale: 0.82 }}
-            transition={{ type: "spring", stiffness: 500, damping: 18 }}
-            className="grid size-[46px] place-items-center rounded-full border border-line-strong bg-surface text-ember"
+            onClick={() => tapLike(top, "super")}
+            whileTap={{ scale: 0.86 }}
+            transition={BTN_SPRING}
+            className="relative grid size-[46px] place-items-center rounded-full border border-line-strong bg-surface text-ember"
             style={{ boxShadow: "var(--shadow-pop)" }}
             aria-label="Super like"
           >
             <Star size={20} fill="currentColor" />
+            {burst?.kind === "super" && !reduce && <LikeBurst key={burst.k} color="var(--ember)" />}
           </motion.button>
         </div>
       )}
@@ -461,60 +638,93 @@ export default function DatingDiscover() {
       <AnimatePresence>
         {match && (
           <motion.div
+            key="match"
+            role="dialog"
+            aria-modal="true"
+            aria-label={`It is a match with ${match.name}`}
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="fixed inset-0 z-50 mx-auto flex max-w-[440px] flex-col items-center justify-center bg-bg/92 px-8 backdrop-blur-md"
+            exit={{ opacity: 0, transition: { duration: 0.18 } }}
+            transition={{ duration: 0.25 }}
+            onClick={() => setMatch(null)}
+            className="fixed inset-0 z-50 mx-auto flex max-w-[440px] flex-col items-center justify-center overflow-hidden bg-bg/92 px-8 backdrop-blur-md"
           >
+            {/* rose bloom behind the pair */}
             <motion.div
-              initial={{ scale: 0.8, opacity: 0, y: 16 }}
-              animate={{ scale: 1, opacity: 1, y: 0 }}
-              transition={{ duration: 0.5, ease: [0.34, 1.56, 0.64, 1] }}
-              className="flex flex-col items-center text-center"
-            >
-              <p className="text-[12px] font-bold uppercase tracking-[0.3em] text-rose">It is a match</p>
-              <h2 className="mt-2 font-display text-4xl font-light italic text-ink">You and {match.name}</h2>
-              <div className="relative mt-7 h-28">
-                <img src={match.photo} alt="" className="absolute -left-12 size-24 rounded-full border-4 border-bg object-cover" />
-                <img src={myPhoto} alt="" className="absolute -right-12 size-24 rounded-full border-4 border-bg object-cover" />
-                <span className="absolute left-1/2 top-1/2 grid size-12 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-rose text-white" style={{ boxShadow: "var(--shadow-rose)" }}>
-                  <Heart size={22} fill="currentColor" />
-                </span>
-              </div>
-              <button
-                onClick={() => openMatchChat(match.id)}
-                className="press mt-9 w-full rounded-full bg-rose py-3.5 text-center font-semibold text-white"
-                style={{ boxShadow: "var(--shadow-rose)" }}
-              >
-                Send a message
-              </button>
-              <button onClick={() => setMatch(null)} className="mt-3 text-sm font-medium text-ink-soft">
-                Keep swiping
-              </button>
-
-              {ad && (
-                <button
-                  onClick={async () => {
-                    let href = ad.ctaHref || "/";
-                    try {
-                      const r = await fetch(`/api/ads/${ad.id}/click`, { method: "POST" });
-                      const d = await r.json();
-                      href = d.ctaHref || href;
-                    } catch {}
-                    if (/^https?:\/\//.test(href)) window.open(href, "_blank");
-                    else router.push(href);
-                  }}
-                  className="press mt-7 flex w-full items-center gap-2.5 rounded-2xl border border-rose/30 bg-rose-soft p-2.5 text-left"
+              aria-hidden
+              initial={{ opacity: 0, scale: 0.7 }}
+              animate={{ opacity: 1, scale: 1 }}
+              transition={{ duration: 0.9, ease: [0.16, 1, 0.3, 1], delay: 0.15 }}
+              className="pointer-events-none absolute left-1/2 top-1/2 size-[520px] -translate-x-1/2 -translate-y-[62%] rounded-full"
+              style={{ background: "radial-gradient(circle, rgba(255,71,111,0.34) 0%, rgba(255,178,122,0.10) 38%, transparent 66%)" }}
+            />
+            <div onClick={(e) => e.stopPropagation()} className="relative flex w-full flex-col items-center text-center">
+              <div className="relative h-32 w-full">
+                <motion.img
+                  src={match.photo}
+                  alt=""
+                  initial={reduce ? { opacity: 0 } : { opacity: 0, x: -150, rotate: -24 }}
+                  animate={{ opacity: 1, x: -46, rotate: -8 }}
+                  transition={{ type: "spring", stiffness: 220, damping: 18, delay: 0.05 }}
+                  className="absolute left-1/2 top-0 -ml-14 size-28 rounded-[2rem] border-4 border-bg object-cover"
+                  style={{ boxShadow: "var(--shadow-rose)" }}
+                />
+                {myPhoto ? (
+                  <motion.img
+                    src={myPhoto}
+                    alt=""
+                    initial={reduce ? { opacity: 0 } : { opacity: 0, x: 150, rotate: 24 }}
+                    animate={{ opacity: 1, x: 46, rotate: 8 }}
+                    transition={{ type: "spring", stiffness: 220, damping: 18, delay: 0.05 }}
+                    className="absolute left-1/2 top-0 -ml-14 size-28 rounded-[2rem] border-4 border-bg object-cover"
+                    style={{ boxShadow: "var(--shadow-pop)" }}
+                  />
+                ) : null}
+                <motion.span
+                  initial={{ opacity: 0, scale: reduce ? 1 : 0.5 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  transition={{ type: "spring", stiffness: 500, damping: 15, delay: 0.32 }}
+                  className="absolute left-1/2 top-[5.25rem] -ml-6 grid size-12 place-items-center rounded-full border-4 border-bg bg-rose text-white"
+                  style={{ boxShadow: "var(--shadow-rose)" }}
                 >
-                  <img src={ad.cover} alt="" className="size-10 shrink-0 rounded-xl object-cover" />
-                  <div className="min-w-0 flex-1">
-                    <p className="text-[10px] font-bold uppercase tracking-wide text-rose">Celebrate the match</p>
-                    <p className="truncate text-[13px] font-semibold text-ink">{ad.headline}</p>
-                  </div>
-                  <span className="shrink-0 rounded-full bg-rose px-3 py-1.5 text-[12px] font-bold text-white">{ad.ctaLabel}</span>
+                  <Heart size={20} fill="currentColor" />
+                </motion.span>
+              </div>
+
+              <motion.div
+                initial={{ opacity: 0, y: reduce ? 0 : 14 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1], delay: 0.35 }}
+                className="mt-8 flex w-full flex-col items-center"
+              >
+                <p className="text-[13px] font-semibold text-rose">It is a match</p>
+                <h2 className="mt-2 font-display text-4xl font-light italic leading-tight text-ink">You and {match.name}</h2>
+                <button
+                  onClick={() => openMatchChat(match.id)}
+                  className="press mt-8 w-full rounded-full bg-rose py-3.5 text-center font-semibold text-white"
+                  style={{ boxShadow: "var(--shadow-rose)" }}
+                >
+                  Send a message
                 </button>
-              )}
-            </motion.div>
+                <button onClick={() => setMatch(null)} className="press mt-2 px-4 py-2 text-sm font-medium text-ink-soft">
+                  Keep swiping
+                </button>
+
+                {ad && (
+                  <button
+                    onClick={() => openAd(ad)}
+                    className="press mt-6 flex w-full items-center gap-2.5 rounded-2xl border border-rose/30 bg-rose-soft p-2.5 text-left"
+                  >
+                    <img src={ad.cover} alt="" className="size-10 shrink-0 rounded-xl object-cover" />
+                    <div className="min-w-0 flex-1">
+                      <p className="text-[11px] font-semibold text-rose">Celebrate the match</p>
+                      <p className="truncate text-[13px] font-semibold text-ink">{ad.headline}</p>
+                    </div>
+                    <span className="shrink-0 rounded-full bg-rose px-3 py-1.5 text-[12px] font-semibold text-white">{ad.ctaLabel}</span>
+                  </button>
+                )}
+              </motion.div>
+            </div>
           </motion.div>
         )}
       </AnimatePresence>

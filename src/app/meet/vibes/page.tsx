@@ -2,10 +2,10 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { motion } from "framer-motion";
-import { Loader2, Mountain, Coffee, Trophy, Sparkles, Gamepad2, Dumbbell, BookOpen, Bike, Footprints, Music, Users, ChevronRight } from "lucide-react";
+import { Mountain, Coffee, Trophy, Sparkles, Gamepad2, Dumbbell, BookOpen, Bike, Footprints, Music, Users, ChevronRight } from "lucide-react";
 import { SponsoredVibe } from "@/components/SponsoredVibe";
 import { portraitFor } from "@/lib/photos";
+import { Skeleton, ListSkeleton } from "@/components/Skeleton";
 
 type Vibe = { id: string; title: string; topic: string; neighborhood: string; live: number };
 
@@ -38,11 +38,17 @@ export default function Vibes() {
 
   if (!vibes) {
     return (
-      <div className="grid h-[70dvh] place-items-center">
-        <Loader2 className="animate-spin text-mint" />
+      <div className="pt-4">
+        <div className="space-y-2.5 px-4">
+          <Skeleton className="h-9 w-1/2" />
+          <Skeleton className="h-4 w-full" />
+          <Skeleton className="mt-4 h-[102px] w-full rounded-3xl" />
+        </div>
+        <ListSkeleton count={4} />
       </div>
     );
   }
+
 
   return (
     <div className="px-4 pt-4">
@@ -51,23 +57,22 @@ export default function Vibes() {
       <div className="mt-4" />
       <SponsoredVibe />
 
-      <div className="mt-5 space-y-3">
+      <div className="stagger mt-5 space-y-3">
         {vibes.map((v, idx) => {
           const Icon = topicIcon(v);
           const hot = v.live >= 15;
           const seats = Math.min(3, v.live);
           return (
-            <motion.button
+            <button
               key={v.id}
               onClick={() => router.push(`/vibe/${v.id}`)}
-              initial={{ opacity: 0, y: 14 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.45, delay: Math.min(idx * 0.05, 0.4), ease: [0.16, 1, 0.3, 1] }}
-              className="press flex w-full items-center gap-3 rounded-3xl border border-line bg-surface p-3.5 text-left"
+              className="press lift group flex w-full items-center gap-3 rounded-3xl border border-line bg-surface p-3.5 text-left"
               style={{ boxShadow: "var(--shadow-card)" }}
             >
-              <span className={`grid size-12 shrink-0 place-items-center rounded-2xl ${hot ? "bg-mint text-white" : "bg-mint-soft text-mint-deep"}`}>
-                <Icon size={22} />
+              <span className="relative shrink-0">
+                <span className={`relative grid size-12 place-items-center rounded-2xl ${hot ? "bg-mint text-white" : "bg-mint-soft text-mint-deep"}`}>
+                  <Icon size={22} />
+                </span>
               </span>
               <div className="min-w-0 flex-1">
                 <h3 className="truncate font-display text-base font-semibold text-ink">{v.title}</h3>
@@ -76,13 +81,19 @@ export default function Vibes() {
                   {seats > 0 && (
                     <div className="flex -space-x-2">
                       {Array.from({ length: seats }, (_, k) => (
-                        <img key={k} src={portraitFor(`${v.id}-s${k}`)} alt="" className="size-5 rounded-full border-2 border-surface object-cover" />
+                        <img
+                          key={k}
+                          src={portraitFor(`${v.id}-s${k}`)}
+                          alt=""
+                          className="pop-in size-5 rounded-full border-2 border-surface object-cover"
+                          style={{ animationDelay: `${120 + k * 70}ms` }}
+                        />
                       ))}
                     </div>
                   )}
-                  <span className="inline-flex items-center gap-1 text-[11px] font-bold text-mint-deep">
+                  <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-mint-deep">
                     <span className="relative flex size-1.5">
-                      <span className="absolute inline-flex size-full animate-ping rounded-full bg-mint-deep opacity-75" />
+                      <span className="pulse-ring absolute inline-flex size-full rounded-full bg-mint-deep" />
                       <span className="relative inline-flex size-1.5 rounded-full bg-mint-deep" />
                     </span>
                     <span className="tnum">{v.live}</span> live
@@ -90,8 +101,8 @@ export default function Vibes() {
                   {v.neighborhood && <span className="truncate text-[11px] text-ink-faint">· {v.neighborhood}</span>}
                 </div>
               </div>
-              <ChevronRight size={18} className="shrink-0 text-ink-faint" />
-            </motion.button>
+              <ChevronRight size={18} className="shrink-0 text-ink-faint transition-transform duration-200 group-hover:translate-x-0.5" />
+            </button>
           );
         })}
       </div>

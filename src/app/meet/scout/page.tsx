@@ -2,8 +2,8 @@
 
 import { useEffect, useState, useCallback } from "react";
 import { useRouter } from "next/navigation";
-import { motion } from "framer-motion";
-import { Sparkles, Loader2, Users, CalendarDays, UsersRound, Radio, MapPin, ArrowLeft } from "lucide-react";
+import { Sparkles, Users, CalendarDays, UsersRound, Radio, ArrowLeft, ChevronRight } from "lucide-react";
+import { ListSkeleton } from "@/components/Skeleton";
 
 type Intent = "people" | "plans" | "groups" | "vibes";
 const INTENTS: { key: Intent; label: string; Icon: typeof Users; endpoint: string; field: string }[] = [
@@ -20,7 +20,6 @@ export default function Scout() {
 
   const run = useCallback((i: Intent) => {
     const cfg = INTENTS.find((x) => x.key === i)!;
-    setItems(null);
     fetch(cfg.endpoint).then((r) => r.json()).then((d) => setItems(d[cfg.field] ?? [])).catch(() => setItems([]));
   }, []);
 
@@ -39,15 +38,20 @@ export default function Scout() {
         </div>
       </div>
 
-      <div className="no-bar mt-4 flex gap-2 overflow-x-auto pb-1">
+      <div className="no-bar -mx-4 mt-4 flex gap-2 overflow-x-auto px-4 pb-1">
         {INTENTS.map((it) => {
           const active = intent === it.key;
           return (
             <button
               key={it.key}
-              onClick={() => setIntent(it.key)}
-              className={`press flex shrink-0 items-center gap-1.5 rounded-full border px-3.5 py-2 text-[13px] font-bold transition-colors ${
-                active ? "border-mint bg-mint text-white" : "border-line-strong text-ink-soft"
+              onClick={() => {
+                if (active) return;
+                setItems(null);
+                setIntent(it.key);
+              }}
+              aria-pressed={active}
+              className={`press flex shrink-0 items-center gap-1.5 rounded-full border px-3.5 py-2 text-[13px] font-semibold transition-colors duration-200 ${
+                active ? "border-mint bg-mint text-white" : "border-line-strong bg-surface text-ink-soft"
               }`}
             >
               <it.Icon size={15} /> {it.label}
@@ -58,11 +62,11 @@ export default function Scout() {
 
       <div className="mt-4">
         {items === null ? (
-          <div className="grid place-items-center py-12"><Loader2 className="animate-spin text-mint" /></div>
+          <div className="-mx-4 -mt-4"><ListSkeleton count={5} /></div>
         ) : items.length === 0 ? (
           <p className="py-12 text-center text-sm text-ink-soft">Nothing found right now.</p>
         ) : (
-          <div className="space-y-2.5">
+          <div key={intent} className="stagger space-y-2.5">
             {intent === "people" && (items as { id: string; name: string; age: number; neighborhood: string; photo: string; shared: string[] }[]).map((p) => (
               <div key={p.id} className="flex items-center gap-3 rounded-2xl border border-line bg-surface p-2.5" style={{ boxShadow: "var(--shadow-card)" }}>
                 <img src={p.photo} alt="" className="size-12 rounded-full object-cover" />
@@ -73,31 +77,38 @@ export default function Scout() {
               </div>
             ))}
             {intent === "plans" && (items as { id: string; title: string; category: string; when: string; spotsLeft: number }[]).map((p) => (
-              <button key={p.id} onClick={() => router.push(`/meet/plans/${p.id}`)} className="press flex w-full items-center justify-between rounded-2xl border border-line bg-surface p-3 text-left" style={{ boxShadow: "var(--shadow-card)" }}>
+              <button key={p.id} onClick={() => router.push(`/meet/plans/${p.id}`)} className="press lift flex w-full items-center justify-between rounded-2xl border border-line bg-surface p-3 text-left" style={{ boxShadow: "var(--shadow-card)" }}>
                 <div className="min-w-0">
                   <p className="truncate font-display text-[15px] font-semibold text-ink">{p.title}</p>
                   <p className="text-[12px] text-ink-soft">{p.category} · {p.when}</p>
                 </div>
-                <span className="tnum shrink-0 text-[12px] font-bold text-mint-deep">{p.spotsLeft} left</span>
+                <span className="tnum shrink-0 text-[12px] font-semibold text-mint-deep">{p.spotsLeft} left</span>
               </button>
             ))}
             {intent === "groups" && (items as { id: string; name: string; category: string; memberCount: number }[]).map((g) => (
-              <button key={g.id} onClick={() => router.push(`/meet/groups/${g.id}`)} className="press flex w-full items-center gap-3 rounded-2xl border border-line bg-surface p-3 text-left" style={{ boxShadow: "var(--shadow-card)" }}>
+              <button key={g.id} onClick={() => router.push(`/meet/groups/${g.id}`)} className="press lift flex w-full items-center gap-3 rounded-2xl border border-line bg-surface p-3 text-left" style={{ boxShadow: "var(--shadow-card)" }}>
                 <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-mint-soft text-mint-deep"><UsersRound size={18} /></span>
                 <div className="min-w-0 flex-1">
                   <p className="truncate font-display text-[15px] font-semibold text-ink">{g.name}</p>
-                  <p className="text-[12px] text-ink-soft">{g.category} · {g.memberCount} members</p>
+                  <p className="text-[12px] text-ink-soft">{g.category} · <span className="tnum">{g.memberCount}</span> members</p>
                 </div>
+                <ChevronRight size={16} className="shrink-0 text-ink-faint" />
               </button>
             ))}
             {intent === "vibes" && (items as { id: string; title: string; topic: string; live: number }[]).map((v) => (
-              <button key={v.id} onClick={() => router.push(`/vibe/${v.id}`)} className="press flex w-full items-center gap-3 rounded-2xl border border-line bg-surface p-3 text-left" style={{ boxShadow: "var(--shadow-card)" }}>
+              <button key={v.id} onClick={() => router.push(`/vibe/${v.id}`)} className="press lift flex w-full items-center gap-3 rounded-2xl border border-line bg-surface p-3 text-left" style={{ boxShadow: "var(--shadow-card)" }}>
                 <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-mint-soft text-mint-deep"><Radio size={18} /></span>
                 <div className="min-w-0 flex-1">
                   <p className="truncate font-display text-[15px] font-semibold text-ink">{v.title}</p>
                   <p className="truncate text-[12px] text-ink-soft">{v.topic}</p>
                 </div>
-                <span className="tnum shrink-0 text-[12px] font-bold text-mint-deep">{v.live} live</span>
+                <span className="inline-flex shrink-0 items-center gap-1.5 text-[12px] font-semibold text-mint-deep">
+                  <span className="relative flex size-1.5">
+                    <span className="pulse-ring absolute inline-flex size-full rounded-full bg-mint-deep" />
+                    <span className="relative inline-flex size-1.5 rounded-full bg-mint-deep" />
+                  </span>
+                  <span className="tnum">{v.live}</span> live
+                </span>
               </button>
             ))}
           </div>

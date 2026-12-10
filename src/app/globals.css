@@ -179,7 +179,7 @@ h1, h2, h3, .font-display {
   to { opacity: 1; transform: translateY(0); }
 }
 .rise {
-  animation: rise 0.6s var(--ease-out) both;
+  animation: rise 0.6s var(--ease-out) backwards;
 }
 
 @keyframes float-soft {
@@ -201,7 +201,7 @@ h1, h2, h3, .font-display {
 
 /* list stagger: put .stagger on a list container; children rise in sequence */
 .stagger > * {
-  animation: rise 0.55s var(--ease-out) both;
+  animation: rise 0.55s var(--ease-out) backwards;
 }
 .stagger > *:nth-child(1) { animation-delay: 0ms; }
 .stagger > *:nth-child(2) { animation-delay: 45ms; }
@@ -225,21 +225,23 @@ h1, h2, h3, .font-display {
 /* gentle lift for tappable cards on pointer devices */
 @media (hover: hover) and (pointer: fine) {
   .lift {
-    transition: transform 0.25s var(--ease-out), box-shadow 0.25s var(--ease-out);
+    transition: transform 0.12s var(--ease-out), box-shadow 0.25s var(--ease-out);
   }
   .lift:hover {
     transform: translateY(-2px);
   }
+  .lift:hover:active {
+    transform: translateY(-2px) scale(0.97);
+  }
 }
 
-.float-soft { animation: float-soft 4s ease-in-out infinite; }
 .pulse-ring { animation: pulse-ring 1.8s var(--ease-out) infinite; }
 
 @keyframes pop-in {
   0% { opacity: 0; transform: scale(0.9); }
   100% { opacity: 1; transform: scale(1); }
 }
-.pop-in { animation: pop-in 0.45s var(--ease-spring) both; }
+.pop-in { animation: pop-in 0.35s var(--ease-out) backwards; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {

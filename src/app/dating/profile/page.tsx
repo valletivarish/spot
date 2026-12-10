@@ -1,7 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { motion, useReducedMotion } from "framer-motion";
 import { Loader2, BadgeCheck, MapPin, Check, Pencil } from "lucide-react";
+import { Skeleton } from "@/components/Skeleton";
 
 type Profile = {
   name: string;
@@ -26,6 +28,7 @@ export default function DatingProfile() {
   const [editing, setEditing] = useState(false);
   const [bio, setBio] = useState("");
   const [saving, setSaving] = useState(false);
+  const reduce = useReducedMotion();
 
   useEffect(() => {
     fetch("/api/me/profile")
@@ -52,8 +55,22 @@ export default function DatingProfile() {
 
   if (!p) {
     return (
-      <div className="grid h-[80dvh] place-items-center">
-        <Loader2 className="animate-spin text-rose" />
+      <div role="status" aria-label="Loading your profile">
+        <div className="relative h-[58dvh] w-full">
+          <Skeleton className="absolute inset-0 rounded-none!" />
+          <div className="absolute inset-x-0 bottom-0 space-y-2.5 p-5">
+            <Skeleton className="h-9 w-1/2 bg-surface!" />
+            <Skeleton className="h-3.5 w-2/5 bg-surface!" />
+          </div>
+        </div>
+        <div className="space-y-5 px-4 py-5">
+          {[28, 20].map((h) => (
+            <div key={h} className="space-y-3 rounded-3xl border border-line bg-surface p-4">
+              <Skeleton className="h-3 w-24" />
+              <Skeleton className={`w-full ${h === 28 ? "h-12" : "h-10 rounded-full!"}`} />
+            </div>
+          ))}
+        </div>
       </div>
     );
   }
@@ -61,13 +78,22 @@ export default function DatingProfile() {
   return (
     <div>
       <div className="relative h-[58dvh] w-full overflow-hidden">
-        <img src={p.photo} alt={p.name} className="h-full w-full object-cover" />
+        <motion.img
+          src={p.photo}
+          alt={p.name}
+          initial={reduce ? false : { scale: 1.06 }}
+          animate={{ scale: 1 }}
+          transition={{ duration: 1.1, ease: [0.16, 1, 0.3, 1] }}
+          className="h-full w-full object-cover"
+        />
         <div className="photo-scrim absolute inset-0" />
-        <div className="absolute inset-x-0 bottom-0 p-5">
+        {/* melt the hero into the page instead of ending on a hard edge */}
+        <div className="absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-bg to-transparent" />
+        <div className="rise absolute inset-x-0 bottom-0 p-5">
           <div className="flex items-end gap-2">
             <h1 className="font-display text-4xl font-normal leading-none text-white">{p.name}</h1>
             <span className="tnum pb-1 text-2xl font-light text-white/90">{p.age}</span>
-            {p.verified && <BadgeCheck size={22} className="mb-1 text-rose" fill="currentColor" />}
+            {p.verified && <BadgeCheck size={22} className="mb-1 shrink-0 text-white" fill="var(--rose)" aria-label="Verified" />}
           </div>
           <p className="mt-2 flex items-center gap-1.5 text-sm text-white/85">
             <MapPin size={14} className="text-rose" /> {p.neighborhood}
@@ -76,17 +102,18 @@ export default function DatingProfile() {
         </div>
       </div>
 
-      <div className="space-y-5 px-4 py-5">
+      <div className="stagger space-y-5 px-4 py-5">
         <section className="rounded-3xl border border-line bg-surface p-4">
           <div className="flex items-center justify-between">
-            <h2 className="text-[11px] font-bold uppercase tracking-[0.18em] text-ink-faint">About you</h2>
-            <button onClick={() => setEditing((v) => !v)} className="flex items-center gap-1 text-xs font-semibold text-rose">
+            <h2 className="text-[13px] font-semibold text-ink-faint">About you</h2>
+            <button onClick={() => setEditing((v) => !v)} className="press -my-1.5 -mr-2 flex items-center gap-1 rounded-full px-2 py-1.5 text-xs font-semibold text-rose">
               <Pencil size={13} /> {editing ? "Done" : "Edit"}
             </button>
           </div>
           {editing ? (
-            <div className="mt-3">
+            <div className="pop-in mt-3">
               <textarea
+                autoFocus
                 value={bio}
                 onChange={(e) => setBio(e.target.value)}
                 rows={3}
@@ -103,7 +130,7 @@ export default function DatingProfile() {
                 disabled={saving}
                 className="press mt-2 inline-flex items-center gap-1.5 rounded-full bg-rose px-4 py-2 text-sm font-semibold text-white disabled:opacity-60"
               >
-                <Check size={15} /> Save
+                {saving ? <Loader2 size={15} className="animate-spin" /> : <Check size={15} />} Save
               </button>
             </div>
           ) : (
@@ -114,7 +141,7 @@ export default function DatingProfile() {
         </section>
 
         <section className="rounded-3xl border border-line bg-surface p-4">
-          <h2 className="text-[11px] font-bold uppercase tracking-[0.18em] text-ink-faint">Show me</h2>
+          <h2 className="text-[13px] font-semibold text-ink-faint">Show me</h2>
           <div className="mt-3 flex gap-2">
             {SEEKING.map((s) => {
               const active = p.seeking === s.key;
@@ -125,11 +152,21 @@ export default function DatingProfile() {
                     setP({ ...p, seeking: s.key });
                     patch({ seeking: s.key });
                   }}
-                  className={`press flex-1 rounded-full border py-2.5 text-sm font-semibold transition-colors ${
-                    active ? "border-rose bg-rose text-white" : "border-line-strong text-ink-soft"
+                  aria-pressed={active}
+                  className={`press relative flex-1 rounded-full border py-2.5 text-sm font-semibold transition-colors duration-200 ${
+                    active ? "border-transparent text-white" : "border-line-strong text-ink-soft"
                   }`}
                 >
-                  {s.label}
+                  {/* the rose pill slides between options instead of blinking */}
+                  {active && (
+                    <motion.span
+                      layoutId="seeking-pill"
+                      transition={reduce ? { duration: 0 } : { type: "spring", stiffness: 500, damping: 38 }}
+                      className="absolute inset-0 rounded-full bg-rose"
+                      style={{ boxShadow: "var(--shadow-rose)" }}
+                    />
+                  )}
+                  <span className="relative">{s.label}</span>
                 </button>
               );
             })}
@@ -138,7 +175,7 @@ export default function DatingProfile() {
 
         {p.interests.length > 0 && (
           <section className="rounded-3xl border border-line bg-surface p-4">
-            <h2 className="text-[11px] font-bold uppercase tracking-[0.18em] text-ink-faint">Interests</h2>
+            <h2 className="text-[13px] font-semibold text-ink-faint">Interests</h2>
             <div className="mt-3 flex flex-wrap gap-2">
               {p.interests.map((t) => (
                 <span key={t} className="rounded-full bg-rose-soft px-3 py-1.5 text-[13px] font-semibold text-rose">

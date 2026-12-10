@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
-import { motion } from "framer-motion";
+import { motion, useReducedMotion, type Variants } from "framer-motion";
 import { Heart, Users, ArrowUpRight } from "lucide-react";
 
 const SIDES = [
@@ -28,9 +28,20 @@ const SIDES = [
   },
 ] as const;
 
+const EASE = [0.16, 1, 0.3, 1] as const;
+// one timeline for the whole reveal: header, headline words, line, doors, footer (~560ms of starts)
+const rise: Variants = {
+  hidden: { opacity: 0, y: 14 },
+  show: (d: number) => ({ opacity: 1, y: 0, transition: { duration: 0.55, delay: d, ease: EASE } }),
+};
+const HEADLINE = ["Two", "sides", "of", "\n", "your", "city."];
+
 export default function Entry() {
   const router = useRouter();
   const [city, setCity] = useState("");
+  const [chosen, setChosen] = useState<string | null>(null);
+  const reduce = useReducedMotion();
+  const v = reduce ? { hidden: { opacity: 0 }, show: { opacity: 1, transition: { duration: 0.2 } } } : rise;
 
   useEffect(() => {
     fetch("/api/me/profile")
@@ -46,6 +57,7 @@ export default function Entry() {
   }, [router]);
 
   async function choose(mode: string, href: string) {
+    setChosen(mode);
     try {
       await fetch("/api/me/mode", {
         method: "POST",
@@ -61,9 +73,10 @@ export default function Entry() {
   return (
     <main className="relative z-10 flex min-h-dvh flex-col px-5 pb-7 pt-[max(1.5rem,env(safe-area-inset-top))]">
       <motion.header
-        initial={{ opacity: 0, y: -8 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.6, ease: [0.16, 1, 0.3, 1] }}
+        variants={v}
+        initial="hidden"
+        animate="show"
+        custom={0}
         className="flex items-center justify-between"
       >
         <div className="flex items-center gap-2">
@@ -74,23 +87,32 @@ export default function Entry() {
           </span>
           <span className="font-display text-xl font-semibold tracking-tight text-ink">Spot</span>
         </div>
-        {city && <span className="text-[11px] font-medium uppercase tracking-[0.22em] text-ink-faint">{city}</span>}
+        {city && <motion.span initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.3 }} className="text-[13px] font-medium text-ink-faint">{city}</motion.span>}
       </motion.header>
 
-      <motion.h1
-        initial={{ opacity: 0, y: 10 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.7, delay: 0.08, ease: [0.16, 1, 0.3, 1] }}
-        className="mt-7 max-w-[18ch] font-display text-[2.6rem] font-light leading-[1.02] tracking-tight text-ink text-balance"
-      >
-        Two sides of
-        <br />
-        your <span className="italic text-rose">city</span>.
-      </motion.h1>
+      <h1 className="mt-8 max-w-[18ch] font-display text-[2.6rem] font-light leading-[1.02] tracking-tight text-ink">
+        {HEADLINE.map((w, i) =>
+          w === "\n" ? (
+            <br key={i} />
+          ) : (
+            <motion.span
+              key={i}
+              variants={v}
+              initial="hidden"
+              animate="show"
+              custom={0.06 + i * 0.04}
+              className={`mr-[0.22em] inline-block ${w === "city." ? "italic text-rose" : ""}`}
+            >
+              {w === "city." ? <>city<span className="not-italic text-ink">.</span></> : w}
+            </motion.span>
+          ),
+        )}
+      </h1>
       <motion.p
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        transition={{ duration: 0.7, delay: 0.2 }}
+        variants={v}
+        initial="hidden"
+        animate="show"
+        custom={0.24}
         className="mt-3 max-w-[30ch] text-[15px] leading-relaxed text-ink-soft"
       >
         Pick where you are tonight. You can switch any time.
@@ -103,17 +125,20 @@ export default function Entry() {
             <motion.button
               key={s.mode}
               onClick={() => choose(s.mode, s.href)}
-              initial={{ opacity: 0, y: 22 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.7, delay: 0.28 + i * 0.12, ease: [0.16, 1, 0.3, 1] }}
-              whileTap={{ scale: 0.985 }}
-              className="group relative flex-1 overflow-hidden rounded-[var(--radius-card)] text-left"
-              style={{ boxShadow: "var(--shadow-card)" }}
+              disabled={chosen !== null}
+              variants={v}
+              initial="hidden"
+              animate={chosen && chosen !== s.mode ? { opacity: 0.35, scale: 0.97, transition: { duration: 0.3, ease: EASE } } : "show"}
+              custom={0.3 + i * 0.09}
+              whileHover={reduce ? undefined : { y: -4, transition: { duration: 0.3, ease: EASE } }}
+              whileTap={reduce ? undefined : { scale: 0.975, transition: { duration: 0.12 } }}
+              className="group relative flex-1 overflow-hidden rounded-[var(--radius-card)] text-left outline-none transition-shadow duration-300 focus-visible:ring-2 focus-visible:ring-ink/60"
+              style={{ boxShadow: chosen === s.mode ? (isRose ? "var(--shadow-rose)" : "var(--shadow-mint)") : "var(--shadow-card)" }}
             >
               <img
                 src={s.photo}
                 alt=""
-                className="absolute inset-0 h-full w-full object-cover transition-transform duration-700 ease-out group-active:scale-105"
+                className="absolute inset-0 h-full w-full object-cover transition-transform duration-700 ease-[var(--ease-out)] group-hover:scale-[1.04] group-active:scale-105"
               />
               <div className="photo-scrim absolute inset-0" />
               <div
@@ -127,16 +152,16 @@ export default function Entry() {
 
               <div className="relative flex h-full flex-col justify-end p-5">
                 <span
-                  className="inline-flex w-fit items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-bold uppercase tracking-[0.18em] text-white backdrop-blur"
+                  className="inline-flex w-fit items-center gap-1.5 rounded-full px-3 py-1 text-[12px] font-semibold text-white backdrop-blur"
                   style={{ background: isRose ? "rgba(255,71,111,0.85)" : "rgba(31,182,115,0.85)" }}
                 >
                   <s.Icon size={12} strokeWidth={2.5} />
                   {s.kicker}
                 </span>
-                <h2 className="mt-3 font-display text-[2rem] font-normal leading-none text-white">{s.title}</h2>
+                <h2 className="mt-3 font-display text-[2rem] font-normal leading-none text-white [text-shadow:0_1px_14px_rgba(0,0,0,0.35)]">{s.title}</h2>
                 <p className="mt-2 max-w-[26ch] text-[13.5px] leading-snug text-white/85">{s.line}</p>
 
-                <span className="absolute right-5 top-5 grid size-11 place-items-center rounded-full bg-white/15 text-white backdrop-blur transition-colors group-active:bg-white/25">
+                <span className="absolute right-5 top-5 grid size-11 place-items-center rounded-full bg-black/25 text-white ring-1 ring-inset ring-white/25 backdrop-blur-md transition-[transform,background-color] duration-300 ease-[var(--ease-out)] group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:bg-white/25 group-active:bg-white/30">
                   <ArrowUpRight size={20} />
                 </span>
               </div>
@@ -146,9 +171,10 @@ export default function Entry() {
       </div>
 
       <motion.p
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        transition={{ duration: 0.7, delay: 0.6 }}
+        variants={v}
+        initial="hidden"
+        animate="show"
+        custom={0.5}
         className="mt-5 text-center text-[12px] text-ink-faint"
       >
         Same account. Same city. Two ways to show up.

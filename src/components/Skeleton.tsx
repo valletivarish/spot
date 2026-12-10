@@ -3,7 +3,7 @@
 // <Skeleton className="h-4 w-1/2" /> for one-off shapes.
 
 export function Skeleton({ className = "" }: { className?: string }) {
-  return <div aria-hidden className={`skeleton rounded-xl ${className}`} />;
+  return <div aria-hidden className={`skeleton ${/\brounded-/.test(className) ? "" : "rounded-xl "}${className}`} />;
 }
 
 export function CardSkeleton({ media = false }: { media?: boolean }) {

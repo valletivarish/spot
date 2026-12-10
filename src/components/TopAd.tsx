@@ -17,7 +17,7 @@ export function TopAd() {
 
   if (!ads.length) return null;
   return (
-    <div className="mb-4">
+    <div className="rise mb-4">
       <AdCarousel ads={ads} />
     </div>
   );

@@ -2,73 +2,154 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Loader2 } from "lucide-react";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import { ArrowLeft, Loader2, Minus, Plus } from "lucide-react";
 import { DEFAULT_CATEGORIES } from "@/lib/config";
 import { VenueInput } from "@/components/VenueInput";
 
 const SKILLS = ["all-levels", "beginner", "intermediate", "advanced"];
 const cats = (DEFAULT_CATEGORIES as { id: string; label: string }[]) ?? [];
+const EASE = [0.16, 1, 0.3, 1] as const;
 
 export default function CreatePlan() {
   const router = useRouter();
+  const reduce = useReducedMotion();
   const [title, setTitle] = useState("");
   const [category, setCategory] = useState(cats[0]?.id ?? "cafe");
   const [startAt, setStartAt] = useState("");
   const [venueName, setVenue] = useState("");
-  const [coords, setCoords] = useState<{ lat: number; lng: number } | null>(null);
+  const [coords, setCoords] = useState<{ lat: number; lng: number } | null>(
+    null,
+  );
   const [capacity, setCapacity] = useState(8);
   const [skillLevel, setSkill] = useState("all-levels");
   const [womenOnly, setWomen] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [done, setDone] = useState(false);
+  const [err, setErr] = useState("");
 
   const valid = title.trim() && startAt;
+  const clampCap = (n: number) => Math.max(2, Math.min(50, n || 2));
 
   async function create() {
     if (!valid) return;
     setBusy(true);
+    setErr("");
     try {
       const r = await fetch("/api/meet/plans", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ title, category, startAt: new Date(startAt).toISOString(), venueName, capacity, skillLevel, womenOnly, lat: coords?.lat, lng: coords?.lng }),
+        body: JSON.stringify({
+          title,
+          category,
+          startAt: new Date(startAt).toISOString(),
+          venueName,
+          capacity,
+          skillLevel,
+          womenOnly,
+          lat: coords?.lat,
+          lng: coords?.lng,
+        }),
       });
       const d = await r.json();
-      if (d.id) router.push(`/meet/plans/${d.id}`);
-    } finally {
-      setBusy(false);
+      if (d.id) {
+        // a short beat of celebration before we hand off to the plan page
+        setDone(true);
+        setTimeout(
+          () => router.push(`/meet/plans/${d.id}`),
+          reduce ? 300 : 1100,
+        );
+        return;
+      }
+      setErr(d.error ?? "Could not create the plan. Try again.");
+    } catch {
+      setErr("Could not reach the server. Try again.");
     }
+    setBusy(false);
   }
 
-  const field = "w-full rounded-2xl border border-line-strong bg-bg-2 px-4 py-3 text-[15px] text-ink outline-none placeholder:text-ink-faint focus:border-mint";
+  const field =
+    "w-full rounded-2xl border border-line-strong bg-bg-2 px-4 py-3 text-[15px] text-ink outline-none transition-[border-color,box-shadow] duration-200 placeholder:text-ink-faint focus:border-mint focus:ring-4 focus:ring-mint/15";
 
   return (
-    <div className="px-4 pt-3">
-      <button onClick={() => router.back()} className="press mb-3 grid size-9 place-items-center rounded-full bg-surface text-ink-soft" style={{ boxShadow: "var(--shadow-card)" }}>
+    <div className="px-4 pt-3 pb-8">
+      <button
+        onClick={() => router.back()}
+        aria-label="Back"
+        className="press mb-3 grid size-9 place-items-center rounded-full bg-surface text-ink-soft"
+        style={{ boxShadow: "var(--shadow-card)" }}
+      >
         <ArrowLeft size={18} />
       </button>
-      <h1 className="font-display text-[1.9rem] font-light leading-tight tracking-tight text-ink">Start a plan</h1>
-      <p className="mt-1.5 text-sm text-ink-soft">Pick a time and place. People nearby can join.</p>
+      <h1 className="font-display text-[1.9rem] font-light leading-tight tracking-tight text-ink">
+        Start a plan
+      </h1>
+      <p className="mt-1.5 text-sm text-ink-soft">
+        Pick a time and place. People nearby can join.
+      </p>
 
-      <div className="mt-5 space-y-4">
-        <div>
-          <label className="mb-1.5 block text-[12px] font-bold uppercase tracking-wide text-ink-faint">What is the plan</label>
-          <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Sunday box cricket" className={field} maxLength={120} />
-        </div>
-        <div>
-          <label className="mb-1.5 block text-[12px] font-bold uppercase tracking-wide text-ink-faint">Category</label>
-          <select value={category} onChange={(e) => setCategory(e.target.value)} className={field}>
-            {cats.map((c) => (
-              <option key={c.id} value={c.id}>{c.label}</option>
-            ))}
-          </select>
-        </div>
-        <div>
-          <label className="mb-1.5 block text-[12px] font-bold uppercase tracking-wide text-ink-faint">When</label>
-          <input type="datetime-local" value={startAt} onChange={(e) => setStartAt(e.target.value)} className={field} />
-        </div>
-        <div>
-          <label className="mb-1.5 block text-[12px] font-bold uppercase tracking-wide text-ink-faint">Where</label>
+      <div className="stagger mt-6 space-y-5">
+        <Field label="What is the plan">
+          <input
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            placeholder="Sunday box cricket"
+            className={field}
+            maxLength={120}
+          />
+        </Field>
+
+        <Field label="Category">
+          <div
+            role="radiogroup"
+            aria-label="Category"
+            className="no-bar -mx-4 flex gap-2 overflow-x-auto px-4 pb-1"
+          >
+            {cats.map((c) => {
+              const on = c.id === category;
+              return (
+                <button
+                  key={c.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={on}
+                  onClick={() => setCategory(c.id)}
+                  className={`press relative shrink-0 rounded-full border px-3.5 py-2 text-[13px] font-semibold transition-colors duration-200 ${
+                    on
+                      ? "border-mint text-white"
+                      : "border-line-strong bg-bg-2 text-ink-soft"
+                  }`}
+                >
+                  {on && (
+                    <motion.span
+                      layoutId="create-cat-pill"
+                      className="absolute inset-0 rounded-full bg-mint"
+                      transition={
+                        reduce
+                          ? { duration: 0 }
+                          : { type: "spring", duration: 0.35, bounce: 0.15 }
+                      }
+                    />
+                  )}
+                  <span className="relative">{c.label}</span>
+                </button>
+              );
+            })}
+          </div>
+        </Field>
+
+        <Field label="When">
+          <input
+            type="datetime-local"
+            value={startAt}
+            onChange={(e) => setStartAt(e.target.value)}
+            className={field}
+          />
+        </Field>
+
+        <Field label="Where" className="relative z-20">
           <VenueInput
+            large
             value={venueName}
             onChange={(v) => {
               setVenue(v);
@@ -80,42 +161,197 @@ export default function CreatePlan() {
             }}
             placeholder="Play Arena, HSR"
           />
-        </div>
+        </Field>
+
         <div className="flex gap-3">
-          <div className="flex-1">
-            <label className="mb-1.5 block text-[12px] font-bold uppercase tracking-wide text-ink-faint">Spots</label>
-            <input type="number" min={2} max={50} value={capacity} onChange={(e) => setCapacity(Number(e.target.value))} className={field} />
-          </div>
-          <div className="flex-1">
-            <label className="mb-1.5 block text-[12px] font-bold uppercase tracking-wide text-ink-faint">Skill</label>
-            <select value={skillLevel} onChange={(e) => setSkill(e.target.value)} className={`${field} capitalize`}>
+          <Field label="Spots" className="flex-1">
+            <div className="flex items-center rounded-2xl border border-line-strong bg-bg-2 p-1 transition-[border-color,box-shadow] duration-200 focus-within:border-mint focus-within:ring-4 focus-within:ring-mint/15">
+              <button
+                type="button"
+                aria-label="Fewer spots"
+                onClick={() => setCapacity((c) => clampCap(c - 1))}
+                className="press grid size-10 place-items-center rounded-xl text-ink-soft"
+              >
+                <Minus size={16} />
+              </button>
+              <input
+                type="number"
+                inputMode="numeric"
+                min={2}
+                max={50}
+                value={capacity}
+                onChange={(e) => setCapacity(Number(e.target.value))}
+                onBlur={() => setCapacity(clampCap(capacity))}
+                className="tnum w-full min-w-0 bg-transparent text-center text-[15px] font-semibold text-ink outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none"
+              />
+              <button
+                type="button"
+                aria-label="More spots"
+                onClick={() => setCapacity((c) => clampCap(c + 1))}
+                className="press grid size-10 place-items-center rounded-xl text-ink-soft"
+              >
+                <Plus size={16} />
+              </button>
+            </div>
+          </Field>
+          <Field label="Skill" className="flex-1">
+            <select
+              value={skillLevel}
+              onChange={(e) => setSkill(e.target.value)}
+              className={`${field} capitalize`}
+            >
               {SKILLS.map((s) => (
-                <option key={s} value={s}>{s.replace("-", " ")}</option>
+                <option key={s} value={s}>
+                  {s.replace("-", " ")}
+                </option>
               ))}
             </select>
-          </div>
+          </Field>
         </div>
-        <button
-          onClick={() => setWomen((v) => !v)}
-          className={`flex w-full items-center justify-between rounded-2xl border px-4 py-3 text-[15px] font-semibold ${
-            womenOnly ? "border-rose bg-rose-soft text-rose" : "border-line-strong text-ink-soft"
-          }`}
-        >
-          Women only
-          <span className={`grid h-6 w-10 rounded-full p-0.5 transition-colors ${womenOnly ? "bg-rose" : "bg-surface-2"}`}>
-            <span className={`size-5 rounded-full bg-white transition-transform ${womenOnly ? "translate-x-4" : ""}`} />
-          </span>
-        </button>
+
+        <div>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={womenOnly}
+            onClick={() => setWomen((v) => !v)}
+            className={`press flex w-full items-center justify-between rounded-2xl border px-4 py-3 text-[15px] font-semibold transition-colors duration-200 ${
+              womenOnly
+                ? "border-rose bg-rose-soft text-rose"
+                : "border-line-strong bg-bg-2 text-ink-soft"
+            }`}
+          >
+            Women only
+            <span
+              className={`flex h-6 w-10 items-center rounded-full p-0.5 transition-colors duration-200 ${womenOnly ? "bg-rose" : "bg-surface-2"}`}
+            >
+              <span
+                className="size-5 rounded-full bg-white shadow-sm transition-transform duration-300"
+                style={{
+                  transform: womenOnly ? "translateX(16px)" : "none",
+                  transitionTimingFunction: "var(--ease-spring)",
+                }}
+              />
+            </span>
+          </button>
+        </div>
       </div>
+
+      <AnimatePresence>
+        {err && (
+          <motion.p
+            role="alert"
+            initial={{ opacity: 0, y: -4 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.2, ease: EASE }}
+            className="mt-4 text-center text-[13px] font-semibold text-rose"
+          >
+            {err}
+          </motion.p>
+        )}
+      </AnimatePresence>
 
       <button
         onClick={create}
         disabled={!valid || busy}
-        className="press mt-6 flex w-full items-center justify-center gap-2 rounded-2xl bg-mint py-3.5 font-bold text-white disabled:opacity-40"
-        style={{ boxShadow: "var(--shadow-mint)" }}
+        className="press mt-6 flex w-full items-center justify-center gap-2 rounded-2xl bg-mint py-3.5 font-semibold text-white transition-[opacity,box-shadow] duration-200 disabled:opacity-40"
+        style={{ boxShadow: valid ? "var(--shadow-mint)" : "none" }}
       >
-        {busy && <Loader2 size={17} className="animate-spin" />} Create plan
+        {busy && <Loader2 size={17} className="animate-spin" />}{" "}
+        {busy ? "Posting" : "Create plan"}
       </button>
+      {!valid && (
+        <p className="mt-2 text-center text-[12px] text-ink-faint">
+          Add a name and a time to post it.
+        </p>
+      )}
+
+      <AnimatePresence>
+        {done && (
+          <motion.div
+            className="fixed inset-0 z-50 grid place-items-center bg-bg/85 backdrop-blur-sm"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            transition={{ duration: 0.2 }}
+          >
+            <div className="flex flex-col items-center text-center">
+              <div className="relative grid size-20 place-items-center">
+                <span
+                  aria-hidden
+                  className="pulse-ring absolute inset-0 rounded-full bg-mint/30"
+                />
+                <motion.span
+                  initial={{ scale: reduce ? 1 : 0.6, opacity: 0 }}
+                  animate={{ scale: 1, opacity: 1 }}
+                  transition={{ type: "spring", duration: 0.5, bounce: 0.45 }}
+                  className="relative grid size-20 place-items-center rounded-full bg-mint text-white"
+                  style={{ boxShadow: "var(--shadow-mint)" }}
+                >
+                  <svg
+                    width="36"
+                    height="36"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="3"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    aria-hidden
+                  >
+                    <motion.path
+                      d="M5 12.5l4.5 4.5L19 7.5"
+                      initial={{ pathLength: reduce ? 1 : 0 }}
+                      animate={{ pathLength: 1 }}
+                      transition={{ duration: 0.35, delay: 0.15, ease: EASE }}
+                    />
+                  </svg>
+                </motion.span>
+              </div>
+              <motion.p
+                initial={{ opacity: 0, y: reduce ? 0 : 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.3, delay: 0.2, ease: EASE }}
+                className="mt-5 font-display text-2xl font-semibold text-ink"
+              >
+                Your plan is live
+              </motion.p>
+              <motion.p
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                transition={{ duration: 0.3, delay: 0.3 }}
+                className="mt-1 text-sm text-ink-soft"
+              >
+                People nearby can jump in now.
+              </motion.p>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+      {done && (
+        <span className="sr-only" role="status">
+          Plan created
+        </span>
+      )}
+    </div>
+  );
+}
+
+function Field({
+  label,
+  className = "",
+  children,
+}: {
+  label: string;
+  className?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className={`group ${className}`}>
+      <label className="mb-1.5 block text-[13px] font-semibold text-ink-faint transition-colors duration-200 group-focus-within:text-mint-deep">
+        {label}
+      </label>
+      {children}
     </div>
   );
 }

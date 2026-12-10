@@ -56,14 +56,14 @@ export default function MeetLayout({ children }: { children: React.ReactNode }) 
           </Link>
           <button
             onClick={toDating}
-            className="press flex items-center gap-1.5 rounded-full border border-rose/40 bg-rose-soft px-3 py-1.5 text-xs font-bold text-rose"
+            className="press flex items-center gap-1.5 rounded-full border border-rose/40 bg-rose-soft px-3 py-1.5 text-xs font-semibold text-rose"
           >
             <ArrowLeftRight size={13} /> Dating
           </button>
         </div>
       </header>
 
-      <main className={`flex-1 ${showStrip ? "pb-40" : "pb-24"}`}>{children}</main>
+      <main className={`flex-1 ${showStrip ? "pb-52" : "pb-24"}`}>{children}</main>
 
       {showStrip && (
         <div className="pointer-events-none fixed inset-x-0 bottom-[9rem] z-40 mx-auto max-w-[440px] px-4">

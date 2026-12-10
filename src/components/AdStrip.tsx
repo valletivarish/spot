@@ -40,7 +40,7 @@ export function AdStrip() {
       className="press flex w-full items-center gap-2.5 rounded-full border border-line bg-bg-2/95 px-2.5 py-2 backdrop-blur-xl"
       style={{ boxShadow: "var(--shadow-pop)" }}
     >
-      <span className="shrink-0 rounded-full bg-mint-soft px-2 py-0.5 text-[9px] font-bold uppercase tracking-wide text-mint-deep">Ad</span>
+      <span className="shrink-0 rounded-full bg-mint-soft px-2 py-0.5 text-[10px] font-semibold text-mint-deep">Ad</span>
       <img src={ad.cover} alt="" className="size-7 shrink-0 rounded-full object-cover" />
       <span className="min-w-0 flex-1 truncate text-[13px] font-semibold text-ink">
         {ad.headline}

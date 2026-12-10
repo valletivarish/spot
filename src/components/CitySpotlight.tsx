@@ -167,14 +167,14 @@ export function CitySpotlight() {
           <ArrowLeft size={19} />
         </button>
         <div className="rounded-2xl bg-surface/95 px-3.5 py-2 backdrop-blur" style={{ boxShadow: "var(--shadow-pop)" }}>
-          <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-mint-deep">Spot spotlight</p>
+          <p className="text-[11px] font-semibold text-mint-deep">Spot spotlight</p>
           <p className="font-display text-[15px] font-semibold leading-tight text-ink">{place}</p>
         </div>
       </div>
 
       <div className="absolute inset-x-0 bottom-0 pb-[max(1rem,env(safe-area-inset-bottom))] pt-12">
         <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-bg/55 to-transparent" />
-        <p className="relative mb-2 px-4 text-[11px] font-bold uppercase tracking-[0.16em] text-ink-soft">Sponsored spots near you</p>
+        <p className="relative mb-2 px-4 text-[13px] font-semibold text-ink-soft">Sponsored spots near you</p>
         <div className="no-bar relative flex gap-2 overflow-x-auto px-4">
           {ads.map((ad, i) => (
             <button
@@ -187,7 +187,7 @@ export function CitySpotlight() {
               style={{ boxShadow: "var(--shadow-pop)" }}
             >
               <img src={hi(ad.cover)} alt="" className="size-7 rounded-full object-cover" />
-              <span className="text-[12px] font-bold">{ad.business.name}</span>
+              <span className="text-[12px] font-semibold">{ad.business.name}</span>
             </button>
           ))}
         </div>
