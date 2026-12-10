@@ -150,7 +150,7 @@ h1, h2, h3, .font-display {
   transition: transform 0.12s var(--ease-out);
 }
 .press:active {
-  transform: scale(0.96);
+  transform: scale(0.97);
 }
 
 /* the grain that gives the dark base its film texture */
@@ -196,3 +196,56 @@ h1, h2, h3, .font-display {
 /* hide scrollbars on horizontal rails */
 .no-bar::-webkit-scrollbar { display: none; }
 .no-bar { -ms-overflow-style: none; scrollbar-width: none; }
+
+/* ---------- motion system (shared) ---------- */
+
+/* list stagger: put .stagger on a list container; children rise in sequence */
+.stagger > * {
+  animation: rise 0.55s var(--ease-out) both;
+}
+.stagger > *:nth-child(1) { animation-delay: 0ms; }
+.stagger > *:nth-child(2) { animation-delay: 45ms; }
+.stagger > *:nth-child(3) { animation-delay: 90ms; }
+.stagger > *:nth-child(4) { animation-delay: 135ms; }
+.stagger > *:nth-child(5) { animation-delay: 180ms; }
+.stagger > *:nth-child(6) { animation-delay: 225ms; }
+.stagger > *:nth-child(7) { animation-delay: 270ms; }
+.stagger > *:nth-child(n + 8) { animation-delay: 300ms; }
+
+/* skeleton shimmer (used by components/Skeleton.tsx) */
+@keyframes shimmer {
+  from { background-position: 150% 0; }
+  to { background-position: -50% 0; }
+}
+.skeleton {
+  background: linear-gradient(90deg, var(--surface-2) 30%, var(--line-strong) 50%, var(--surface-2) 70%) 0 0 / 300% 100%;
+  animation: shimmer 1.4s linear infinite;
+}
+
+/* gentle lift for tappable cards on pointer devices */
+@media (hover: hover) and (pointer: fine) {
+  .lift {
+    transition: transform 0.25s var(--ease-out), box-shadow 0.25s var(--ease-out);
+  }
+  .lift:hover {
+    transform: translateY(-2px);
+  }
+}
+
+.float-soft { animation: float-soft 4s ease-in-out infinite; }
+.pulse-ring { animation: pulse-ring 1.8s var(--ease-out) infinite; }
+
+@keyframes pop-in {
+  0% { opacity: 0; transform: scale(0.9); }
+  100% { opacity: 1; transform: scale(1); }
+}
+.pop-in { animation: pop-in 0.45s var(--ease-spring) both; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

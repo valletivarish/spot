@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
+import { motion } from "framer-motion";
 import { Home, CalendarDays, Radio, UsersRound, MessageCircle, Users, ArrowLeftRight, Plus, Sparkles } from "lucide-react";
 import { AdStrip } from "@/components/AdStrip";
 
@@ -70,7 +71,7 @@ export default function MeetLayout({ children }: { children: React.ReactNode }) 
             <Link
               href="/meet/create"
               aria-label="Start a plan"
-              className="press pointer-events-auto grid size-14 place-items-center rounded-full bg-mint text-white"
+              className="press pop-in pointer-events-auto grid size-14 place-items-center rounded-full bg-mint text-white"
               style={{ boxShadow: "var(--shadow-mint)" }}
             >
               <Plus size={26} />
@@ -81,17 +82,24 @@ export default function MeetLayout({ children }: { children: React.ReactNode }) 
 
       <nav className="fixed inset-x-0 bottom-0 z-40 mx-auto max-w-[440px] px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2">
         {showStrip && <div className="mb-2">{<AdStrip />}</div>}
-        <div className="flex items-center justify-between rounded-full border border-line bg-bg-2/90 px-2 py-2 backdrop-blur-xl" style={{ boxShadow: "var(--shadow-pop)" }}>
+        <div className="isolate flex items-center justify-between rounded-full border border-line bg-bg-2/90 px-2 py-2 backdrop-blur-xl" style={{ boxShadow: "var(--shadow-pop)" }}>
           {TABS.map(({ href, label, Icon }) => {
             const active = path === href;
             return (
               <Link
                 key={href}
                 href={href}
-                className={`flex flex-1 flex-col items-center gap-0.5 rounded-full py-1.5 text-[10px] font-semibold tracking-wide transition-colors ${
+                className={`press relative flex flex-1 flex-col items-center gap-0.5 rounded-full py-1.5 text-[10px] font-semibold tracking-wide transition-colors ${
                   active ? "text-mint" : "text-ink-faint"
                 }`}
               >
+                {active && (
+                  <motion.span
+                    layoutId="meet-tab"
+                    className="absolute inset-0 -z-10 rounded-full bg-mint-soft"
+                    transition={{ type: "spring", stiffness: 500, damping: 38 }}
+                  />
+                )}
                 <Icon size={20} strokeWidth={active ? 2.5 : 2} />
                 {label}
               </Link>
