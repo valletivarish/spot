@@ -107,7 +107,7 @@ export default function ChatThread() {
   const send = useCallback(async () => {
     const body = text.trim();
     if (!body || !data) return;
-    haptic("tap");
+    haptic("tap", "send");
     setText("");
     setSending(true);
     inFlight.current++;

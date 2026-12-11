@@ -3,9 +3,10 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
-import { ArrowLeft, Bell, Moon, Ban, LogOut, MapPin, ShieldCheck, Vibrate } from "lucide-react";
+import { ArrowLeft, Bell, Moon, Ban, LogOut, MapPin, ShieldCheck, Vibrate, Volume2 } from "lucide-react";
 import { Skeleton } from "@/components/Skeleton";
 import { haptic, hapticsEnabled, setHapticsEnabled, subscribeHaptics } from "@/lib/haptics";
+import { setSoundEnabled, soundEnabled, subscribeSound } from "@/lib/sound";
 
 type Blocked = { id: string; name: string; photo: string };
 type Me = { name: string; neighborhood: string; city: string; photo: string; verified: boolean };
@@ -17,6 +18,7 @@ export default function Settings() {
   const [pushOn, setPushOn] = useState(true);
   const [quietOn, setQuietOn] = useState(true);
   const hapticsOn = useSyncExternalStore(subscribeHaptics, hapticsEnabled, () => true);
+  const soundOn = useSyncExternalStore(subscribeSound, soundEnabled, () => true);
 
   useEffect(() => {
     fetch("/api/me/profile").then((r) => r.json()).then((d) => setMe(d)).catch(() => {});
@@ -74,7 +76,8 @@ export default function Settings() {
           </Group>
 
           <Group title="Feel">
-            <Toggle label="Haptics" hint="A light tap when you join, like, swipe or switch" Icon={Vibrate} tile="bg-mint" on={hapticsOn} set={setHapticsEnabled} last />
+            <Toggle label="Haptics" hint="A light tap when you join, like, swipe or switch" Icon={Vibrate} tile="bg-mint" on={hapticsOn} set={setHapticsEnabled} />
+            <Toggle label="Sounds" hint="Quiet effects for likes, matches and switching. Follows your silent switch" Icon={Volume2} tile="bg-[#e8833a]" on={soundOn} set={setSoundEnabled} last />
           </Group>
 
           <Group title="Blocked accounts">
@@ -145,7 +148,7 @@ function Toggle({ label, hint, Icon, tile, on, set, last }: { label: string; hin
       aria-checked={on}
       onClick={() => {
         set(!on);
-        haptic("tick"); // after set: turning haptics on confirms with a tick, turning them off stays silent
+        haptic("tick"); // after set: turning a feel on confirms with a tick, turning it off stays silent
       }}
       className="group flex w-full items-center gap-3 pl-4 pr-3 text-left transition-colors active:bg-surface-2"
     >

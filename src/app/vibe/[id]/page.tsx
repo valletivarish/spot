@@ -80,7 +80,7 @@ export default function VibeRoom() {
   async function send() {
     const body = text.trim();
     if (!body || !room) return;
-    haptic("tap");
+    haptic("tap", "send");
     setText("");
     const msg: Msg = { id: `tmp-${Date.now()}`, fromId: room.meId, name: "You", photo: "", text: body };
     pending.current.push(msg);

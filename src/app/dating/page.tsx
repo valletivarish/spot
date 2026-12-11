@@ -415,7 +415,7 @@ export default function DatingDiscover() {
         const data = await r.json();
         if (r.status === 409) setYourTurn(data.yourTurn ?? YOUR_TURN_LIMIT);
         if (data.matched && data.match) {
-          haptic("success");
+          haptic("success", "match");
           setMatch({ id: data.match.id, name: data.match.name, photo: data.match.photo });
         }
       } catch {}
@@ -437,7 +437,7 @@ export default function DatingDiscover() {
       busy.current = true;
       setFlying(true);
       const isSuper = action === "super";
-      haptic(isSuper ? "heavy" : "tap");
+      haptic(isSuper ? "heavy" : "tap", card.ad ? "tap" : isSuper ? "super" : action === "like" ? "like" : "nope");
       if (!card.ad && !reduce) setReaction((r) => ({ k: (r?.k ?? 0) + 1, kind: action }));
       const dir = action === "pass" ? -1 : 1;
       const W = window.innerWidth + 200;

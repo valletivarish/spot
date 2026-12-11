@@ -13,7 +13,7 @@ const WORLD: Record<"meet" | "dating", Veil & { href: string }> = {
 const SUB: Record<string, string> = { Friends: "Plans and people near you", Dating: "People near you, one card at a time" };
 
 export async function switchWorld(mode: keyof typeof WORLD, from: HTMLElement | null, nav: Nav, card = false) {
-  haptic("heavy");
+  haptic("heavy", mode === "dating" ? "toDating" : "toFriends");
   const saved = fetch("/api/me/mode", {
     method: "POST",
     headers: { "content-type": "application/json" },

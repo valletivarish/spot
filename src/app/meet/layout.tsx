@@ -94,7 +94,7 @@ export default function MeetLayout({ children }: { children: React.ReactNode }) 
               return (
                 <Link key={href} href={href} aria-label="Start a plan"
                   onClick={(e) => {
-                    haptic("tap");
+                    haptic("tap", "open");
                     if (active) return;
                     e.preventDefault();
                     growTo(href, e.currentTarget.firstElementChild as HTMLElement, router, { bg: "#0fae5f", glow: "rgba(255,255,255,0.22)", ink: "#ffffff", sub: "rgba(255,255,255,0.8)", word: "Start a plan", dim: "rgba(15,26,20,0.25)" });

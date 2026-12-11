@@ -5,6 +5,8 @@
 //   plays the system selection tick, so iOS gets a tick (two for success/warning).
 // Users can turn haptics off in Settings (stored on this device).
 
+import { sfx, type Sfx } from "./sound";
+
 export type Haptic = "tick" | "tap" | "success" | "warning" | "heavy";
 
 const PATTERN: Record<Haptic, number | number[]> = {
@@ -53,7 +55,9 @@ function iosTick() {
   iosSwitch.click();
 }
 
-export function haptic(kind: Haptic = "tap") {
+/** `sound` picks a special effect for this moment; by default the haptic's own sound plays. */
+export function haptic(kind: Haptic = "tap", sound: Sfx | null = kind) {
+  if (sound) sfx(sound);
   if (!hapticsEnabled()) return;
   if (typeof navigator.vibrate === "function") {
     navigator.vibrate(PATTERN[kind]);
