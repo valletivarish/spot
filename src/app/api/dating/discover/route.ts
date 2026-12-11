@@ -4,7 +4,7 @@ import { getDb } from "@/lib/db";
 import { getCurrentUser } from "@/lib/session";
 import { notify } from "@/lib/notify";
 import { DEFAULT_CATEGORIES } from "@/lib/config";
-import { hashString } from "@/lib/utils";
+import { hashString, seekingOf, wants } from "@/lib/utils";
 import { portraitFor } from "@/lib/photos";
 
 const CAT_LABEL: Record<string, string> = Object.fromEntries(
@@ -34,7 +34,8 @@ export async function GET() {
   const myId = String(me._id);
 
   // Everyone in the city is a candidate; dating is a lens over the same people graph.
-  const seeking = me.seeking;
+  // Both sides have to want each other: I see people of the gender I seek, who seek mine.
+  const seeking = seekingOf(me);
   const genderFilter =
     seeking === "women" ? { gender: "female" } : seeking === "men" ? { gender: "male" } : {};
 
@@ -50,7 +51,8 @@ export async function GET() {
     (u) =>
       String(u._id) !== myId &&
       !blockedSet.has(String(u._id)) &&
-      !((u.blockedIds as string[]) ?? []).map(String).includes(myId)
+      !((u.blockedIds as string[]) ?? []).map(String).includes(myId) &&
+      wants(u as { seeking?: string; gender?: string }, me)
   );
   // Recycle: once most people are passed, show them again instead of dead-ending.
   const fresh = eligibleAll.filter((u) => !passedSet.has(String(u._id)));

@@ -95,3 +95,15 @@ export function spotsLeft(capacity: number, going: number): number {
   return Math.max(0, capacity - going);
 }
 
+
+/** Who someone wants to see in Dating. Unset means the usual default for their gender. */
+export function seekingOf(u: { seeking?: string; gender?: string }): "women" | "men" | "everyone" {
+  if (u.seeking === "women" || u.seeking === "men" || u.seeking === "everyone") return u.seeking;
+  return u.gender === "male" ? "women" : u.gender === "female" ? "men" : "everyone";
+}
+
+/** True when b is someone a wants to see, given b's gender. */
+export function wants(a: { seeking?: string; gender?: string }, b: { gender?: string }): boolean {
+  const s = seekingOf(a);
+  return s === "everyone" || (s === "women" ? b.gender === "female" : b.gender === "male");
+}

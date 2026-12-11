@@ -3,7 +3,7 @@ import { ObjectId } from "mongodb";
 import { getDb } from "@/lib/db";
 import { getCurrentUser } from "@/lib/session";
 import { DEFAULT_CATEGORIES } from "@/lib/config";
-import { hashString } from "@/lib/utils";
+import { seekingOf, hashString } from "@/lib/utils";
 import { portraitFor } from "@/lib/photos";
 
 const CAT: Record<string, string> = Object.fromEntries(
@@ -21,7 +21,7 @@ export async function GET() {
     neighborhood: me.neighborhood ?? "Nearby",
     city: me.city ?? "",
     bio: me.datingBio || me.bio || "",
-    seeking: me.seeking ?? "everyone",
+    seeking: seekingOf(me),
     interests: (me.interests ?? []).map(pretty),
     photo: portraitFor(seed, me.gender),
     verified: Boolean(me.verification && me.verification !== "none"),
