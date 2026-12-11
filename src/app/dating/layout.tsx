@@ -5,28 +5,19 @@ import { usePathname, useRouter } from "next/navigation";
 import { motion } from "framer-motion";
 import { Flame, Heart, User, ArrowLeftRight } from "lucide-react";
 import { haptic } from "@/lib/haptics";
+import { switchWorld } from "@/lib/worldSwitch";
+import { TabIcon } from "@/components/TabIcon";
 
 const TABS = [
-  { href: "/dating", label: "Discover", Icon: Flame },
-  { href: "/dating/matches", label: "Matches", Icon: Heart },
-  { href: "/dating/profile", label: "You", Icon: User },
+  { href: "/dating", label: "Discover", Icon: Flame, play: "flicker" as const },
+  { href: "/dating/matches", label: "Matches", Icon: Heart, play: "beat" as const },
+  { href: "/dating/profile", label: "You", Icon: User, play: "nod" as const },
 ];
 
 export default function DatingLayout({ children }: { children: React.ReactNode }) {
   const path = usePathname();
   const router = useRouter();
 
-  async function toFriends() {
-    haptic("heavy");
-    try {
-      await fetch("/api/me/mode", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ mode: "meet" }),
-      });
-    } catch {}
-    router.push("/meet");
-  }
 
   return (
     <div className="relative z-10 flex min-h-dvh flex-col">
@@ -37,7 +28,7 @@ export default function DatingLayout({ children }: { children: React.ReactNode }
           className="isolate flex items-center justify-between rounded-[28px] border border-white/10 bg-white/[0.07] px-2 py-2 backdrop-blur-2xl"
           style={{ boxShadow: "0 18px 40px -12px rgba(0,0,0,0.8), inset 0 1px 0 rgba(255,255,255,0.06)" }}
         >
-          {TABS.map(({ href, label, Icon }) => {
+          {TABS.map(({ href, label, Icon, play }) => {
             const active = path === href;
             return (
               <Link
@@ -57,13 +48,13 @@ export default function DatingLayout({ children }: { children: React.ReactNode }
                     transition={{ type: "spring", stiffness: 500, damping: 38 }}
                   />
                 )}
-                <Icon size={20} strokeWidth={active ? 2.3 : 1.8} fill={active && href !== "/dating" ? "currentColor" : "none"} />
+                <TabIcon Icon={Icon} active={active} play={play} strokeWidth={active ? 2.3 : 1.8} fill={active && href !== "/dating" ? "currentColor" : "none"} />
                 {label}
               </Link>
             );
           })}
           <button
-            onClick={toFriends}
+            onClick={(e) => switchWorld("meet", e.currentTarget, router)}
             className="press flex flex-1 flex-col items-center gap-0.5 rounded-2xl py-1.5 text-[10px] font-semibold text-mint"
           >
             <ArrowLeftRight size={20} strokeWidth={1.8} />

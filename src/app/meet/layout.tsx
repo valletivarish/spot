@@ -6,20 +6,23 @@ import { usePathname, useRouter } from "next/navigation";
 import { motion } from "framer-motion";
 import { Home, CalendarDays, Compass, Inbox, Users, ArrowLeftRight, Plus, Bell } from "lucide-react";
 import { haptic } from "@/lib/haptics";
+import { switchWorld, growTo } from "@/lib/worldSwitch";
+import { TabIcon } from "@/components/TabIcon";
 
 // Five slots: four destinations and the centre "create" action.
 // Plans also owns Groups; Nearby owns People, Vibes, Scout and Spotlight; Inbox owns Chats and activity.
 const TABS = [
-  { href: "/meet", label: "Home", Icon: Home, match: (p: string) => p === "/meet" },
-  { href: "/meet/plans", label: "Plans", Icon: CalendarDays, match: (p: string) => p.startsWith("/meet/plans") || p.startsWith("/meet/groups") },
-  { href: "/meet/create", label: "Create", Icon: Plus, match: (p: string) => p.startsWith("/meet/create"), center: true },
+  { href: "/meet", label: "Home", Icon: Home, play: "hop" as const, match: (p: string) => p === "/meet" },
+  { href: "/meet/plans", label: "Plans", Icon: CalendarDays, play: "wiggle" as const, match: (p: string) => p.startsWith("/meet/plans") || p.startsWith("/meet/groups") },
+  { href: "/meet/create", label: "Create", Icon: Plus, play: "hop" as const, match: (p: string) => p.startsWith("/meet/create"), center: true },
   {
     href: "/meet/nearby",
     label: "Nearby",
     Icon: Compass,
+    play: "spin" as const,
     match: (p: string) => ["/meet/nearby", "/meet/people", "/meet/vibes", "/meet/scout", "/meet/spotlight"].some((r) => p.startsWith(r)),
   },
-  { href: "/meet/chats", label: "Inbox", Icon: Inbox, match: (p: string) => p.startsWith("/meet/chats") || p.startsWith("/meet/inbox") },
+  { href: "/meet/chats", label: "Inbox", Icon: Inbox, play: "drop" as const, match: (p: string) => p.startsWith("/meet/chats") || p.startsWith("/meet/inbox") },
 ];
 
 export default function MeetLayout({ children }: { children: React.ReactNode }) {
@@ -40,17 +43,6 @@ export default function MeetLayout({ children }: { children: React.ReactNode }) 
       .catch(() => {});
   }, [path]);
 
-  async function toDating() {
-    haptic("heavy");
-    try {
-      await fetch("/api/me/mode", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ mode: "dating" }),
-      });
-    } catch {}
-    router.push("/dating");
-  }
 
   return (
     <div className="theme-day relative z-10 flex min-h-dvh flex-col bg-bg text-ink">
@@ -81,7 +73,7 @@ export default function MeetLayout({ children }: { children: React.ReactNode }) 
             )}
           </Link>
           <button
-            onClick={toDating}
+            onClick={(e) => switchWorld("dating", e.currentTarget, router)}
             className="press flex items-center gap-1.5 rounded-full border border-rose/30 bg-rose-soft px-3 py-1.5 text-xs font-semibold text-rose"
           >
             <ArrowLeftRight size={13} /> Dating
@@ -96,16 +88,26 @@ export default function MeetLayout({ children }: { children: React.ReactNode }) 
           className="isolate flex items-center justify-between rounded-[28px] border border-line bg-bg-2/90 px-2 py-2 backdrop-blur-xl"
           style={{ boxShadow: "var(--shadow-pop)" }}
         >
-          {TABS.map(({ href, label, Icon, match, center }) => {
+          {TABS.map(({ href, label, Icon, play, match, center }) => {
             const active = match(path);
             if (center)
               return (
-                <Link key={href} href={href} aria-label="Start a plan" onClick={() => haptic("tap")} className="flex flex-1 justify-center">
+                <Link key={href} href={href} aria-label="Start a plan"
+                  onClick={(e) => {
+                    haptic("tap");
+                    if (active) return;
+                    e.preventDefault();
+                    growTo(href, e.currentTarget.firstElementChild as HTMLElement, router, { bg: "#0fae5f", glow: "rgba(255,255,255,0.22)", ink: "#ffffff", sub: "rgba(255,255,255,0.8)", word: "Start a plan", dim: "rgba(15,26,20,0.25)" });
+                  }} className="flex flex-1 justify-center">
                   <span
-                    className={`press grid size-12 place-items-center rounded-2xl text-white transition-colors ${active ? "bg-mint-deep" : "bg-mint"}`}
+                    className={`press group grid size-12 place-items-center rounded-2xl text-white transition-colors ${active ? "bg-mint-deep" : "bg-mint"}`}
                     style={{ boxShadow: "var(--shadow-mint)" }}
                   >
-                    <Plus size={24} strokeWidth={2.5} />
+                    <Plus
+                      size={24}
+                      strokeWidth={2.5}
+                      className={`transition-transform duration-500 ease-[cubic-bezier(0.34,1.56,0.64,1)] group-active:rotate-90 group-active:duration-150 motion-reduce:transition-none`}
+                    />
                   </span>
                 </Link>
               );
@@ -126,7 +128,7 @@ export default function MeetLayout({ children }: { children: React.ReactNode }) 
                     transition={{ type: "spring", stiffness: 500, damping: 38 }}
                   />
                 )}
-                <Icon size={20} strokeWidth={active ? 2.4 : 2} />
+                <TabIcon Icon={Icon} active={active} play={play} strokeWidth={active ? 2.4 : 2} />
                 {label}
               </Link>
             );

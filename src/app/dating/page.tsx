@@ -17,6 +17,7 @@ import { Heart, X, BadgeCheck, MapPin, RotateCcw, Sparkles, ChevronUp, Star } fr
 import type { FeedAd } from "@/components/SponsoredCard";
 import { Skeleton } from "@/components/Skeleton";
 import { LikeBurst } from "@/components/LikeBurst";
+import { Reaction, type ReactionKind } from "@/components/Reaction";
 import { haptic } from "@/lib/haptics";
 
 type Card = {
@@ -266,6 +267,7 @@ export default function DatingDiscover() {
   const [likedMe, setLikedMe] = useState(0);
   const [flying, setFlying] = useState(false);
   const [burst, setBurst] = useState<{ k: number; kind: "like" | "super" } | null>(null);
+  const [reaction, setReaction] = useState<{ k: number; kind: ReactionKind } | null>(null);
   const router = useRouter();
   const reduce = useReducedMotion();
 
@@ -309,6 +311,8 @@ export default function DatingDiscover() {
   const nopeScale = useTransform(x, [-110, -30], [1, 0.85]);
   const likeTint = useTransform(x, [0, 160], [0, 1]);
   const nopeTint = useTransform(x, [-160, 0], [1, 0]);
+  const superTint = useTransform(y, [-200, -20], [1, 0]);
+  const lift = useTransform(y, [-200, 0, 30], [1.04, 1, 0.98]);
 
   // cards behind rise up as the top one leaves; "after" ends where "next" starts, so the hand-off is seamless
   const nextScale = useTransform(progress, [0, 1], [0.94, 1]);
@@ -351,8 +355,8 @@ export default function DatingDiscover() {
     const from = rewinding.current;
     rewinding.current = null;
     if (!from || reduce) {
-      x.set(0);
-      y.set(0);
+      x.jump(0); // jump also stops anything still animating, e.g. the tail of a throw
+      y.jump(0);
       return;
     }
     const w = window.innerWidth;
@@ -397,29 +401,57 @@ export default function DatingDiscover() {
   );
 
   // Throw the top card off-screen, carrying the finger's velocity into the spring, then advance.
+  // From a button there is no finger, so the card plays the swipe itself: a small wind-up,
+  // a lean that shows the stamp, a beat for it to land, then the throw.
   const fling = useCallback(
-    (card: Card, action: Exit, velocity = 0) => {
+    (card: Card, action: Exit, velocity = 0, fromButton = false) => {
       if (busy.current) return;
       busy.current = true;
       setFlying(true);
       const isSuper = action === "super";
       haptic(isSuper ? "heavy" : "tap");
+      if (!card.ad && !reduce) setReaction((r) => ({ k: (r?.k ?? 0) + 1, kind: action }));
       const dir = action === "pass" ? -1 : 1;
-      const mv = isSuper ? y : x;
-      const target = isSuper ? -(window.innerHeight + 200) : dir * (window.innerWidth + 200);
-      if (isSuper) animate(x, 0, { duration: 0.15 });
-      const opts = reduce
-        ? { duration: 0.18 }
-        : ({ type: "spring", velocity, stiffness: 240, damping: 30, restDelta: 30, restSpeed: 600 } as const);
-      animate(mv, target, opts).then(() => {
+      const W = window.innerWidth + 200;
+      const H = window.innerHeight + 200;
+      const finish = () => {
         exits.current[i] = action;
         busy.current = false;
         setFlying(false);
         setI((v) => v + 1);
         commit(card, isSuper ? "like" : action === "like" ? "like" : "pass");
-      });
+      };
+      if (reduce) {
+        animate(isSuper ? y : x, isSuper ? -H : dir * W, { duration: 0.18 }).then(finish);
+        return;
+      }
+      (async () => {
+        if (fromButton) {
+          grab.set(1);
+          const lean = { duration: 0.26, ease: [0.22, 1, 0.36, 1] } as const;
+          if (isSuper) {
+            await animate(y, 18, { duration: 0.1, ease: "easeOut" }); // crouch
+            await animate(y, -190, lean); // rise, glow and stamp
+          } else {
+            await animate(x, -dir * 14, { duration: 0.09, ease: "easeOut" }); // wind-up
+            await Promise.all([animate(x, dir * 135, lean), animate(y, dir > 0 ? -12 : 14, lean)]);
+          }
+          await new Promise((r) => setTimeout(r, 110)); // let the stamp land
+          velocity = isSuper ? -1900 : dir * 1500;
+        }
+        const spring = { type: "spring", velocity, stiffness: 240, damping: 30, restDelta: 30, restSpeed: 600 } as const;
+        if (isSuper) {
+          animate(x, 0, { duration: 0.15 });
+          await animate(y, -H, spring);
+        } else {
+          // a like lifts away, a nope drops out of the deck
+          animate(y, dir > 0 ? -90 : 160, { duration: 0.45, ease: [0.4, 0, 1, 1] });
+          await animate(x, dir * W, spring);
+        }
+        finish();
+      })();
     },
-    [x, y, i, reduce, commit]
+    [x, y, grab, i, reduce, commit]
   );
 
   function rewind() {
@@ -438,7 +470,7 @@ export default function DatingDiscover() {
   function tapLike(card: Card, kind: "like" | "super") {
     if (busy.current) return;
     setBurst((b) => ({ k: (b?.k ?? 0) + 1, kind }));
-    fling(card, kind);
+    fling(card, kind, 0, true);
   }
 
   // Inject a sponsored card into the deck after every 6 profiles.
@@ -520,6 +552,7 @@ export default function DatingDiscover() {
       </header>
 
       <div className="relative mx-auto h-[calc(100dvh-15.5rem)] max-h-[620px] w-full max-w-[400px]">
+        {reaction && <Reaction key={reaction.k} kind={reaction.kind} />}
         {done ? (
           <div className="pop-in absolute inset-0 grid place-items-center rounded-[32px] border border-line bg-surface text-center">
             <div className="px-8">
@@ -566,7 +599,7 @@ export default function DatingDiscover() {
               key={top.id}
               data-top-card
               className="absolute inset-0 cursor-grab touch-none active:cursor-grabbing"
-              style={{ x, y, rotate }}
+              style={{ x, y, rotate, scale: lift }}
               drag={flying ? false : "x"}
               dragMomentum={false}
               onDragStart={onDragStart}
@@ -578,6 +611,7 @@ export default function DatingDiscover() {
                   {/* tint washes in from the side the card is heading to */}
                   <motion.div style={{ opacity: likeTint }} className="pointer-events-none absolute inset-0 rounded-[32px] bg-gradient-to-br from-rose/45 via-rose/10 to-transparent" />
                   <motion.div style={{ opacity: nopeTint }} className="pointer-events-none absolute inset-0 rounded-[32px] bg-gradient-to-bl from-bg/70 via-bg/25 to-transparent" />
+                  <motion.div style={{ opacity: superTint }} className="pointer-events-none absolute inset-0 rounded-[32px] bg-gradient-to-t from-ember/50 via-ember/10 to-transparent" />
                   <motion.div
                     style={{ opacity: likeOp, scale: likeScale }}
                     className="pointer-events-none absolute left-6 top-9 -rotate-[14deg] rounded-xl border-[3px] border-rose bg-bg/30 px-3.5 py-1 font-display text-[2rem] font-semibold uppercase tracking-[0.08em] text-rose backdrop-blur-sm"
@@ -617,7 +651,7 @@ export default function DatingDiscover() {
           </motion.button>
           <motion.div style={{ scale: passGrow }} className="flex-1">
             <motion.button
-              onClick={() => fling(top, "pass")}
+              onClick={() => fling(top, "pass", 0, true)}
               whileTap={{ scale: 0.92 }}
               transition={BTN_SPRING}
               className="grid h-14 w-full place-items-center rounded-full border border-white/10 bg-white/10 text-white backdrop-blur"
@@ -658,8 +692,8 @@ export default function DatingDiscover() {
           <ProfileSheet
             card={top}
             onClose={() => setDetailOpen(false)}
-            onPass={() => { setDetailOpen(false); fling(top, "pass"); }}
-            onLike={() => { setDetailOpen(false); fling(top, "like"); }}
+            onPass={() => { setDetailOpen(false); fling(top, "pass", 0, true); }}
+            onLike={() => { setDetailOpen(false); fling(top, "like", 0, true); }}
           />
         )}
       </AnimatePresence>
