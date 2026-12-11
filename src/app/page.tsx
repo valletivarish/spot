@@ -4,7 +4,7 @@ import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { motion, useReducedMotion, type Variants } from "framer-motion";
 import { Heart, Users, ArrowUpRight } from "lucide-react";
-import { haptic } from "@/lib/haptics";
+import { switchWorld } from "@/lib/worldSwitch";
 
 const SIDES = [
   {
@@ -57,19 +57,9 @@ export default function Entry() {
       .catch(() => {});
   }, [router]);
 
-  async function choose(mode: string, href: string) {
-    haptic("heavy");
+  function choose(mode: "meet" | "dating", el: HTMLElement) {
     setChosen(mode);
-    try {
-      await fetch("/api/me/mode", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ mode }),
-      });
-    } catch {
-      /* best-effort; the destination handles auth */
-    }
-    router.push(href);
+    switchWorld(mode, el, router, true);
   }
 
   return (
@@ -126,7 +116,7 @@ export default function Entry() {
           return (
             <motion.button
               key={s.mode}
-              onClick={() => choose(s.mode, s.href)}
+              onClick={(e) => choose(s.mode, e.currentTarget)}
               disabled={chosen !== null}
               variants={v}
               initial="hidden"
@@ -179,7 +169,7 @@ export default function Entry() {
         custom={0.5}
         className="mt-5 text-center text-[12px] text-ink-faint"
       >
-        Same account. Same city. Two ways to show up.
+        One profile for both. Switch any time from the top bar.
       </motion.p>
     </main>
   );
