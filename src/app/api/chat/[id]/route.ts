@@ -23,6 +23,9 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   return NextResponse.json({
     meId: myId,
     kind: convo.kind,
+    closed: Boolean(convo.closed),
+    // the match's own opener, offered as a first line in a new dating chat
+    opener: convo.kind === "dating" ? ((other?.openingQuestion as string | undefined) ?? "") : "",
     other: {
       id: otherId,
       name: other?.name ?? "Someone",
@@ -46,6 +49,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   if (!convo) return NextResponse.json({ error: "not found" }, { status: 404 });
   const myId = String(me._id);
   if (!(convo.members as string[]).includes(myId)) return NextResponse.json({ error: "forbidden" }, { status: 403 });
+  if (convo.closed) return NextResponse.json({ error: "closed" }, { status: 409 });
 
   const now = new Date();
   const clean = String(text).trim().slice(0, 2000);

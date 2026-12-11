@@ -13,13 +13,15 @@ import {
   useMotionValueEvent,
   type PanInfo,
 } from "framer-motion";
-import { Heart, X, BadgeCheck, MapPin, RotateCcw, Sparkles, ChevronUp, Star, SlidersHorizontal } from "lucide-react";
+import { Heart, X, BadgeCheck, MapPin, RotateCcw, Sparkles, ChevronUp, Star, SlidersHorizontal, MessageCircle } from "lucide-react";
 import type { FeedAd } from "@/components/SponsoredCard";
 import { Skeleton } from "@/components/Skeleton";
 import { LikeBurst } from "@/components/LikeBurst";
 import { Reaction, type ReactionKind } from "@/components/Reaction";
 import { DatingFilters, type Filters } from "@/components/DatingFilters";
 import { haptic } from "@/lib/haptics";
+import { YOUR_TURN_LIMIT } from "@/lib/dating";
+import type { DatingPrompt } from "@/lib/types";
 
 type Card = {
   id: string;
@@ -32,6 +34,7 @@ type Card = {
   photo: string;
   verified: boolean;
   isNew?: boolean;
+  prompts?: DatingPrompt[];
   ad?: FeedAd;
 };
 
@@ -46,8 +49,8 @@ function Verified({ size = 20 }: { size?: number }) {
   return <BadgeCheck size={size} className="mb-1 shrink-0 text-white" fill="var(--rose)" aria-label="Verified" />;
 }
 
-// A full Hinge-style profile: real portrait + prompt cards derived from real data (no stock filler).
-function ProfileSheet({ card, onClose, onPass, onLike }: { card: Card; onClose: () => void; onPass: () => void; onLike: () => void }) {
+// A full Hinge-style profile: real portrait, their own prompt answers, then cards derived from real data (no stock filler).
+function ProfileSheet({ card, onClose, onPass, onLike, likePaused }: { card: Card; onClose: () => void; onPass: () => void; onLike: () => void; likePaused?: boolean }) {
   const controls = useDragControls();
   const reduce = useReducedMotion();
 
@@ -110,6 +113,13 @@ function ProfileSheet({ card, onClose, onPass, onLike }: { card: Card; onClose: 
           </div>
         </div>
 
+        {card.prompts?.map((p) => (
+          <div key={p.q} className="rounded-[24px] border border-white/[0.08] bg-white/[0.04] p-5">
+            <p className="text-[13px] font-semibold text-ink-faint">{p.q}</p>
+            <p className="mt-1.5 font-display text-[22px] leading-snug text-ink">{p.a}</p>
+          </div>
+        ))}
+
         {card.bio && (
           <div className="rounded-[24px] border border-white/[0.08] bg-white/[0.04] p-5">
             <p className="text-[13px] font-semibold text-ink-faint">About me</p>
@@ -140,7 +150,7 @@ function ProfileSheet({ card, onClose, onPass, onLike }: { card: Card; onClose: 
         <motion.button whileTap={{ scale: 0.92 }} transition={BTN_SPRING} onClick={onPass} className="grid h-14 flex-1 place-items-center rounded-full border border-white/10 bg-white/10 text-white backdrop-blur" aria-label="Pass">
           <X size={26} strokeWidth={2.4} />
         </motion.button>
-        <motion.button whileTap={{ scale: 0.92 }} transition={BTN_SPRING} onClick={onLike} className="grid h-14 flex-[1.4] place-items-center rounded-full bg-gradient-to-r from-[#ff6a8b] to-rose-deep text-white" style={{ boxShadow: "var(--shadow-rose)" }} aria-label="Like">
+        <motion.button whileTap={likePaused ? undefined : { scale: 0.92 }} transition={BTN_SPRING} onClick={onLike} disabled={likePaused} className="grid h-14 flex-[1.4] place-items-center rounded-full bg-gradient-to-r from-[#ff6a8b] to-rose-deep text-white disabled:opacity-35" style={{ boxShadow: likePaused ? undefined : "var(--shadow-rose)" }} aria-label={likePaused ? "Like, paused until you reply to your matches" : "Like"}>
           <Heart size={26} fill="currentColor" />
         </motion.button>
       </div>
@@ -266,6 +276,9 @@ export default function DatingDiscover() {
   const [ad, setAd] = useState<FeedAd | null>(null);
   const [detailOpen, setDetailOpen] = useState(false);
   const [likedMe, setLikedMe] = useState(0);
+  // conversations where the other person is waiting on me; at the limit, likes pause (passing still works)
+  const [yourTurn, setYourTurn] = useState(0);
+  const likePaused = yourTurn >= YOUR_TURN_LIMIT;
   const [flying, setFlying] = useState(false);
   const [burst, setBurst] = useState<{ k: number; kind: "like" | "super" } | null>(null);
   const [reaction, setReaction] = useState<{ k: number; kind: ReactionKind } | null>(null);
@@ -331,7 +344,10 @@ export default function DatingDiscover() {
   useEffect(() => {
     fetch("/api/dating/discover")
       .then((r) => r.json())
-      .then((d) => setCards(d.cards ?? []))
+      .then((d) => {
+        setCards(d.cards ?? []);
+        setYourTurn(d.yourTurn ?? 0);
+      })
       .catch(() => setCards([]));
     fetch("/api/me/profile")
       .then((r) => r.json())
@@ -397,6 +413,7 @@ export default function DatingDiscover() {
           body: JSON.stringify({ targetId: card.id, action }),
         });
         const data = await r.json();
+        if (r.status === 409) setYourTurn(data.yourTurn ?? YOUR_TURN_LIMIT);
         if (data.matched && data.match) {
           haptic("success");
           setMatch({ id: data.match.id, name: data.match.name, photo: data.match.photo });
@@ -412,6 +429,11 @@ export default function DatingDiscover() {
   const fling = useCallback(
     (card: Card, action: Exit, velocity = 0, fromButton = false) => {
       if (busy.current) return;
+      if (likePaused && action !== "pass" && !card.ad) {
+        haptic("warning");
+        animate(x, 0, { type: "spring", stiffness: 420, damping: 30 });
+        return;
+      }
       busy.current = true;
       setFlying(true);
       const isSuper = action === "super";
@@ -457,7 +479,7 @@ export default function DatingDiscover() {
         finish();
       })();
     },
-    [x, y, grab, i, reduce, commit]
+    [x, y, grab, i, reduce, commit, likePaused]
   );
 
   function rewind() {
@@ -475,6 +497,7 @@ export default function DatingDiscover() {
 
   function tapLike(card: Card, kind: "like" | "super") {
     if (busy.current) return;
+    if (likePaused) return fling(card, kind); // just the warning tick
     setBurst((b) => ({ k: (b?.k ?? 0) + 1, kind }));
     fling(card, kind, 0, true);
   }
@@ -565,6 +588,22 @@ export default function DatingDiscover() {
           </button>
         </div>
       </header>
+      {likePaused && (
+        <div role="status" className="pop-in mb-3 flex items-center gap-3 rounded-[22px] border border-line bg-surface px-4 py-2.5">
+          <div className="min-w-0 flex-1">
+            <p className="text-[14px] font-semibold text-ink">
+              You&apos;ve got <span className="tnum">{yourTurn}</span> people waiting on a reply
+            </p>
+            <p className="mt-0.5 text-[12px] text-ink-soft">Go be charming, then come back. Passing still works.</p>
+          </div>
+          <button
+            onClick={() => router.push("/dating/matches")}
+            className="press inline-flex shrink-0 items-center gap-1.5 rounded-full bg-rose px-3.5 py-2 text-[13px] font-semibold text-white"
+          >
+            <MessageCircle size={14} /> Matches
+          </button>
+        </div>
+      )}
       <AnimatePresence>
         {filtersOpen && filters && (
           <DatingFilters
@@ -584,7 +623,7 @@ export default function DatingDiscover() {
         )}
       </AnimatePresence>
 
-      <div className="relative mx-auto h-[calc(100dvh-15.5rem)] max-h-[620px] w-full max-w-[400px]">
+      <div className={`relative mx-auto ${likePaused ? "h-[calc(100dvh-22.5rem)]" : "h-[calc(100dvh-15.5rem)]"} max-h-[620px] w-full max-w-[400px]`}>
         {reaction && <Reaction key={reaction.k} kind={reaction.kind} />}
         {done ? (
           <div className="pop-in absolute inset-0 grid place-items-center rounded-[32px] border border-line bg-surface text-center">
@@ -695,9 +734,10 @@ export default function DatingDiscover() {
           </motion.div>
           <motion.button
             onClick={() => tapLike(top, "super")}
-            whileTap={{ scale: 0.86 }}
+            disabled={likePaused}
+            whileTap={likePaused ? undefined : { scale: 0.86 }}
             transition={BTN_SPRING}
-            className="relative grid size-14 shrink-0 place-items-center rounded-full bg-ember text-bg"
+            className="relative grid size-14 shrink-0 place-items-center rounded-full bg-ember text-bg disabled:opacity-35"
             style={{ boxShadow: "0 12px 30px -10px rgba(255,178,122,0.6)" }}
             aria-label="Super like"
           >
@@ -707,11 +747,12 @@ export default function DatingDiscover() {
           <motion.div style={{ scale: likeGrow }} className="flex-[1.4]">
             <motion.button
               onClick={() => tapLike(top, "like")}
-              whileTap={{ scale: 0.92 }}
+              disabled={likePaused}
+              whileTap={likePaused ? undefined : { scale: 0.92 }}
               transition={BTN_SPRING}
-              className="relative grid h-14 w-full place-items-center rounded-full bg-gradient-to-r from-[#ff6a8b] to-rose-deep text-white"
-              style={{ boxShadow: "var(--shadow-rose)" }}
-              aria-label="Like"
+              className="relative grid h-14 w-full place-items-center rounded-full bg-gradient-to-r from-[#ff6a8b] to-rose-deep text-white disabled:opacity-35"
+              style={{ boxShadow: likePaused ? undefined : "var(--shadow-rose)" }}
+              aria-label={likePaused ? "Like, paused until you reply to your matches" : "Like"}
             >
               <Heart size={26} fill="currentColor" />
               {burst?.kind === "like" && !reduce && <LikeBurst key={burst.k} color="#fff" />}
@@ -724,6 +765,7 @@ export default function DatingDiscover() {
         {detailOpen && top && !top.ad && (
           <ProfileSheet
             card={top}
+            likePaused={likePaused}
             onClose={() => setDetailOpen(false)}
             onPass={() => { setDetailOpen(false); fling(top, "pass", 0, true); }}
             onLike={() => { setDetailOpen(false); fling(top, "like", 0, true); }}

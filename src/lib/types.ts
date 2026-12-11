@@ -747,3 +747,15 @@ export interface AdEvent {
   placement?: AdPlacement;
   createdAt: Date;
 }
+
+// Dating card prompts (users.datingPrompts) and the opener shown to new matches (users.openingQuestion).
+export interface DatingPrompt {
+  q: string;
+  a: string;
+}
+
+// merged into User above (declaration merging keeps this edit append-only)
+export interface User {
+  datingPrompts?: DatingPrompt[];
+  openingQuestion?: string;
+}

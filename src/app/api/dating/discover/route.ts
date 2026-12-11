@@ -6,6 +6,7 @@ import { notify } from "@/lib/notify";
 import { DEFAULT_CATEGORIES } from "@/lib/config";
 import { hashString, seekingOf, wants, ageRangeOf } from "@/lib/utils";
 import { portraitFor } from "@/lib/photos";
+import { YOUR_TURN_LIMIT, yourTurnFor } from "@/lib/dating";
 
 const CAT_LABEL: Record<string, string> = Object.fromEntries(
   (DEFAULT_CATEGORIES as { id: string; label: string }[]).map((c) => [c.id, c.label])
@@ -32,6 +33,12 @@ export async function GET() {
   const passedSet = new Set((me.passedIds ?? []).map((x) => String(x)));
   const blockedSet = new Set((me.blockedIds ?? []).map((x) => String(x)));
   const myId = String(me._id);
+  // people I've already liked or matched with don't come round again
+  const [myLikes, myMatches] = await Promise.all([
+    d.collection("datingLikes").find({ fromId: myId }, { projection: { toId: 1 } }).toArray(),
+    d.collection("datingMatches").find({ pair: myId }, { projection: { pair: 1 } }).toArray(),
+  ]);
+  const doneSet = new Set([...myLikes.map((l) => String(l.toId)), ...myMatches.flatMap((m) => (m.pair as string[]).map(String))]);
 
   // Everyone in the city is a candidate; dating is a lens over the same people graph.
   // Both sides have to want each other: I see people of the gender I seek, who seek mine.
@@ -54,6 +61,7 @@ export async function GET() {
   const eligibleAll = rawDocs.filter(
     (u) =>
       String(u._id) !== myId &&
+      !doneSet.has(String(u._id)) &&
       !blockedSet.has(String(u._id)) &&
       !((u.blockedIds as string[]) ?? []).map(String).includes(myId) &&
       wants(u as { seeking?: string; gender?: string }, me)
@@ -78,6 +86,7 @@ export async function GET() {
         distanceKm: dist,
         interests,
         bio: (u.datingBio as string) || (u.bio as string) || "",
+        prompts: (u.datingPrompts as { q: string; a: string }[] | undefined) ?? [],
         photo: portraitFor(seed, u.gender as string),
         verified: Boolean(u.verification && u.verification !== "none"),
         isNew: u.createdAt ? Date.now() - new Date(u.createdAt as string | Date).getTime() < 21 * 864e5 : false,
@@ -88,7 +97,7 @@ export async function GET() {
     .sort((a, b) => Number(Boolean(a.away)) - Number(Boolean(b.away)) || (a.distanceKm ?? 1e9) - (b.distanceKm ?? 1e9))
     .slice(0, 40);
 
-  return NextResponse.json({ cards });
+  return NextResponse.json({ cards, yourTurn: await yourTurnFor(d, myId) });
 }
 
 export async function POST(req: Request) {
@@ -108,6 +117,12 @@ export async function POST(req: Request) {
       { $addToSet: { passedIds: new ObjectId(String(targetId)) } }
     );
     return NextResponse.json({ ok: true });
+  }
+
+  // likes pause while people are waiting on a reply from me; passing is always allowed
+  const yourTurn = await yourTurnFor(d, myId);
+  if (yourTurn >= YOUR_TURN_LIMIT) {
+    return NextResponse.json({ error: "reply to your matches first", yourTurn }, { status: 409 });
   }
 
   // like -> store, check reciprocity

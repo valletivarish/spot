@@ -12,7 +12,7 @@ export async function GET(req: Request) {
   const kind = new URL(req.url).searchParams.get("kind");
 
   const d = await getDb();
-  const q: Record<string, unknown> = { members: myId };
+  const q: Record<string, unknown> = { members: myId, closed: { $ne: true } };
   if (kind === "friends" || kind === "dating") q.kind = kind;
   const convos = await d.collection("convos").find(q).sort({ lastMessageAt: -1 }).limit(60).toArray();
 

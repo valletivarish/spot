@@ -9,17 +9,20 @@ import { Avatars, LiveDot, Tick } from "@/components/ui";
 import { Skeleton } from "@/components/Skeleton";
 import { SponsoredVibe } from "@/components/SponsoredVibe";
 import { coverFor } from "@/lib/covers";
+import { Board } from "@/components/Board";
+import { groupRooms, placesLabel, type RoomGroup, type Room as BaseRoom } from "@/lib/rooms";
 import { haptic } from "@/lib/haptics";
 
-type Room = { id: string; title: string; topic: string; neighborhood: string; live: number; faces?: string[] };
+type Room = BaseRoom;
 type Person = { id: string; name: string; age: number; neighborhood: string; sameArea: boolean; shared: string[]; photo: string };
-type Tab = "rooms" | "people";
+type Tab = "rooms" | "people" | "board";
 
 const EASE = [0.16, 1, 0.3, 1] as const;
 const POLL_MS = 15000;
 
 export default function Nearby({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
-  const initial = use(searchParams).tab === "people" ? "people" : "rooms";
+  const asked = use(searchParams).tab;
+  const initial: Tab = asked === "people" || asked === "board" ? asked : "rooms";
   const [tab, setTab] = useState<Tab>(initial);
   const [rooms, setRooms] = useState<Room[] | null>(null);
   const [people, setPeople] = useState<Person[] | null>(null);
@@ -54,7 +57,8 @@ export default function Nearby({ searchParams }: { searchParams: Promise<{ tab?:
     window.history.replaceState(null, "", `?tab=${t}`);
   }
 
-  const liveRooms = rooms?.filter((r) => r.live > 0) ?? [];
+  const groups = groupRooms(rooms ?? []);
+  const inRooms = groups.reduce((n, r) => n + r.live, 0);
 
   return (
     <div className="px-4 pt-3">
@@ -62,11 +66,17 @@ export default function Nearby({ searchParams }: { searchParams: Promise<{ tab?:
       <div className="mt-2 flex h-5 items-center gap-2 text-[14px] text-ink-soft">
         {rooms && people ? (
           <>
-            {liveRooms.length > 0 && <LiveDot />}
+            {inRooms > 0 && <LiveDot />}
             <span className="truncate">
               {area && <span className="font-semibold text-ink">{area}</span>}
               {area && " · "}
-              <Tick n={liveRooms.length} /> live {liveRooms.length === 1 ? "room" : "rooms"} · <Tick n={people.length} /> people around
+              {inRooms > 0 ? (
+                <>
+                  <Tick n={inRooms} /> people in live rooms
+                </>
+              ) : (
+                "Quiet right now"
+              )}
             </span>
           </>
         ) : (
@@ -77,8 +87,9 @@ export default function Nearby({ searchParams }: { searchParams: Promise<{ tab?:
       <div role="tablist" aria-label="Nearby" className="mt-5 flex rounded-full bg-surface-2 p-1">
         {(
           [
-            ["rooms", "Live rooms", rooms?.length],
+            ["rooms", "Live rooms", rooms ? groups.length : undefined],
             ["people", "People", people?.length],
+            ["board", "Board", undefined],
           ] as const
         ).map(([key, label, count]) => {
           const active = tab === key;
@@ -117,16 +128,23 @@ export default function Nearby({ searchParams }: { searchParams: Promise<{ tab?:
           transition={{ duration: 0.2, ease: EASE }}
           className="mt-5"
         >
-          {tab === "rooms" ? <Rooms rooms={rooms} /> : <People people={people} />}
+          {tab === "rooms" ? (
+            <>
+              <Rooms rooms={rooms ? groups : null} />
+              <SpotlightEntry />
+            </>
+          ) : tab === "people" ? (
+            <People people={people} />
+          ) : (
+            <Board />
+          )}
         </motion.div>
       </AnimatePresence>
-
-      <SpotlightEntry />
     </div>
   );
 }
 
-function Rooms({ rooms }: { rooms: Room[] | null }) {
+function Rooms({ rooms }: { rooms: RoomGroup[] | null }) {
   if (!rooms)
     return (
       <div role="status" aria-label="Loading">
@@ -164,7 +182,7 @@ function Rooms({ rooms }: { rooms: Room[] | null }) {
   );
 }
 
-function FeaturedRoom({ room }: { room: Room }) {
+function FeaturedRoom({ room }: { room: RoomGroup }) {
   return (
     <Link
       href={`/vibe/${room.id}`}
@@ -179,7 +197,7 @@ function FeaturedRoom({ room }: { room: Room }) {
             <LiveDot className="bg-white" />
             Busiest right now
           </span>
-          <span className="text-[13px] text-white/80">{room.neighborhood}</span>
+          <span className="min-w-0 truncate text-[13px] text-white/80">{placesLabel(room.places)}</span>
         </div>
         <h2 className="mt-5 max-w-[16ch] font-display text-[28px] font-semibold leading-[1.05] text-balance">{room.title}</h2>
         {room.topic && <p className="mt-1.5 line-clamp-1 text-[14px] text-white/80">{room.topic}</p>}
@@ -199,7 +217,7 @@ function FeaturedRoom({ room }: { room: Room }) {
   );
 }
 
-function RoomTile({ room }: { room: Room }) {
+function RoomTile({ room }: { room: RoomGroup }) {
   const live = room.live > 0;
   return (
     <Link href={`/vibe/${room.id}`} className="press flex min-h-[164px] flex-col rounded-3xl bg-mint-soft p-4">
@@ -214,7 +232,7 @@ function RoomTile({ room }: { room: Room }) {
         )}
       </span>
       <h3 className="mt-2.5 line-clamp-2 font-display text-[18px] font-semibold leading-[1.15] text-ink">{room.title}</h3>
-      <p className="mt-1 line-clamp-1 text-[12px] text-ink-soft">{room.neighborhood}</p>
+      <p className="mt-1 line-clamp-1 text-[12px] text-ink-soft">{placesLabel(room.places)}</p>
       <div className="mt-auto pt-3">{room.faces?.length ? <Avatars photos={room.faces} max={4} size={28} ring="ring-mint-soft" /> : null}</div>
     </Link>
   );

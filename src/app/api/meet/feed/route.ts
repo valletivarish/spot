@@ -21,7 +21,13 @@ export async function GET() {
   const myId = String(me._id);
   const d = await getDb();
 
-  const posts = await d.collection("posts").find({}).sort({ createdAt: -1 }).limit(40).toArray();
+  // The board is for what's happening now: posts older than 30 days drop off.
+  const posts = await d
+    .collection("posts")
+    .find({ createdAt: { $gte: new Date(Date.now() - 30 * 864e5) } })
+    .sort({ createdAt: -1 })
+    .limit(40)
+    .toArray();
   const authorIds = [...new Set(posts.map((p) => String(p.authorId)))];
   const users = await d.collection("users").find({ _id: { $in: authorIds.map((a) => new ObjectId(a)) } }).toArray();
   const byId = new Map(users.map((u) => [String(u._id), u]));

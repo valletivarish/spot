@@ -3,8 +3,9 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Heart, Lock, MessageCircle } from "lucide-react";
+import { Heart, MessageCircle } from "lucide-react";
 import { Skeleton } from "@/components/Skeleton";
+import { haptic } from "@/lib/haptics";
 
 type Match = {
   id: string;
@@ -14,6 +15,7 @@ type Match = {
   photo: string;
   matchedAt?: string;
 };
+type Liker = { id: string; name: string; age: number; photo: string };
 
 // matched in the last two days: gets the rose ring and a "New" tag
 const NEW_MS = 48 * 60 * 60 * 1000;
@@ -24,8 +26,36 @@ export default function Matches() {
   const router = useRouter();
   const [data, setData] = useState<{
     matches: Match[];
-    likedMeCount: number;
+    likedMe: Liker[];
   } | null>(null);
+  const [note, setNote] = useState("");
+  const [busyId, setBusyId] = useState("");
+
+  // like back someone who already liked me: that is a match, so go straight to the chat
+  async function likeBack(l: Liker) {
+    if (busyId) return;
+    setBusyId(l.id);
+    haptic("tap");
+    try {
+      const r = await fetch("/api/dating/discover", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ targetId: l.id, action: "like" }),
+      });
+      const d = await r.json();
+      if (r.status === 409) {
+        haptic("warning");
+        setNote(`${d.yourTurn} people are waiting on a reply. Answer them, then come back for ${l.name.split(" ")[0]}.`);
+        return;
+      }
+      if (d.matched) {
+        haptic("success");
+        await openChat(l.id);
+      }
+    } finally {
+      setBusyId("");
+    }
+  }
 
   async function openChat(targetId: string) {
     const r = await fetch("/api/chat/start", {
@@ -43,10 +73,10 @@ export default function Matches() {
       .then((d) =>
         setData({
           matches: d.matches ?? [],
-          likedMeCount: d.likedMeCount ?? 0,
+          likedMe: d.likedMe ?? [],
         }),
       )
-      .catch(() => setData({ matches: [], likedMeCount: 0 }));
+      .catch(() => setData({ matches: [], likedMe: [] }));
   }, []);
 
   if (!data) {
@@ -87,20 +117,42 @@ export default function Matches() {
         </p>
       </header>
 
-      {/* story strip: who liked you first, then every match, newest first with a rose ring */}
-      {(data.likedMeCount > 0 || data.matches.length > 0) && (
-        <div className="no-bar -mx-4 mb-6 flex snap-x gap-3 overflow-x-auto px-4 pb-1">
-          {data.likedMeCount > 0 && (
-            <Link href="/dating" className="press flex w-[68px] shrink-0 snap-start flex-col items-center gap-1.5">
-              <span className="grid size-[68px] place-items-center rounded-full bg-gradient-to-br from-[#ff6a8b] to-rose-deep text-white" style={{ boxShadow: "var(--shadow-rose)" }}>
-                <span className="flex flex-col items-center leading-none">
-                  <span className="tnum font-display text-[22px]">{data.likedMeCount}</span>
-                  <Lock size={11} className="mt-0.5 opacity-80" />
+      {/* people who liked me first and are waiting on my answer: shown in full, no blur, no paywall */}
+      {data.likedMe.length > 0 && (
+        <section className="mb-6" aria-labelledby="liked-you">
+          <div className="mb-2.5 flex items-baseline justify-between">
+            <h2 id="liked-you" className="font-display text-[22px] font-semibold text-ink">Liked you</h2>
+            <span className="text-[12px] text-ink-faint">Tap to like back</span>
+          </div>
+          <div className="no-bar -mx-4 flex snap-x gap-3 overflow-x-auto px-4 pb-1">
+            {data.likedMe.map((l) => (
+              <button
+                key={l.id}
+                onClick={() => likeBack(l)}
+                disabled={!!busyId}
+                aria-label={`Like back ${l.name}, ${l.age}`}
+                className="press relative w-[112px] shrink-0 snap-start overflow-hidden rounded-2xl bg-surface-2 text-left disabled:opacity-70"
+                style={{ boxShadow: "var(--shadow-card)" }}
+              >
+                <img src={l.photo} alt="" className="aspect-[3/4] w-full object-cover" />
+                <div className="absolute inset-0 bg-gradient-to-t from-[#0b0707]/90 via-transparent via-50% to-transparent" />
+                <span className="absolute right-2 top-2 grid size-7 place-items-center rounded-full bg-rose text-white" aria-hidden>
+                  <Heart size={13} fill="currentColor" />
                 </span>
-              </span>
-              <span className="w-full truncate text-center text-[12px] font-medium text-ink-soft">Likes you</span>
-            </Link>
-          )}
+                <p className="absolute inset-x-0 bottom-0 flex items-baseline gap-1 p-2.5 font-display text-[17px] leading-none text-white">
+                  <span className="truncate">{l.name.split(" ")[0]}</span>
+                  <span className="tnum text-[14px] font-light text-white/60">{l.age}</span>
+                </p>
+              </button>
+            ))}
+          </div>
+          {note && <p role="status" className="mt-2.5 text-[13px] text-ink-soft">{note}</p>}
+        </section>
+      )}
+
+      {/* story strip: every match, newest first with a rose ring */}
+      {data.matches.length > 0 && (
+        <div className="no-bar -mx-4 mb-6 flex snap-x gap-3 overflow-x-auto px-4 pb-1">
           {data.matches.map((m) => {
             const n = isNew(m);
             return (
@@ -114,6 +166,7 @@ export default function Matches() {
           })}
         </div>
       )}
+
 
       {data.matches.length === 0 ? (
         <div className="pop-in mt-4 flex flex-col items-center rounded-[32px] border border-white/[0.08] bg-white/[0.04] px-6 py-14 text-center">

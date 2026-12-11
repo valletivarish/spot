@@ -2,8 +2,11 @@
 
 import { useEffect, useState } from "react";
 import { motion, useReducedMotion } from "framer-motion";
-import { Loader2, BadgeCheck, MapPin, Check, Pencil } from "lucide-react";
+import { Loader2, BadgeCheck, MapPin, Check, Pencil, Plus, X } from "lucide-react";
 import { Skeleton } from "@/components/Skeleton";
+import { haptic } from "@/lib/haptics";
+import { DATING_PROMPTS, MAX_PROMPTS } from "@/lib/dating";
+import type { DatingPrompt } from "@/lib/types";
 
 type Profile = {
   name: string;
@@ -29,6 +32,46 @@ export default function DatingProfile() {
   const [bio, setBio] = useState("");
   const [saving, setSaving] = useState(false);
   const reduce = useReducedMotion();
+  const [prompts, setPrompts] = useState<DatingPrompt[]>([]);
+  const [opener, setOpener] = useState("");
+  const [savedOpener, setSavedOpener] = useState("");
+  // the prompt being written: index into prompts, or -1 for a new one
+  const [draft, setDraft] = useState<{ idx: number; q: string; a: string } | null>(null);
+
+  useEffect(() => {
+    fetch("/api/dating/profile")
+      .then((r) => r.json())
+      .then((d) => {
+        setPrompts(d.prompts ?? []);
+        setOpener(d.openingQuestion ?? "");
+        setSavedOpener(d.openingQuestion ?? "");
+      })
+      .catch(() => {});
+  }, []);
+
+  async function saveDating(body: { prompts?: DatingPrompt[]; openingQuestion?: string }) {
+    const r = await fetch("/api/dating/profile", {
+      method: "PATCH",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(body),
+    }).catch(() => null);
+    const d = await r?.json().catch(() => null);
+    if (!d || d.error) return;
+    haptic("success");
+    setPrompts(d.prompts);
+    setOpener(d.openingQuestion);
+    setSavedOpener(d.openingQuestion);
+  }
+
+  function commitDraft() {
+    if (!draft || !draft.a.trim()) return;
+    const next = [...prompts];
+    if (draft.idx < 0) next.push({ q: draft.q, a: draft.a });
+    else next[draft.idx] = { q: draft.q, a: draft.a };
+    setPrompts(next);
+    setDraft(null);
+    saveDating({ prompts: next });
+  }
 
   useEffect(() => {
     fetch("/api/me/profile")
@@ -139,6 +182,110 @@ export default function DatingProfile() {
             <p className="mt-2 text-[15px] leading-relaxed text-ink">
               {p.bio || <span className="text-ink-faint">Add a short bio so people know who they are matching with.</span>}
             </p>
+          )}
+        </section>
+
+
+        <section className="rounded-[24px] border border-white/[0.08] bg-white/[0.04] p-5">
+          <div className="flex items-baseline justify-between">
+            <h2 className="font-sans text-[13px] font-semibold tracking-normal text-ink-faint">Prompts</h2>
+            <span className="tnum text-[12px] text-ink-faint">{prompts.length} of {MAX_PROMPTS}</span>
+          </div>
+          <div className="mt-3 space-y-2.5">
+            {prompts.map((pr, idx) =>
+              draft?.idx === idx ? null : (
+                <div key={pr.q} className="rounded-2xl border border-line bg-bg-2 p-4">
+                  <div className="flex items-start gap-2">
+                    <p className="flex-1 text-[13px] font-semibold text-ink-soft">{pr.q}</p>
+                    <button onClick={() => setDraft({ idx, q: pr.q, a: pr.a })} aria-label={`Edit ${pr.q}`} className="press -m-1.5 grid size-8 place-items-center rounded-full text-rose">
+                      <Pencil size={14} />
+                    </button>
+                    <button
+                      onClick={() => {
+                        haptic("tap");
+                        const next = prompts.filter((_, k) => k !== idx);
+                        setPrompts(next);
+                        saveDating({ prompts: next });
+                      }}
+                      aria-label={`Remove ${pr.q}`}
+                      className="press -m-1.5 grid size-8 place-items-center rounded-full text-ink-faint"
+                    >
+                      <X size={15} />
+                    </button>
+                  </div>
+                  <p className="mt-1 font-display text-[19px] leading-snug text-ink">{pr.a}</p>
+                </div>
+              )
+            )}
+
+            {draft ? (
+              <div className="pop-in rounded-2xl border border-rose/40 bg-bg-2 p-4">
+                {draft.idx < 0 && (
+                  <div className="no-bar -mx-4 mb-3 flex gap-2 overflow-x-auto px-4">
+                    {DATING_PROMPTS.filter((q) => !prompts.some((x) => x.q === q)).map((q) => (
+                      <button
+                        key={q}
+                        onClick={() => setDraft({ ...draft, q })}
+                        aria-pressed={draft.q === q}
+                        className={`press shrink-0 rounded-full border px-3 py-1.5 text-[13px] font-medium transition-colors ${
+                          draft.q === q ? "border-transparent bg-rose text-white" : "border-line-strong text-ink-soft"
+                        }`}
+                      >
+                        {q}
+                      </button>
+                    ))}
+                  </div>
+                )}
+                <p className="text-[13px] font-semibold text-ink-soft">{draft.q}</p>
+                <textarea
+                  autoFocus
+                  value={draft.a}
+                  onChange={(e) => setDraft({ ...draft, a: e.target.value })}
+                  rows={2}
+                  maxLength={120}
+                  aria-label={draft.q}
+                  placeholder="Be specific. Irani chai at 11pm beats long walks."
+                  className="mt-2 w-full resize-none rounded-xl border border-line-strong bg-bg px-3 py-2.5 text-[15px] text-ink outline-none placeholder:text-ink-faint focus:border-rose"
+                />
+                <div className="mt-2 flex items-center gap-2">
+                  <button onClick={commitDraft} disabled={!draft.a.trim()} className="press inline-flex items-center gap-1.5 rounded-full bg-rose px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">
+                    <Check size={15} /> Save
+                  </button>
+                  <button onClick={() => setDraft(null)} className="press rounded-full px-3 py-2 text-sm font-semibold text-ink-soft">Cancel</button>
+                  <span className="tnum ml-auto text-[12px] text-ink-faint">{draft.a.length}/120</span>
+                </div>
+              </div>
+            ) : (
+              prompts.length < MAX_PROMPTS && (
+                <button
+                  onClick={() => {
+                    const q = DATING_PROMPTS.find((x) => !prompts.some((pr) => pr.q === x))!;
+                    setDraft({ idx: -1, q, a: "" });
+                  }}
+                  className="press flex w-full items-center justify-center gap-1.5 rounded-2xl border border-dashed border-line-strong py-3.5 text-sm font-semibold text-rose"
+                >
+                  <Plus size={16} /> {prompts.length ? "Add another prompt" : "Add a prompt people can reply to"}
+                </button>
+              )
+            )}
+          </div>
+        </section>
+
+        <section className="rounded-[24px] border border-white/[0.08] bg-white/[0.04] p-5">
+          <h2 className="font-sans text-[13px] font-semibold tracking-normal text-ink-faint">Opening question</h2>
+          <p className="mt-1 text-[13px] text-ink-soft">New matches see this at the top of your chat, so nobody has to open with hey.</p>
+          <input
+            value={opener}
+            onChange={(e) => setOpener(e.target.value)}
+            maxLength={140}
+            aria-label="Opening question"
+            placeholder="Settle this: biryani from Paradise or Bawarchi?"
+            className="mt-3 h-11 w-full rounded-full border border-line-strong bg-bg-2 px-4 text-[15px] text-ink outline-none placeholder:text-ink-faint focus:border-rose"
+          />
+          {opener.trim() !== savedOpener && (
+            <button onClick={() => saveDating({ openingQuestion: opener })} className="press pop-in mt-2 inline-flex items-center gap-1.5 rounded-full bg-rose px-4 py-2 text-sm font-semibold text-white">
+              <Check size={15} /> Save
+            </button>
           )}
         </section>
 

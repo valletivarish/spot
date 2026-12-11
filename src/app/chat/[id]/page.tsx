@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, useCallback } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
-import { ArrowLeft, ArrowUp, MoreVertical, Ban, Flag, Check, MessageCircleOff } from "lucide-react";
+import { ArrowLeft, ArrowUp, MoreVertical, Ban, Flag, Check, MessageCircleOff, HandHeart, Quote } from "lucide-react";
 import { Skeleton } from "@/components/Skeleton";
 import { haptic } from "@/lib/haptics";
 
@@ -11,6 +11,8 @@ type Msg = { id: string; fromId: string; text: string; createdAt: string };
 type Data = {
   meId: string;
   kind: "dating" | "friends";
+  closed?: boolean;
+  opener?: string;
   other: { id: string; name: string; neighborhood: string; photo: string };
   messages: Msg[];
 };
@@ -27,6 +29,7 @@ export default function ChatThread() {
   const [menu, setMenu] = useState(false);
   const [toast, setToast] = useState("");
   const endRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
   // follow new messages only while the reader is at the bottom; never yank them out of the history
   const pinnedRef = useRef(true);
   const inFlight = useRef(0);
@@ -45,6 +48,19 @@ export default function ChatThread() {
     await fetch("/api/safety/report", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ targetId: data.other.id, reason: "inappropriate" }) }).catch(() => {});
     setMenu(false);
     setToast("Thanks, we will look into it.");
+    setTimeout(() => setToast(""), 2500);
+  }
+
+  // "Not feeling it": one tap sends a kind sign-off and closes the chat for both of us
+  async function notFeelingIt() {
+    if (!data || data.closed) return;
+    haptic("warning");
+    setMenu(false);
+    const r = await fetch(`/api/chat/${id}/close`, { method: "POST" }).catch(() => null);
+    if (!r?.ok) return;
+    const fresh = await fetch(`/api/chat/${id}`).then((x) => x.json()).catch(() => null);
+    if (fresh && !fresh.error) setData(fresh);
+    setToast("Sent a kind goodbye and closed the chat.");
     setTimeout(() => setToast(""), 2500);
   }
 
@@ -71,7 +87,8 @@ export default function ChatThread() {
           if (!cur) return cur;
           const have = new Set(cur.messages.map((m) => m.id));
           const fresh = (d.messages as Msg[]).filter((m) => !have.has(m.id) && !savedIds.current.has(m.id));
-          return fresh.length ? { ...cur, messages: [...cur.messages, ...fresh] } : cur;
+          if (!fresh.length && Boolean(d.closed) === Boolean(cur.closed)) return cur;
+          return { ...cur, closed: d.closed, messages: [...cur.messages, ...fresh] };
         });
       } catch {}
     }, 4000);
@@ -135,6 +152,9 @@ export default function ChatThread() {
   const accent = friends ? "bg-mint text-bg" : "bg-rose text-white";
   const back = () => router.push(friends ? "/meet/chats" : "/dating/matches");
   const hasText = text.trim().length > 0;
+  const closed = Boolean(data.closed);
+  const theirTurn = !friends && !closed && count > 0 && data.messages[count - 1].fromId !== data.meId;
+  const opener = !friends && !closed && count === 0 ? data.opener : "";
 
   return (
     <div className={`${friends ? "theme-day " : ""}flex h-dvh flex-col bg-bg text-ink`}>
@@ -165,6 +185,22 @@ export default function ChatThread() {
               <img src={data.other.photo} alt="" className="mx-auto size-20 rounded-full border-2 border-surface object-cover" style={{ boxShadow: "var(--shadow-card)" }} />
               <p className="mt-3 font-display text-lg font-semibold text-ink">Say hello to {data.other.name}</p>
               <p className="mt-1 text-sm text-ink-soft">{friends ? "You share interests nearby." : "You liked each other."}</p>
+              {opener && (
+                <button
+                  onClick={() => {
+                    haptic("tap");
+                    setText(`"${opener}" `);
+                    inputRef.current?.focus();
+                  }}
+                  className="press mx-auto mt-5 block max-w-[300px] rounded-3xl border border-rose/30 bg-rose-soft px-4 py-3.5 text-left"
+                >
+                  <span className="flex items-center gap-1.5 text-[12px] font-semibold text-rose">
+                    <Quote size={13} /> {data.other.name.split(" ")[0]} wants to know
+                  </span>
+                  <span className="mt-1 block font-display text-[18px] leading-snug text-ink">{opener}</span>
+                  <span className="mt-2 block text-[12px] text-ink-soft">Tap to answer it as your first message</span>
+                </button>
+              )}
             </div>
           </div>
         ) : (
@@ -202,9 +238,24 @@ export default function ChatThread() {
         <div ref={endRef} />
       </div>
 
+      {closed ? (
+        <div className="border-t border-line bg-surface px-4 py-4 pb-[max(1rem,env(safe-area-inset-bottom))] text-center">
+          <p className="text-sm text-ink-soft">This chat is closed. You are no longer matched.</p>
+          <button onClick={back} className="press mt-2 text-sm font-semibold text-rose">Back to matches</button>
+        </div>
+      ) : (
       <div className="border-t border-line bg-surface px-3 py-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom))]">
+        {theirTurn && (
+          <div className="mb-2 flex items-center justify-between gap-2 px-1">
+            <p className="text-[12px] text-ink-faint">Your turn to reply</p>
+            <button onClick={notFeelingIt} className="press inline-flex items-center gap-1.5 rounded-full border border-line-strong px-3 py-1.5 text-[12px] font-semibold text-ink-soft">
+              <HandHeart size={14} /> Not feeling it
+            </button>
+          </div>
+        )}
         <div className="flex items-center gap-2">
           <input
+            ref={inputRef}
             value={text}
             onChange={(e) => setText(e.target.value)}
             onKeyDown={(e) => e.key === "Enter" && send()}
@@ -234,6 +285,7 @@ export default function ChatThread() {
           </motion.button>
         </div>
       </div>
+      )}
 
       <AnimatePresence>
         {menu && (
@@ -251,6 +303,12 @@ export default function ChatThread() {
               style={{ boxShadow: "var(--shadow-pop)" }}
             >
               <div className="mx-auto mb-2 h-1 w-10 rounded-full bg-line-strong" />
+              {!friends && !closed && (
+                <button onClick={notFeelingIt} className="press flex w-full items-center gap-3 rounded-2xl px-4 py-3.5 text-left text-[15px] font-semibold text-ink">
+                  <HandHeart size={18} className="text-ink-soft" /> Not feeling it
+                  <span className="ml-auto text-[12px] font-normal text-ink-faint">Sends a kind goodbye</span>
+                </button>
+              )}
               <button onClick={report} className="press flex w-full items-center gap-3 rounded-2xl px-4 py-3.5 text-left text-[15px] font-semibold text-ink">
                 <Flag size={18} className="text-ink-soft" /> Report {data.other.name}
               </button>
