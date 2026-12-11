@@ -12,6 +12,10 @@ export function NavDirection() {
     const onClick = (e: MouseEvent) => {
       const a = (e.target as Element | null)?.closest?.("a[href]") as HTMLAnchorElement | null;
       if (!a || a.target === "_blank" || a.origin !== location.origin) return;
+      if (a.closest("[data-tabbar]")) {
+        root.dataset.nav = "tab"; // tab bar: Home (/meet) and Plans (/meet/plans) are siblings, whatever the depth
+        return;
+      }
       const from = depth(location.pathname);
       const to = depth(a.pathname);
       root.dataset.nav = to > from ? "forward" : to < from ? "back" : "tab";
