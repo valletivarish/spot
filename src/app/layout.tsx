@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Fraunces, Instrument_Sans } from "next/font/google";
 import "./globals.css";
+import { NavDirection } from "@/components/NavDirection";
 
 const display = Fraunces({
   subsets: ["latin"],
@@ -37,6 +38,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         <div className="grain relative z-0 mx-auto flex min-h-dvh w-full max-w-[440px] flex-col overflow-x-clip bg-bg">
           {children}
         </div>
+        <NavDirection />
       </body>
     </html>
   );

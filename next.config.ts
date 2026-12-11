@@ -6,6 +6,8 @@ const nextConfig: NextConfig = {
   // The MongoDB driver is Node-only (native BSON addons); keep it out of the
   // bundler so it runs natively in Node route handlers / server components.
   serverExternalPackages: ["mongodb"],
+  // native page transitions: screens slide by direction instead of popping in
+  experimental: { viewTransition: true },
   images: {
     remotePatterns: [
       { protocol: "https", hostname: "api.dicebear.com" },

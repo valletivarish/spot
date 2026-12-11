@@ -209,18 +209,30 @@ h1, h2, h3, .font-display {
 
 /* ---------- motion system (shared) ---------- */
 
-/* list stagger: put .stagger on a list container; children rise in sequence */
+/* list stagger: put .stagger on a list container; children rise in sequence.
+   The first six arrive with the page; the rest wait and rise as they scroll into view,
+   so items far down are not spent animating off-screen. */
+@keyframes stagger-in {
+  from { opacity: 0; transform: translateY(18px) scale(0.98); }
+}
 .stagger > * {
-  animation: rise 0.55s var(--ease-out) backwards;
+  animation: stagger-in 0.6s var(--ease-out) backwards;
 }
 .stagger > *:nth-child(1) { animation-delay: 0ms; }
-.stagger > *:nth-child(2) { animation-delay: 45ms; }
-.stagger > *:nth-child(3) { animation-delay: 90ms; }
-.stagger > *:nth-child(4) { animation-delay: 135ms; }
-.stagger > *:nth-child(5) { animation-delay: 180ms; }
-.stagger > *:nth-child(6) { animation-delay: 225ms; }
-.stagger > *:nth-child(7) { animation-delay: 270ms; }
-.stagger > *:nth-child(n + 8) { animation-delay: 300ms; }
+.stagger > *:nth-child(2) { animation-delay: 50ms; }
+.stagger > *:nth-child(3) { animation-delay: 100ms; }
+.stagger > *:nth-child(4) { animation-delay: 150ms; }
+.stagger > *:nth-child(5) { animation-delay: 200ms; }
+.stagger > *:nth-child(6) { animation-delay: 250ms; }
+.stagger > *:nth-child(n + 7) { animation-delay: 280ms; }
+@supports (animation-timeline: view()) {
+  .stagger > *:nth-child(n + 7) {
+    animation: stagger-in linear both;
+    animation-timeline: view();
+    animation-range: entry 0% entry 70%;
+    animation-delay: 0ms;
+  }
+}
 
 /* skeleton shimmer (used by components/Skeleton.tsx) */
 @keyframes shimmer {
@@ -283,4 +295,65 @@ h1, h2, h3, .font-display {
   border-radius: 999px;
   background: #fff;
   box-shadow: 0 2px 10px rgba(0, 0, 0, 0.45), 0 0 0 4px rgba(255, 71, 111, 0.35);
+}
+
+/* ---------- page transitions (native view transitions, see app/template.tsx) ---------- */
+/* Default and tab-to-tab: the old screen dips away, the new one settles up into place. */
+::view-transition-old(.page) {
+  animation: 160ms cubic-bezier(0.4, 0, 1, 1) both vt-out;
+}
+::view-transition-new(.page) {
+  animation: 380ms cubic-bezier(0.16, 1, 0.3, 1) 60ms both vt-in;
+}
+/* Going deeper: the old screen slides left and dims, the new one arrives from the right. */
+html[data-nav="forward"]::view-transition-old(.page) {
+  animation: 340ms cubic-bezier(0.32, 0.72, 0, 1) both vt-push-out;
+}
+html[data-nav="forward"]::view-transition-new(.page) {
+  animation: 420ms cubic-bezier(0.32, 0.72, 0, 1) both vt-push-in;
+}
+/* Going back: the reverse. */
+html[data-nav="back"]::view-transition-old(.page) {
+  animation: 340ms cubic-bezier(0.32, 0.72, 0, 1) both vt-pop-out;
+}
+html[data-nav="back"]::view-transition-new(.page) {
+  animation: 420ms cubic-bezier(0.32, 0.72, 0, 1) both vt-pop-in;
+}
+/* keep the old screen under the new one, so the arriving screen covers it */
+::view-transition-old(.page) { z-index: 0; }
+::view-transition-new(.page) { z-index: 1; }
+/* going back, the leaving screen is the one on top */
+html[data-nav="back"]::view-transition-old(.page) { z-index: 1; }
+html[data-nav="back"]::view-transition-new(.page) { z-index: 0; }
+/* the root (header, tab bar) is the same on both sides: no crossfade flicker */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+}
+
+@keyframes vt-out {
+  to { opacity: 0; transform: scale(0.985); filter: blur(2px); }
+}
+@keyframes vt-in {
+  from { opacity: 0; transform: translateY(12px); }
+}
+@keyframes vt-push-out {
+  to { opacity: 0.4; transform: translateX(-28%); }
+}
+@keyframes vt-push-in {
+  from { transform: translateX(100%); box-shadow: -20px 0 40px rgba(0, 0, 0, 0.18); }
+  to { box-shadow: -20px 0 40px rgba(0, 0, 0, 0); }
+}
+@keyframes vt-pop-out {
+  to { transform: translateX(100%); }
+}
+@keyframes vt-pop-in {
+  from { opacity: 0.4; transform: translateX(-28%); }
+}
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
 }

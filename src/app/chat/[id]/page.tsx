@@ -26,6 +26,7 @@ export default function ChatThread() {
   const [data, setData] = useState<Data | null | undefined>(undefined);
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
+  const [sentN, setSentN] = useState(0);
   const [menu, setMenu] = useState(false);
   const [toast, setToast] = useState("");
   const endRef = useRef<HTMLDivElement>(null);
@@ -108,6 +109,7 @@ export default function ChatThread() {
     const body = text.trim();
     if (!body || !data) return;
     haptic("tap", "send");
+    setSentN((n) => n + 1);
     setText("");
     setSending(true);
     inFlight.current++;
@@ -275,13 +277,19 @@ export default function ChatThread() {
             style={hasText ? { boxShadow: friends ? "var(--shadow-mint)" : "var(--shadow-rose)" } : undefined}
             aria-label="Send"
           >
-            <motion.span
-              animate={reduce ? {} : { rotate: hasText ? 0 : 90, y: hasText ? 0 : 1 }}
-              transition={{ duration: 0.22, ease: EASE_OUT }}
-              className="grid place-items-center"
-            >
-              <ArrowUp size={19} strokeWidth={2.5} />
-            </motion.span>
+            {/* on send the arrow flies up out of the button and a fresh one rises in */}
+            <AnimatePresence mode="popLayout" initial={false}>
+              <motion.span
+                key={sentN}
+                initial={reduce ? { opacity: 0 } : { opacity: 0, y: 16 }}
+                animate={reduce ? { opacity: 1 } : { opacity: 1, rotate: hasText ? 0 : 90, y: hasText ? 0 : 1 }}
+                exit={reduce ? { opacity: 0 } : { opacity: 0, y: -26, scale: 0.8, transition: { duration: 0.22, ease: [0.4, 0, 1, 1] } }}
+                transition={{ duration: 0.26, ease: EASE_OUT }}
+                className="grid place-items-center"
+              >
+                <ArrowUp size={19} strokeWidth={2.5} />
+              </motion.span>
+            </AnimatePresence>
           </motion.button>
         </div>
       </div>

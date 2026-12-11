@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { LikeBurst } from "@/components/LikeBurst";
 import { useCallback, useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
@@ -65,6 +66,7 @@ export default function PlanDetail() {
   const reduce = useReducedMotion();
   const [p, setP] = useState<Detail | null | "missing">(null);
   const [busy, setBusy] = useState(false);
+  const [cheer, setCheer] = useState(0);
   const [shared, setShared] = useState(false);
   const left = useCountdown(p && p !== "missing" ? p.startAt : undefined);
 
@@ -86,6 +88,7 @@ export default function PlanDetail() {
     setBusy(true);
     const next = !p.imIn;
     haptic(next ? "success" : "tick");
+    if (next) setCheer((n) => n + 1);
     setP({
       ...p,
       imIn: next,
@@ -371,6 +374,22 @@ export default function PlanDetail() {
             }`}
             style={{ boxShadow: p.imIn || full ? "none" : "var(--shadow-mint)" }}
           >
+            {/* joining: a mint wash sweeps across from the tap, then a small burst */}
+            {cheer > 0 && p.imIn && !reduce && (
+              <motion.span
+                key={`wash-${cheer}`}
+                aria-hidden
+                className="absolute inset-0 rounded-full bg-mint"
+                initial={{ clipPath: "circle(0% at 50% 50%)", opacity: 0.9 }}
+                animate={{ clipPath: "circle(75% at 50% 50%)", opacity: 0 }}
+                transition={{ duration: 0.6, ease: [0.16, 1, 0.3, 1] }}
+              />
+            )}
+            {cheer > 0 && p.imIn && !reduce && (
+              <span key={`burst-${cheer}`} className="absolute left-7 top-1/2">
+                <LikeBurst color="var(--mint)" />
+              </span>
+            )}
             <AnimatePresence mode="popLayout" initial={false}>
               <motion.span
                 key={p.imIn ? "in" : full ? "full" : "out"}

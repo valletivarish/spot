@@ -158,7 +158,28 @@ function ProfileSheet({ card, onClose, onPass, onLike, likePaused }: { card: Car
   );
 }
 
-function CardFace({ card, onCta, onInfo }: { card: Card; onCta?: (ad: FeedAd) => void; onInfo?: (card: Card) => void }) {
+// Hearts drifting up behind the match screen: fixed values so every play looks the same.
+const MATCH_HEARTS = [
+  { x: 8, s: 0.7, d: 6.5, t: 0, sway: 14 },
+  { x: 22, s: 1.1, d: 5.2, t: 1.4, sway: -10 },
+  { x: 38, s: 0.6, d: 7.4, t: 0.6, sway: 18 },
+  { x: 55, s: 0.9, d: 5.8, t: 2.2, sway: -16 },
+  { x: 70, s: 1.2, d: 6.1, t: 0.3, sway: 12 },
+  { x: 84, s: 0.7, d: 7.0, t: 1.8, sway: -14 },
+  { x: 93, s: 1.0, d: 5.5, t: 3.0, sway: 10 },
+];
+
+// Cards waiting behind show only the photo. When one becomes the top card, its name,
+// place and tags rise in one after another, so each new person arrives instead of appearing.
+const ARRIVE = { hidden: {}, shown: { transition: { staggerChildren: 0.06, delayChildren: 0.12 } } };
+const ARRIVE_ITEM = {
+  hidden: { opacity: 0, y: 14 },
+  shown: { opacity: 1, y: 0, transition: { duration: 0.45, ease: [0.16, 1, 0.3, 1] as const } },
+};
+
+function CardFace({ card, onCta, onInfo, bare }: { card: Card; onCta?: (ad: FeedAd) => void; onInfo?: (card: Card) => void; bare?: boolean }) {
+  const reduce = useReducedMotion();
+  const arrive = Boolean(onInfo) && !reduce; // only the top card plays it
   if (card.ad) {
     const ad = card.ad;
     return (
@@ -200,27 +221,27 @@ function CardFace({ card, onCta, onInfo }: { card: Card; onCta?: (ad: FeedAd) =>
           <ChevronUp size={18} />
         </button>
       )}
-      <div className="absolute inset-x-0 bottom-0 p-5">
-        <div className="flex items-end gap-2.5">
+      {!bare && <motion.div className="absolute inset-x-0 bottom-0 p-5" variants={ARRIVE} initial={arrive ? "hidden" : false} animate="shown">
+        <motion.div variants={ARRIVE_ITEM} className="flex items-end gap-2.5">
           <h2 className="font-display text-[48px] font-normal leading-[0.9] text-white">{card.name.split(" ")[0]}</h2>
           <span className="tnum font-display text-[34px] font-light leading-[0.9] text-white/55">{card.age}</span>
           {card.verified && <Verified size={22} />}
-        </div>
-        <div className="mt-3 flex flex-wrap gap-1.5">
+        </motion.div>
+        <motion.div variants={ARRIVE_ITEM} className="mt-3 flex flex-wrap gap-1.5">
           <Glass><MapPin size={12} /> {card.neighborhood}</Glass>
           {card.distanceKm != null && <Glass><span className="tnum">{card.distanceKm} km</span></Glass>}
-        </div>
-        {card.bio && <p className="mt-3 line-clamp-2 max-w-[34ch] text-[14px] leading-snug text-white/80">{card.bio}</p>}
+        </motion.div>
+        {card.bio && <motion.p variants={ARRIVE_ITEM} className="mt-3 line-clamp-2 max-w-[34ch] text-[14px] leading-snug text-white/80">{card.bio}</motion.p>}
         {card.interests.length > 0 && (
-          <div className="mt-3 flex flex-wrap gap-1.5">
+          <motion.div variants={ARRIVE_ITEM} className="mt-3 flex flex-wrap gap-1.5">
             {card.interests.map((t) => (
               <span key={t} className="rounded-full border border-white/15 px-2.5 py-1 text-[12px] font-medium text-white/85">
                 {t}
               </span>
             ))}
-          </div>
+          </motion.div>
         )}
-      </div>
+      </motion.div>}
     </div>
   );
 }
@@ -690,13 +711,13 @@ export default function DatingDiscover() {
           <>
             {after && (
               <motion.div key={`after-${after.id}`} className="pointer-events-none absolute inset-0" style={{ scale: afterScale, y: afterY }}>
-                <CardFace card={after} />
+                <CardFace card={after} bare />
                 <div className="absolute inset-0 rounded-[32px] bg-bg/55" />
               </motion.div>
             )}
             {next && (
               <motion.div key={`next-${next.id}`} className="pointer-events-none absolute inset-0" style={{ scale: nextScale, y: nextY }}>
-                <CardFace card={next} />
+                <CardFace card={next} bare />
                 <motion.div style={{ opacity: nextDim }} className="absolute inset-0 rounded-[32px] bg-bg/45" />
               </motion.div>
             )}
@@ -829,14 +850,28 @@ export default function DatingDiscover() {
               className="pointer-events-none absolute left-1/2 top-1/2 size-[520px] -translate-x-1/2 -translate-y-[62%] rounded-full"
               style={{ background: "radial-gradient(circle, rgba(255,71,111,0.34) 0%, rgba(255,178,122,0.10) 38%, transparent 66%)" }}
             />
+            {!reduce &&
+              MATCH_HEARTS.map((h, k) => (
+                <motion.span
+                  key={k}
+                  aria-hidden
+                  className="pointer-events-none absolute bottom-0 text-rose"
+                  style={{ left: `${h.x}%` }}
+                  initial={{ y: 40, opacity: 0, scale: h.s }}
+                  animate={{ y: -900, opacity: [0, 0.7, 0.7, 0], x: [0, h.sway, -h.sway, 0], rotate: h.sway / 2 }}
+                  transition={{ duration: h.d, delay: 0.5 + h.t, repeat: Infinity, ease: "linear" }}
+                >
+                  <Heart size={18} fill="currentColor" strokeWidth={0} />
+                </motion.span>
+              ))}
             <div onClick={(e) => e.stopPropagation()} className="relative flex w-full flex-col items-center text-center">
               <div className="relative h-32 w-full">
                 <motion.img
                   src={match.photo}
                   alt=""
-                  initial={reduce ? { opacity: 0 } : { opacity: 0, x: -150, rotate: -24 }}
-                  animate={{ opacity: 1, x: -46, rotate: -8 }}
-                  transition={{ type: "spring", stiffness: 220, damping: 18, delay: 0.05 }}
+                  initial={reduce ? { opacity: 0 } : { opacity: 0, x: -170, rotate: -24 }}
+                  animate={reduce ? { opacity: 1, x: -46, rotate: -8 } : { opacity: [0, 1, 1, 1], x: [-170, -14, -54, -46], rotate: [-24, -2, -11, -8] }}
+                  transition={{ duration: 0.85, times: [0, 0.36, 0.62, 1], ease: [0.34, 0, 0.2, 1], delay: 0.05 }}
                   className="absolute left-1/2 top-0 -ml-14 size-28 rounded-[2rem] border-4 border-bg object-cover"
                   style={{ boxShadow: "var(--shadow-rose)" }}
                 />
@@ -844,17 +879,32 @@ export default function DatingDiscover() {
                   <motion.img
                     src={myPhoto}
                     alt=""
-                    initial={reduce ? { opacity: 0 } : { opacity: 0, x: 150, rotate: 24 }}
-                    animate={{ opacity: 1, x: 46, rotate: 8 }}
-                    transition={{ type: "spring", stiffness: 220, damping: 18, delay: 0.05 }}
+                    initial={reduce ? { opacity: 0 } : { opacity: 0, x: 170, rotate: 24 }}
+                    animate={reduce ? { opacity: 1, x: 46, rotate: 8 } : { opacity: [0, 1, 1, 1], x: [170, 14, 54, 46], rotate: [24, 2, 11, 8] }}
+                    transition={{ duration: 0.85, times: [0, 0.36, 0.62, 1], ease: [0.34, 0, 0.2, 1], delay: 0.05 }}
                     className="absolute left-1/2 top-0 -ml-14 size-28 rounded-[2rem] border-4 border-bg object-cover"
                     style={{ boxShadow: "var(--shadow-pop)" }}
                   />
                 ) : null}
+                {!reduce &&
+                  [0, 0.14].map((d) => (
+                    <motion.span
+                      key={d}
+                      aria-hidden
+                      className="absolute left-1/2 top-[5.25rem] -ml-6 size-12 rounded-full border-2 border-rose"
+                      initial={{ scale: 0.6, opacity: 0 }}
+                      animate={{ scale: [0.6, 3.4], opacity: [0.9, 0] }}
+                      transition={{ duration: 0.9, delay: 0.36 + d, ease: [0.16, 1, 0.3, 1] }}
+                    />
+                  ))}
                 <motion.span
                   initial={{ opacity: 0, scale: reduce ? 1 : 0.5 }}
-                  animate={{ opacity: 1, scale: 1 }}
-                  transition={{ type: "spring", stiffness: 500, damping: 15, delay: 0.32 }}
+                  animate={reduce ? { opacity: 1, scale: 1 } : { opacity: 1, scale: [0.5, 1.25, 1, 1, 1.12, 1, 1.08, 1] }}
+                  transition={
+                    reduce
+                      ? { duration: 0.2 }
+                      : { duration: 1.6, delay: 0.32, times: [0, 0.14, 0.26, 0.6, 0.68, 0.76, 0.84, 1], repeat: Infinity, repeatDelay: 0.6 }
+                  }
                   className="absolute left-1/2 top-[5.25rem] -ml-6 grid size-12 place-items-center rounded-full border-4 border-bg bg-rose text-white"
                   style={{ boxShadow: "var(--shadow-rose)" }}
                 >
