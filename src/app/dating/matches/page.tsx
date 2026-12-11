@@ -49,7 +49,7 @@ export default function Matches() {
         return;
       }
       if (d.matched) {
-        haptic("success");
+        haptic("success", "match");
         await openChat(l.id);
       }
     } finally {

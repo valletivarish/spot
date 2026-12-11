@@ -285,6 +285,8 @@ export default function DatingDiscover() {
   const [filters, setFilters] = useState<Filters | null>(null);
   const [myCity, setMyCity] = useState("");
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const [checking, setChecking] = useState(false);
+  const [noneNew, setNoneNew] = useState(false);
   const router = useRouter();
   const reduce = useReducedMotion();
 
@@ -484,7 +486,7 @@ export default function DatingDiscover() {
 
   function rewind() {
     if (i === 0 || busy.current) return;
-    haptic("tap");
+    haptic("tap", "open");
     busy.current = true;
     setFlying(true);
     rewinding.current = exits.current[i - 1] ?? "pass";
@@ -631,26 +633,57 @@ export default function DatingDiscover() {
               <span className="mx-auto grid size-14 place-items-center rounded-full bg-rose-soft text-rose">
                 <Sparkles size={26} />
               </span>
-              <h2 className="mt-4 font-display text-xl font-semibold text-ink">That is everyone for now</h2>
-              <p className="mt-1.5 text-sm text-ink-soft">New people join every day. Check back this evening.</p>
-              <div className="mt-5 flex items-center justify-center gap-2">
+              <h2 className="mt-4 font-display text-xl font-semibold text-ink">You have seen everyone nearby</h2>
+              <p className="mt-1.5 text-sm text-ink-soft">Your likes are out there. When someone likes you back, they land in Matches.</p>
+              <div className="mt-5 flex flex-wrap items-center justify-center gap-2">
                 {i > 0 && (
                   <button onClick={rewind} className="press inline-flex items-center gap-2 rounded-full border border-line-strong px-4 py-2.5 text-sm font-semibold text-ember">
                     <RotateCcw size={15} /> Undo
                   </button>
                 )}
                 <button
-                  onClick={() => {
-                    setI(0);
-                    exits.current = [];
-                    setCards(null);
-                    fetch("/api/dating/discover").then((r) => r.json()).then((d) => setCards(d.cards ?? [])).catch(() => setCards([]));
-                  }}
+                  onClick={() => filters && setFiltersOpen(true)}
                   className="press inline-flex items-center gap-2 rounded-full bg-ink px-5 py-2.5 text-sm font-semibold text-bg"
                 >
-                  <RotateCcw size={15} /> Refresh
+                  <SlidersHorizontal size={15} /> Widen filters
+                </button>
+                <button
+                  disabled={checking}
+                  onClick={async () => {
+                    setChecking(true);
+                    setNoneNew(false);
+                    const [d] = await Promise.all([
+                      fetch("/api/dating/discover").then((r) => r.json()).catch(() => ({ cards: [] })),
+                      new Promise((r) => setTimeout(r, 700)), // long enough to read as a real check
+                    ]);
+                    setChecking(false);
+                    if (d.cards?.length) {
+                      haptic("success");
+                      exits.current = [];
+                      setI(0);
+                      setCards(d.cards);
+                    } else {
+                      haptic("tick");
+                      setNoneNew(true);
+                    }
+                  }}
+                  className="press inline-flex items-center gap-2 rounded-full border border-line-strong px-4 py-2.5 text-sm font-semibold text-ink"
+                >
+                  <RotateCcw size={15} className={checking ? "animate-spin [animation-direction:reverse]" : ""} /> {checking ? "Checking" : "Check again"}
                 </button>
               </div>
+              <AnimatePresence>
+                {noneNew && (
+                  <motion.p
+                    initial={{ opacity: 0, y: 6 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0 }}
+                    className="mt-4 text-[13px] text-ink-faint"
+                  >
+                    No one new yet. A wider age range or any city brings more people.
+                  </motion.p>
+                )}
+              </AnimatePresence>
             </div>
           </div>
         ) : (

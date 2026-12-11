@@ -148,7 +148,7 @@ function Toggle({ label, hint, Icon, tile, on, set, last }: { label: string; hin
       aria-checked={on}
       onClick={() => {
         set(!on);
-        haptic("tick"); // after set: turning a feel on confirms with a tick, turning it off stays silent
+        haptic("tick", "tick"); // after set: turning a feel on confirms with a tick, turning it off stays silent
       }}
       className="group flex w-full items-center gap-3 pl-4 pr-3 text-left transition-colors active:bg-surface-2"
     >

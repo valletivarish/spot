@@ -243,7 +243,7 @@ function People({ people }: { people: Person[] | null }) {
   const [opening, setOpening] = useState<string | null>(null);
 
   async function sayHi(targetId: string) {
-    haptic("tap");
+    haptic("tap", "send");
     setOpening(targetId);
     try {
       const r = await fetch("/api/chat/start", {

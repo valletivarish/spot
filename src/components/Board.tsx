@@ -87,7 +87,7 @@ export function Board() {
   }, [load]);
 
   async function like(p: Post) {
-    haptic(p.likedByMe ? "tick" : "tap");
+    haptic(p.likedByMe ? "tick" : "tap", p.likedByMe ? null : "tap");
     if (!p.likedByMe) {
       setBurst(p.id);
       setTimeout(() => setBurst((b) => (b === p.id ? null : b)), 600);

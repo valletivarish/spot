@@ -7,6 +7,7 @@ import { motion } from "framer-motion";
 import { Home, CalendarDays, Compass, Inbox, Users, ArrowLeftRight, Plus, Bell } from "lucide-react";
 import { haptic } from "@/lib/haptics";
 import { switchWorld, growTo } from "@/lib/worldSwitch";
+import { AdStrip } from "@/components/AdStrip";
 import { TabIcon } from "@/components/TabIcon";
 
 // Five slots: four destinations and the centre "create" action.
@@ -27,6 +28,8 @@ const TABS = [
 
 export default function MeetLayout({ children }: { children: React.ReactNode }) {
   const path = usePathname();
+  // the slim ad rides above the tab bar on the four main tabs only
+  const showStrip = TABS.some((t) => !t.center && t.href === path);
   const router = useRouter();
   const [photo, setPhoto] = useState("");
   const [unread, setUnread] = useState(0);
@@ -81,9 +84,10 @@ export default function MeetLayout({ children }: { children: React.ReactNode }) 
         </div>
       </header>
 
-      <main className="flex-1 pb-28">{children}</main>
+      <main className={`flex-1 ${showStrip ? "pb-40" : "pb-28"}`}>{children}</main>
 
       <nav className="fixed inset-x-0 bottom-0 z-40 mx-auto max-w-[440px] px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2">
+        {showStrip && <div className="mb-2">{<AdStrip />}</div>}
         <div
           className="isolate flex items-center justify-between rounded-[28px] border border-line bg-bg-2/90 px-2 py-2 backdrop-blur-xl"
           style={{ boxShadow: "var(--shadow-pop)" }}

@@ -55,8 +55,12 @@ function iosTick() {
   iosSwitch.click();
 }
 
-/** `sound` picks a special effect for this moment; by default the haptic's own sound plays. */
-export function haptic(kind: Haptic = "tap", sound: Sfx | null = kind) {
+// Sound is for outcomes, not for every touch: done, failed, and big gestures play by
+// default; ticks and taps stay silent unless the call names a sound for that moment.
+const SOUND: Record<Haptic, Sfx | null> = { tick: null, tap: null, success: "success", warning: "warning", heavy: "heavy" };
+
+/** `sound` picks the effect for this moment; null keeps it silent. */
+export function haptic(kind: Haptic = "tap", sound: Sfx | null = SOUND[kind]) {
   if (sound) sfx(sound);
   if (!hapticsEnabled()) return;
   if (typeof navigator.vibrate === "function") {
