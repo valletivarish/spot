@@ -4,7 +4,7 @@ import { getDb } from "@/lib/db";
 import { getCurrentUser } from "@/lib/session";
 import { notify } from "@/lib/notify";
 import { DEFAULT_CATEGORIES } from "@/lib/config";
-import { hashString, seekingOf, wants } from "@/lib/utils";
+import { hashString, seekingOf, wants, ageRangeOf } from "@/lib/utils";
 import { portraitFor } from "@/lib/photos";
 
 const CAT_LABEL: Record<string, string> = Object.fromEntries(
@@ -39,9 +39,13 @@ export async function GET() {
   const genderFilter =
     seeking === "women" ? { gender: "female" } : seeking === "men" ? { gender: "male" } : {};
 
+  const [ageLo, ageHi] = ageRangeOf(me);
+  const myCity = (me.city as string | undefined) ?? "";
+  const cityOnly = me.datingScope === "city" && myCity;
+
   const rawDocs = await d
     .collection("users")
-    .find({ ...genderFilter })
+    .find({ ...genderFilter, ...(cityOnly ? { city: myCity } : {}) })
     .limit(200)
     .toArray();
 
@@ -64,11 +68,13 @@ export async function GET() {
       const age: number = typeof u.age === "number" ? u.age : 22 + (hashString(seed) % 13);
       const dist = haversineKm(myLoc, u.location as { lat: number; lng: number } | undefined);
       const interests: string[] = (u.interests ?? []).slice(0, 4).map(pretty);
+      const away = myCity && u.city && u.city !== myCity ? (u.city as string) : "";
       return {
         id: String(u._id),
         name: u.name as string,
         age,
-        neighborhood: (u.neighborhood as string) ?? "Nearby",
+        neighborhood: away ? `${u.neighborhood ?? "Somewhere"}, ${away}` : ((u.neighborhood as string) ?? "Nearby"),
+        away,
         distanceKm: dist,
         interests,
         bio: (u.datingBio as string) || (u.bio as string) || "",
@@ -77,6 +83,9 @@ export async function GET() {
         isNew: u.createdAt ? Date.now() - new Date(u.createdAt as string | Date).getTime() < 21 * 864e5 : false,
       };
     })
+    .filter((c) => c.age >= ageLo && c.age <= ageHi)
+    // my city first, nearest first; other cities after, so there is always more to explore
+    .sort((a, b) => Number(Boolean(a.away)) - Number(Boolean(b.away)) || (a.distanceKm ?? 1e9) - (b.distanceKm ?? 1e9))
     .slice(0, 40);
 
   return NextResponse.json({ cards });

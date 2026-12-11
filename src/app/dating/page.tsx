@@ -13,11 +13,12 @@ import {
   useMotionValueEvent,
   type PanInfo,
 } from "framer-motion";
-import { Heart, X, BadgeCheck, MapPin, RotateCcw, Sparkles, ChevronUp, Star } from "lucide-react";
+import { Heart, X, BadgeCheck, MapPin, RotateCcw, Sparkles, ChevronUp, Star, SlidersHorizontal } from "lucide-react";
 import type { FeedAd } from "@/components/SponsoredCard";
 import { Skeleton } from "@/components/Skeleton";
 import { LikeBurst } from "@/components/LikeBurst";
 import { Reaction, type ReactionKind } from "@/components/Reaction";
+import { DatingFilters, type Filters } from "@/components/DatingFilters";
 import { haptic } from "@/lib/haptics";
 
 type Card = {
@@ -268,6 +269,9 @@ export default function DatingDiscover() {
   const [flying, setFlying] = useState(false);
   const [burst, setBurst] = useState<{ k: number; kind: "like" | "super" } | null>(null);
   const [reaction, setReaction] = useState<{ k: number; kind: ReactionKind } | null>(null);
+  const [filters, setFilters] = useState<Filters | null>(null);
+  const [myCity, setMyCity] = useState("");
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const router = useRouter();
   const reduce = useReducedMotion();
 
@@ -334,6 +338,8 @@ export default function DatingDiscover() {
       .then((d) => {
         setMyPhoto(d.photo ?? "");
         setMyHood(d.neighborhood ?? "");
+        setMyCity(d.city ?? "");
+        if (d.seeking) setFilters({ seeking: d.seeking, ageRange: d.ageRange, scope: d.scope });
       })
       .catch(() => {});
     fetch("/api/dating/matches")
@@ -543,13 +549,40 @@ export default function DatingDiscover() {
           <h1 className="font-display text-[30px] font-semibold leading-none text-ink">Discover</h1>
           <p className="mt-1 text-[13px] text-ink-faint">{myHood ? `Around ${myHood}` : "People near you"}</p>
         </div>
+        <div className="flex items-center gap-2">
         {likedMe > 0 && (
           <button onClick={() => router.push("/dating/matches")} className="press flex h-10 items-center gap-1.5 rounded-full bg-rose-soft px-3.5 text-[13px] font-semibold text-rose">
             <Heart size={13} fill="currentColor" />
             <span><span className="tnum">{likedMe}</span> like{likedMe === 1 ? "" : "s"} you</span>
           </button>
         )}
+          <button
+            onClick={() => filters && setFiltersOpen(true)}
+            aria-label="Filters"
+            className="press grid size-10 place-items-center rounded-full border border-white/10 bg-white/[0.06] text-ink"
+          >
+            <SlidersHorizontal size={17} />
+          </button>
+        </div>
       </header>
+      <AnimatePresence>
+        {filtersOpen && filters && (
+          <DatingFilters
+            initial={filters}
+            city={myCity}
+            onClose={() => setFiltersOpen(false)}
+            onApply={async (f) => {
+              setFiltersOpen(false);
+              setFilters(f);
+              await fetch("/api/me/profile", { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify(f) }).catch(() => {});
+              const d = await fetch("/api/dating/discover").then((r) => r.json()).catch(() => ({}));
+              exits.current = [];
+              setI(0);
+              setCards(d.cards ?? []);
+            }}
+          />
+        )}
+      </AnimatePresence>
 
       <div className="relative mx-auto h-[calc(100dvh-15.5rem)] max-h-[620px] w-full max-w-[400px]">
         {reaction && <Reaction key={reaction.k} kind={reaction.kind} />}

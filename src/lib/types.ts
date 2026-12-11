@@ -58,6 +58,8 @@ export interface User {
   // dating mode (intent-based, layered on the same people graph)
   datingBio?: string;
   seeking?: "women" | "men" | "everyone";
+  datingAge?: [number, number]; // age range to show, default 18-45
+  datingScope?: "city" | "anywhere"; // only my city, or everyone (my city first)
   age?: number;
   passedIds?: Id[]; // people passed in dating discover (kept out of the stack)
   blockedIds?: Id[]; // people this user blocked (hidden everywhere, both directions)

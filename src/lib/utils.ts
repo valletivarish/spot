@@ -107,3 +107,13 @@ export function wants(a: { seeking?: string; gender?: string }, b: { gender?: st
   const s = seekingOf(a);
   return s === "everyone" || (s === "women" ? b.gender === "female" : b.gender === "male");
 }
+
+export const AGE_MIN = 18;
+export const AGE_MAX = 60;
+/** The age range someone wants to see in Dating, clamped and ordered. */
+export function ageRangeOf(u: { datingAge?: unknown }): [number, number] {
+  const r = Array.isArray(u.datingAge) ? u.datingAge.map(Number) : [];
+  const lo = Math.max(AGE_MIN, Math.min(AGE_MAX, r[0] || AGE_MIN));
+  const hi = Math.max(lo, Math.min(AGE_MAX, r[1] || 45));
+  return [lo, hi];
+}

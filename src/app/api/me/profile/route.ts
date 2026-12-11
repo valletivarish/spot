@@ -3,7 +3,7 @@ import { ObjectId } from "mongodb";
 import { getDb } from "@/lib/db";
 import { getCurrentUser } from "@/lib/session";
 import { DEFAULT_CATEGORIES } from "@/lib/config";
-import { seekingOf, hashString } from "@/lib/utils";
+import { seekingOf, ageRangeOf, hashString } from "@/lib/utils";
 import { portraitFor } from "@/lib/photos";
 
 const CAT: Record<string, string> = Object.fromEntries(
@@ -22,6 +22,8 @@ export async function GET() {
     city: me.city ?? "",
     bio: me.datingBio || me.bio || "",
     seeking: seekingOf(me),
+    ageRange: ageRangeOf(me),
+    scope: me.datingScope ?? "anywhere",
     interests: (me.interests ?? []).map(pretty),
     photo: portraitFor(seed, me.gender),
     verified: Boolean(me.verification && me.verification !== "none"),
@@ -36,6 +38,8 @@ export async function PATCH(req: Request) {
   if (typeof body.bio === "string") set.datingBio = body.bio.slice(0, 280);
   if (typeof body.age === "number" && body.age >= 18 && body.age <= 99) set.age = Math.round(body.age);
   if (["women", "men", "everyone"].includes(body.seeking)) set.seeking = body.seeking;
+  if (Array.isArray(body.ageRange)) set.datingAge = ageRangeOf({ datingAge: body.ageRange });
+  if (body.scope === "city" || body.scope === "anywhere") set.datingScope = body.scope;
   if (Object.keys(set).length === 0) return NextResponse.json({ error: "nothing to update" }, { status: 400 });
   const d = await getDb();
   await d.collection("users").updateOne({ _id: new ObjectId(String(me._id)) }, { $set: set });
