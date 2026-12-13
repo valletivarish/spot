@@ -3,7 +3,8 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Heart, MessageCircle } from "lucide-react";
+import { Heart, MessageCircle, CalendarHeart, ChevronRight } from "lucide-react";
+import { fmtWhen } from "@/components/DateInvite";
 import { Skeleton } from "@/components/Skeleton";
 import { haptic } from "@/lib/haptics";
 
@@ -16,6 +17,7 @@ type Match = {
   matchedAt?: string;
 };
 type Liker = { id: string; name: string; age: number; photo: string };
+type DateRow = { convoId: string; name: string; photo: string; place: string; at: string; status: "accepted" | "pending" };
 
 // matched in the last two days: gets the rose ring and a "New" tag
 const NEW_MS = 48 * 60 * 60 * 1000;
@@ -27,6 +29,7 @@ export default function Matches() {
   const [data, setData] = useState<{
     matches: Match[];
     likedMe: Liker[];
+    dates?: DateRow[];
   } | null>(null);
   const [note, setNote] = useState("");
   const [busyId, setBusyId] = useState("");
@@ -74,6 +77,7 @@ export default function Matches() {
         setData({
           matches: d.matches ?? [],
           likedMe: d.likedMe ?? [],
+          dates: d.dates ?? [],
         }),
       )
       .catch(() => setData({ matches: [], likedMe: [] }));
@@ -116,6 +120,33 @@ export default function Matches() {
             : "When you both like each other, they show up here"}
         </p>
       </header>
+
+      {/* dates both said yes to, and invites waiting on my answer: the most time-sensitive thing here */}
+      {!!data.dates?.length && (
+        <section className="mb-6" aria-labelledby="your-dates">
+          <h2 id="your-dates" className="mb-2.5 font-display text-[22px] font-semibold text-ink">Your dates</h2>
+          <div className="space-y-2">
+            {data.dates.map((d) => (
+              <Link
+                key={d.convoId + d.at}
+                href={`/chat/${d.convoId}`}
+                className={`press flex items-center gap-3 rounded-2xl border bg-surface p-3 ${d.status === "accepted" ? "border-rose/40" : "border-line"}`}
+              >
+                <img src={d.photo} alt="" className="size-12 shrink-0 rounded-full object-cover" />
+                <span className="min-w-0 flex-1">
+                  <span className={`flex items-center gap-1 text-[11.5px] font-semibold ${d.status === "accepted" ? "text-rose" : "text-ink-faint"}`}>
+                    <CalendarHeart size={12} /> {d.status === "accepted" ? `With ${d.name.split(" ")[0]}` : `${d.name.split(" ")[0]} asked you out`}
+                  </span>
+                  <span className="block truncate text-[15px] font-semibold text-ink">{d.place}</span>
+                  <span className="block text-[12.5px] text-ink-soft">{fmtWhen(d.at)}</span>
+                </span>
+                {d.status === "pending" && <span className="shrink-0 rounded-full bg-rose px-2.5 py-1 text-[11.5px] font-semibold text-white">Answer</span>}
+                <ChevronRight size={18} className="shrink-0 text-ink-faint" />
+              </Link>
+            ))}
+          </div>
+        </section>
+      )}
 
       {/* people who liked me first and are waiting on my answer: shown in full, no blur, no paywall */}
       {data.likedMe.length > 0 && (

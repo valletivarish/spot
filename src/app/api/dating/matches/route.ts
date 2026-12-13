@@ -62,5 +62,32 @@ export async function GET() {
     })
     .filter(Boolean);
 
-  return NextResponse.json({ matches: out, likedMe, likedMeCount: likedMe.length, yourTurn });
+  // dates: upcoming ones both said yes to, and invites waiting on my answer
+  const convos = await d.collection("convos").find({ kind: "dating", members: myId, closed: { $ne: true } }).toArray();
+  const otherOf = new Map(convos.map((c) => [String(c._id), (c.members as string[]).find((x) => x !== myId)!]));
+  const dateMsgs = await d
+    .collection("messages")
+    .find({
+      convoId: { $in: [...otherOf.keys()] },
+      "date.at": { $gte: new Date() },
+      $or: [{ "date.status": "accepted" }, { "date.status": "pending", fromId: { $ne: myId } }],
+    })
+    .sort({ "date.at": 1 })
+    .limit(10)
+    .toArray();
+  const missing = dateMsgs.map((m) => otherOf.get(m.convoId)!).filter((o) => !byId.has(o) && ObjectId.isValid(o));
+  if (missing.length) for (const u of (await d.collection("users").find({ _id: { $in: missing.map((o) => new ObjectId(o)) } }).toArray()) as U[]) byId.set(String(u._id), u);
+  const dates = dateMsgs.map((m) => {
+    const u = byId.get(otherOf.get(m.convoId)!);
+    return {
+      convoId: m.convoId,
+      name: u?.name ?? "Someone",
+      photo: u ? portraitFor(u.avatarSeed ?? String(u._id), u.gender) : "",
+      place: m.date.place.name as string,
+      at: m.date.at,
+      status: m.date.status as "accepted" | "pending",
+    };
+  });
+
+  return NextResponse.json({ matches: out, likedMe, likedMeCount: likedMe.length, yourTurn, dates });
 }

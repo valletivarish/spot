@@ -3,11 +3,12 @@
 import { useEffect, useRef, useState, useCallback } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
-import { ArrowLeft, ArrowUp, MoreVertical, Ban, Flag, Check, MessageCircleOff, HandHeart, Quote } from "lucide-react";
+import { ArrowLeft, ArrowUp, MoreVertical, Ban, Flag, Check, MessageCircleOff, HandHeart, Quote, CalendarHeart } from "lucide-react";
+import { DateCard, DatePlanner, type DateInfo, type DatePlace } from "@/components/DateInvite";
 import { Skeleton } from "@/components/Skeleton";
 import { haptic } from "@/lib/haptics";
 
-type Msg = { id: string; fromId: string; text: string; createdAt: string };
+type Msg = { id: string; fromId: string; text: string; createdAt: string; date?: DateInfo };
 type Data = {
   meId: string;
   kind: "dating" | "friends";
@@ -29,6 +30,8 @@ export default function ChatThread() {
   const [sentN, setSentN] = useState(0);
   const [menu, setMenu] = useState(false);
   const [toast, setToast] = useState("");
+  // the date planner: closed, or open (optionally starting from a place)
+  const [planner, setPlanner] = useState<{ place?: DatePlace } | null>(null);
   const endRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   // follow new messages only while the reader is at the bottom; never yank them out of the history
@@ -88,8 +91,17 @@ export default function ChatThread() {
           if (!cur) return cur;
           const have = new Set(cur.messages.map((m) => m.id));
           const fresh = (d.messages as Msg[]).filter((m) => !have.has(m.id) && !savedIds.current.has(m.id));
-          if (!fresh.length && Boolean(d.closed) === Boolean(cur.closed)) return cur;
-          return { ...cur, closed: d.closed, messages: [...cur.messages, ...fresh] };
+          // date invites change after they are sent (accepted, declined, replaced)
+          const status = new Map((d.messages as Msg[]).filter((m) => m.date).map((m) => [m.id, m.date!.status]));
+          let moved = false;
+          const kept = cur.messages.map((m) => {
+            const s = m.date && status.get(m.id);
+            if (!s || s === m.date!.status) return m;
+            moved = true;
+            return { ...m, date: { ...m.date!, status: s } };
+          });
+          if (!fresh.length && !moved && Boolean(d.closed) === Boolean(cur.closed)) return cur;
+          return { ...cur, closed: d.closed, messages: [...kept, ...fresh] };
         });
       } catch {}
     }, 4000);
@@ -133,6 +145,18 @@ export default function ChatThread() {
     }
   }, [text, data, id]);
 
+  async function answer(m: Msg, action: "accept" | "decline") {
+    if (action === "accept") haptic("success", "match");
+    else haptic("tap");
+    const r = await fetch(`/api/chat/${id}/date`, {
+      method: "PATCH",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ messageId: m.id, action }),
+    }).catch(() => null);
+    const d = await r?.json().catch(() => null);
+    if (d?.date) setData((cur) => (cur ? { ...cur, messages: cur.messages.map((x) => (x.id === m.id ? { ...x, date: d.date } : x)) } : cur));
+  }
+
   if (data === undefined) return <ThreadSkeleton />;
 
   if (data === null) {
@@ -155,7 +179,9 @@ export default function ChatThread() {
   const back = () => router.push(friends ? "/meet/chats" : "/dating/matches");
   const hasText = text.trim().length > 0;
   const closed = Boolean(data.closed);
-  const theirTurn = !friends && !closed && count > 0 && data.messages[count - 1].fromId !== data.meId;
+  const last = data.messages[count - 1];
+  // saying yes to a date is a reply too
+  const theirTurn = !friends && !closed && count > 0 && last.fromId !== data.meId && last.date?.status !== "accepted";
   const opener = !friends && !closed && count === 0 ? data.opener : "";
 
   return (
@@ -213,6 +239,25 @@ export default function ChatThread() {
             const startsRun = !prev || prev.fromId !== m.fromId;
             const endsRun = !next || next.fromId !== m.fromId;
             const isNew = i >= loadedCount;
+            if (m.date) {
+              return (
+                <motion.div
+                  key={m.id}
+                  initial={isNew ? (reduce ? { opacity: 0 } : { opacity: 0, y: 18, scale: 0.94 }) : false}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  transition={{ type: "spring", duration: 0.45, bounce: 0.25 }}
+                  className={`flex ${isMine ? "justify-end" : "justify-start"} ${i > 0 ? "mt-3" : ""}`}
+                >
+                  <DateCard
+                    date={m.date}
+                    mine={isMine}
+                    name={data.other.name.split(" ")[0]}
+                    onAnswer={(a) => answer(m, a)}
+                    onSuggest={() => setPlanner({ place: m.date!.place })}
+                  />
+                </motion.div>
+              );
+            }
             return (
               <motion.div
                 key={m.id}
@@ -256,6 +301,18 @@ export default function ChatThread() {
           </div>
         )}
         <div className="flex items-center gap-2">
+          {!friends && (
+            <button
+              onClick={() => {
+                haptic("tap", "open");
+                setPlanner({});
+              }}
+              aria-label="Plan a date"
+              className="press grid size-11 shrink-0 place-items-center rounded-full bg-rose-soft text-rose"
+            >
+              <CalendarHeart size={20} />
+            </button>
+          )}
           <input
             ref={inputRef}
             value={text}
@@ -294,6 +351,26 @@ export default function ChatThread() {
         </div>
       </div>
       )}
+
+      <AnimatePresence>
+        {planner && (
+          <DatePlanner
+            convoId={id}
+            name={data.other.name.split(" ")[0]}
+            initial={planner.place}
+            onClose={() => setPlanner(null)}
+            onSent={(msg) => {
+              savedIds.current.add(msg.id);
+              setPlanner(null);
+              setData((cur) =>
+                cur
+                  ? { ...cur, messages: [...cur.messages.map((m) => (m.date?.status === "pending" ? { ...m, date: { ...m.date, status: "replaced" as const } } : m)), msg] }
+                  : cur
+              );
+            }}
+          />
+        )}
+      </AnimatePresence>
 
       <AnimatePresence>
         {menu && (

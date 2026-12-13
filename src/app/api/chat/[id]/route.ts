@@ -32,7 +32,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
       neighborhood: other?.neighborhood ?? "",
       photo: portraitFor(other?.avatarSeed ?? otherId, other?.gender as string),
     },
-    messages: messages.map((m) => ({ id: String(m._id), fromId: m.fromId, text: m.text, createdAt: m.createdAt })),
+    messages: messages.map((m) => ({ id: String(m._id), fromId: m.fromId, text: m.text, createdAt: m.createdAt, ...(m.date ? { date: m.date } : {}) })),
   });
 }
 
