@@ -35,7 +35,7 @@ export default function DatingLayout({ children }: { children: React.ReactNode }
                 key={href}
                 href={href}
                 aria-current={active ? "page" : undefined}
-                onClick={() => !active && haptic("tick")}
+                onClick={() => !active && haptic("tick", "tab")}
                 className={`press relative flex flex-1 flex-col items-center gap-0.5 rounded-2xl py-1.5 text-[10px] font-semibold transition-colors ${
                   active ? "text-white" : "text-white/50"
                 }`}

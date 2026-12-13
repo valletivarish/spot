@@ -5,7 +5,7 @@
 // Users can turn sounds off in Settings (stored on this device).
 
 export type Sfx =
-  | "tick" | "tap" | "success" | "warning" | "heavy"
+  | "tick" | "tab" | "tap" | "success" | "warning" | "heavy"
   | "like" | "nope" | "super" | "match" | "send" | "toDating" | "toFriends" | "open";
 
 const KEY = "spot:sound";
@@ -93,6 +93,11 @@ function swish(from: number, to: number, at: number, len: number, vol = 0.25, q 
 const PLAY: Record<Sfx, () => void> = {
   // a dry click, like a picker detent
   tick: () => note(2200, 0, 0.03, { type: "triangle", vol: 0.08, f1: 1600, attack: 0.002 }),
+  // switching tabs: a soft, short wooden click, quieter than a tap
+  tab: () => {
+    note(1500, 0, 0.035, { vol: 0.07, f1: 900, attack: 0.002 });
+    note(300, 0, 0.04, { type: "triangle", vol: 0.05, f1: 180, attack: 0.002 });
+  },
   // a soft rounded pop
   tap: () => note(520, 0, 0.09, { vol: 0.22, f1: 880, attack: 0.004 }),
   // two notes up: done
@@ -155,7 +160,7 @@ const PLAY: Record<Sfx, () => void> = {
 
 export function sfx(name: Sfx) {
   if (!soundEnabled()) return;
-  if (name === "tick") {
+  if (name === "tick" || name === "tab") {
     const now = performance.now();
     if (now - lastTick < 45) return; // dragging a slider should purr, not buzz
     lastTick = now;
