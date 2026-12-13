@@ -4,16 +4,17 @@ import { use, useEffect, useState } from "react";
 import Link from "next/link";
 import { redirect, useRouter } from "next/navigation";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { ArrowRight, ArrowUpRight, Loader2, MapPin, Radio, Users } from "lucide-react";
+import { ArrowRight, ArrowUpRight, Loader2, Radio, Users } from "lucide-react";
 import { Avatars, LiveDot, Tick } from "@/components/ui";
 import { Skeleton } from "@/components/Skeleton";
 import { SponsoredVibe } from "@/components/SponsoredVibe";
 import { coverFor } from "@/lib/covers";
 import { groupRooms, placesLabel, type RoomGroup, type Room as BaseRoom } from "@/lib/rooms";
 import { haptic } from "@/lib/haptics";
+import { Oops, errorOf, useOops } from "../plans/oops";
 
 type Room = BaseRoom;
-type Person = { id: string; name: string; age: number; neighborhood: string; sameArea: boolean; shared: string[]; photo: string };
+type Person = { id: string; name: string; samePlan: string | null; neighborhood: string; sameArea: boolean; shared: string[]; photo: string };
 type Tab = "rooms" | "people";
 
 const EASE = [0.16, 1, 0.3, 1] as const;
@@ -58,7 +59,8 @@ export default function Nearby({ searchParams }: { searchParams: Promise<{ tab?:
     window.history.replaceState(null, "", `?tab=${t}`);
   }
 
-  const groups = groupRooms(rooms ?? []);
+  // A card links to one room, so it shows that room's own count: the same number the room shows inside.
+  const groups = groupRooms(rooms ?? []).map((g) => ({ ...g, live: rooms?.find((r) => r.id === g.id)?.live ?? g.live }));
   const inRooms = groups.reduce((n, r) => n + r.live, 0);
 
   return (
@@ -236,73 +238,76 @@ function RoomTile({ room }: { room: RoomGroup }) {
   );
 }
 
+/** What you have in common, first: a plan you're both going to, then shared interests, then the area. */
+function common(p: Person) {
+  if (p.samePlan) return `Also going to ${p.samePlan}`;
+  if (p.shared.length) return `Also into ${p.shared.slice(0, 2).join(" and ")}${p.shared.length > 2 ? ` and ${p.shared.length - 2} more` : ""}`;
+  return p.sameArea ? "Lives in your area" : "";
+}
+
 function People({ people }: { people: Person[] | null }) {
   const router = useRouter();
   const [opening, setOpening] = useState<string | null>(null);
+  const [msg, oops] = useOops();
 
   async function sayHi(targetId: string) {
     haptic("tap", "send");
     setOpening(targetId);
     try {
-      const r = await fetch("/api/chat/start", {
+      const r = await fetch("/api/meet/hi", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ targetId, kind: "friends" }),
+        body: JSON.stringify({ targetId }),
       });
-      const d = await r.json();
-      if (d.convoId) return router.push(`/chat/${d.convoId}`);
-    } catch {}
+      const d = r.ok ? await r.json() : null;
+      if (d?.convoId) return router.push(`/chat/${d.convoId}`);
+      oops(await errorOf(r, "Couldn't say hi. Try again."));
+    } catch {
+      oops("Couldn't say hi. Try again.");
+    }
     setOpening(null);
   }
 
   if (!people)
     return (
-      <div role="status" aria-label="Loading" className="grid grid-cols-2 gap-3">
-        {Array.from({ length: 4 }, (_, i) => (
-          <Skeleton key={i} className="aspect-[3/4] rounded-3xl" />
+      <div role="status" aria-label="Loading" className="space-y-2">
+        {Array.from({ length: 5 }, (_, i) => (
+          <Skeleton key={i} className="h-[76px] rounded-3xl" />
         ))}
       </div>
     );
   if (!people.length) return <Empty icon={<Users size={22} />} text="Nobody new around you yet" action="Browse plans" href="/meet/plans" />;
 
   return (
-    <div className="stagger grid grid-cols-2 gap-3">
-      {people.map((p) => (
-        <div key={p.id} className="relative aspect-[3/4] overflow-hidden rounded-3xl bg-surface-2" style={{ boxShadow: "var(--shadow-card)" }}>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={p.photo} alt="" loading="lazy" className="absolute inset-0 size-full object-cover" />
-          <div className="photo-scrim absolute inset-0" />
-          <div className="absolute inset-x-0 top-0 h-16 bg-gradient-to-b from-black/35 to-transparent" />
-          {(p.shared[0] || p.sameArea) && (
-            <span className="absolute left-2.5 top-2.5 inline-flex max-w-[calc(100%-20px)] items-center gap-1 truncate rounded-full bg-white/20 px-2.5 py-1 text-[11px] font-semibold text-white ring-1 ring-white/25 backdrop-blur-md">
-              {p.shared[0] ? (
-                p.shared.length > 1 ? `${p.shared[0]} +${p.shared.length - 1}` : p.shared[0]
-              ) : (
-                <>
-                  <MapPin size={11} /> Your area
-                </>
-              )}
-            </span>
-          )}
-          <div className="absolute inset-x-0 bottom-0 flex items-end gap-2 p-3">
-            <div className="min-w-0 flex-1 text-white">
-              <p className="truncate font-display text-[19px] font-semibold leading-tight">
-                {p.name.split(" ")[0]} <span className="tnum text-[15px] font-normal text-white/75">{p.age}</span>
-              </p>
-              <p className="truncate text-[12px] text-white/75">{p.neighborhood}</p>
-            </div>
-            <button
-              onClick={() => sayHi(p.id)}
-              disabled={opening !== null}
-              aria-label={`Say hi to ${p.name}`}
-              className="press grid size-10 shrink-0 place-items-center rounded-full bg-white text-mint-deep transition-opacity duration-150 disabled:opacity-70"
-            >
-              {opening === p.id ? <Loader2 size={17} className="animate-spin" /> : <HiIcon />}
-            </button>
-          </div>
-        </div>
-      ))}
-    </div>
+    <>
+      <Oops msg={msg} />
+      <ul className="stagger space-y-2">
+        {people.map((p) => {
+          const why = common(p);
+          return (
+            <li key={p.id} className="flex items-center gap-3 rounded-3xl bg-surface p-3 pr-3.5" style={{ boxShadow: "var(--shadow-card)" }}>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={p.photo} alt="" loading="lazy" className="size-12 shrink-0 rounded-full object-cover" />
+              <div className="min-w-0 flex-1">
+                {why && <p className="truncate text-[13px] font-semibold text-mint-deep">{why}</p>}
+                <p className="truncate text-[15px] font-semibold text-ink">
+                  {p.name.split(" ")[0]} <span className="font-normal text-ink-faint">· {p.neighborhood}</span>
+                </p>
+              </div>
+              <button
+                onClick={() => sayHi(p.id)}
+                disabled={opening !== null}
+                aria-label={`Say hi to ${p.name}`}
+                className="press flex h-10 shrink-0 items-center gap-1.5 rounded-full bg-mint-soft px-3.5 text-[13.5px] font-semibold text-mint-deep transition-opacity duration-150 disabled:opacity-70"
+              >
+                {opening === p.id ? <Loader2 size={16} className="animate-spin" /> : <HiIcon />}
+                Say hi
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+    </>
   );
 }
 

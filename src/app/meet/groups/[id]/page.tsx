@@ -9,6 +9,7 @@ import { Skeleton } from "@/components/Skeleton";
 import { Avatars, Tick, WhenChip } from "@/components/ui";
 import { WeekDots, cadenceLabel, nextFromRhythm } from "../rhythm";
 import { haptic } from "@/lib/haptics";
+import { Oops, errorOf, useOops } from "../../plans/oops";
 
 const EASE = [0.23, 1, 0.32, 1] as const;
 
@@ -18,6 +19,7 @@ type Detail = {
   id: string;
   name: string;
   category: string;
+  categoryId: string;
   neighborhood: string;
   description: string;
   womenOnly: boolean;
@@ -45,6 +47,7 @@ export default function GroupDetail() {
   const [justJoined, setJustJoined] = useState(false);
   const [myPhoto, setMyPhoto] = useState("");
   const reduce = useReducedMotion();
+  const [msg, oops] = useOops();
 
   useEffect(() => {
     fetch(`/api/meet/groups/${id}`)
@@ -64,12 +67,22 @@ export default function GroupDetail() {
     haptic(next ? "success" : "tick");
     setG({ ...g, joined: next, memberCount: g.memberCount + (next ? 1 : -1) });
     setJustJoined(next);
+    const fail = next ? "Couldn't join. Try again." : "Couldn't leave. Try again.";
     try {
-      await fetch(`/api/meet/groups/${id}`, {
+      const r = await fetch(`/api/meet/groups/${id}`, {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ action: next ? "join" : "leave" }),
       });
+      if (!r.ok) {
+        setG(g);
+        setJustJoined(false);
+        oops(await errorOf(r, fail));
+      }
+    } catch {
+      setG(g);
+      setJustJoined(false);
+      oops(fail);
     } finally {
       setBusy(false);
     }
@@ -118,9 +131,17 @@ export default function GroupDetail() {
   const nextAt = matched?.startAt ?? rhythmNext?.toISOString() ?? g.sessions[0]?.startAt;
   const regulars = [...g.members].sort((a, b) => b.attendance - a.attendance).slice(0, 3);
   const faces = g.members.slice(0, 5).map((m) => m.photo);
+  // "Post it" opens Create with this session filled in and linked to the group
+  const postHref = `/meet/create?${new URLSearchParams({
+    category: g.categoryId,
+    groupId: g.id,
+    title: g.name,
+    ...(nextAt ? { startAt: nextAt } : {}),
+  })}`;
 
   return (
     <div className="pb-6">
+      <Oops msg={msg} />
       <div className="relative h-[40vh] min-h-[300px] overflow-hidden">
         <motion.img
           src={g.cover}
@@ -225,7 +246,7 @@ export default function GroupDetail() {
               <div className="mt-4 flex items-center gap-3">
                 <p className="flex-1 text-[13.5px] text-white/70">Nobody has posted this one yet.</p>
                 <Link
-                  href="/meet/create"
+                  href={postHref}
                   className="press flex h-10 shrink-0 items-center gap-1 rounded-full bg-white/10 px-4 text-[13.5px] font-semibold text-white"
                 >
                   <Plus size={15} /> Post it
@@ -330,7 +351,7 @@ export default function GroupDetail() {
                     <CalendarDays size={22} />
                   </span>
                   <p className="mt-3 text-[14px] text-ink-soft">No sessions posted for the next 4 weeks.</p>
-                  <Link href="/meet/create" className="press mt-4 rounded-full bg-mint px-4 py-2 text-[13.5px] font-semibold text-white">
+                  <Link href={postHref} className="press mt-4 rounded-full bg-mint px-4 py-2 text-[13.5px] font-semibold text-white">
                     Post one
                   </Link>
                 </div>

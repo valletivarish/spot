@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { countYourTurn, cleanPrompts, DATING_PROMPTS } from "./dating";
+import { countYourTurn, cleanPrompts, DATING_PROMPTS, datingAgeOf, isJunkName, areaFor } from "./dating";
 
 describe("countYourTurn", () => {
   it("counts open convos where the other person spoke last", () => {
@@ -28,5 +28,22 @@ describe("cleanPrompts", () => {
       { q: DATING_PROMPTS[4], a: "five" },
     ]);
     expect(out).toEqual([{ q: a, a: "one" }, { q: c, a: "three" }, { q: d, a: "four" }]);
+  });
+});
+
+describe("dating safety helpers", () => {
+  it("only makes up ages for seed users", () => {
+    expect(datingAgeOf({ age: 30, phone: "8919504427" })).toBe(30);
+    expect(datingAgeOf({ phone: "8919504427" })).toBeNull();
+    expect(datingAgeOf({ age: null, phone: "8919504427" })).toBeNull();
+    const a = datingAgeOf({ phone: "9101000017", avatarSeed: "x" });
+    expect(a).toBeGreaterThanOrEqual(22);
+    expect(datingAgeOf({ phone: "9000000001", avatarSeed: "tarun" })).not.toBeNull();
+  });
+  it("spots junk venue names and repeated areas", () => {
+    for (const n of ["avavav", "aa", "qwrt", "Qw", "lll"]) expect(isJunkName(n)).toBe(true);
+    for (const n of ["Sunrise Café", "Chai Point", "Bao", "Ohri's"]) expect(isJunkName(n)).toBe(false);
+    expect(areaFor("Sunrise Café, Sitaphalmandi", "Sitaphalmandi")).toBe("");
+    expect(areaFor("Sunrise Café", "Sitaphalmandi")).toBe("Sitaphalmandi");
   });
 });

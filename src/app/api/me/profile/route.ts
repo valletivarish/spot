@@ -3,8 +3,9 @@ import { ObjectId } from "mongodb";
 import { getDb } from "@/lib/db";
 import { getCurrentUser } from "@/lib/session";
 import { DEFAULT_CATEGORIES } from "@/lib/config";
-import { seekingOf, ageRangeOf, hashString } from "@/lib/utils";
+import { seekingOf, ageRangeOf } from "@/lib/utils";
 import { portraitFor } from "@/lib/photos";
+import { datingAgeOf } from "@/lib/dating";
 
 const CAT: Record<string, string> = Object.fromEntries(
   (DEFAULT_CATEGORIES as { id: string; label: string }[]).map((c) => [c.id, c.label])
@@ -17,7 +18,7 @@ export async function GET() {
   const seed = me.avatarSeed ?? String(me._id);
   return NextResponse.json({
     name: me.name,
-    age: typeof me.age === "number" ? me.age : 22 + (hashString(seed) % 13),
+    age: datingAgeOf(me), // null until they tell us; never made up for real people
     neighborhood: me.neighborhood ?? "Nearby",
     city: me.city ?? "",
     bio: me.datingBio || me.bio || "",

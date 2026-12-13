@@ -9,6 +9,8 @@ import { ArrowLeft, MapPin, CalendarDays, Check, CalendarX, Share2, Users, Gauge
 import { Skeleton } from "@/components/Skeleton";
 import { Tick, WhenChip } from "@/components/ui";
 import { haptic } from "@/lib/haptics";
+import { plansCache } from "../cache";
+import { Oops, errorOf, useOops } from "../oops";
 
 type Person = { id: string; name: string; photo: string };
 type Detail = {
@@ -33,7 +35,10 @@ type Detail = {
   host: Person | null;
   group: { id: string; name: string } | null;
   attendees: Person[];
+  joinBlock: "full" | "women" | "started" | "ended" | null;
 };
+
+const BLOCKED: Record<string, string> = { full: "Plan is full", women: "Women only", started: "Already started", ended: "Plan has ended" };
 
 const EASE = [0.16, 1, 0.3, 1] as const;
 const MAX_FACES = 12;
@@ -68,6 +73,7 @@ export default function PlanDetail() {
   const [busy, setBusy] = useState(false);
   const [cheer, setCheer] = useState(0);
   const [shared, setShared] = useState(false);
+  const [msg, oops] = useOops();
   const left = useCountdown(p && p !== "missing" ? p.startAt : undefined);
 
   const load = useCallback(
@@ -86,6 +92,7 @@ export default function PlanDetail() {
   async function toggle() {
     if (!p || p === "missing") return;
     setBusy(true);
+    const before = p;
     const next = !p.imIn;
     haptic(next ? "success" : "tick");
     if (next) setCheer((n) => n + 1);
@@ -95,13 +102,21 @@ export default function PlanDetail() {
       going: p.going + (next ? 1 : -1),
       spotsLeft: Math.max(0, p.spotsLeft + (next ? -1 : 1)),
     });
+    const fail = next ? "Couldn't save your spot. Try again." : "Couldn't drop out. Try again.";
     try {
-      await fetch(`/api/meet/plans/${id}`, {
+      const r = await fetch(`/api/meet/plans/${id}`, {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ action: next ? "in" : "out" }),
       });
+      if (!r.ok) {
+        setP(before);
+        oops(await errorOf(r, fail));
+      }
       await load(); // pulls the real attendee list so your face slides into (or out of) the grid
+    } catch {
+      setP(before);
+      oops(fail);
     } finally {
       setBusy(false);
     }
@@ -131,12 +146,28 @@ export default function PlanDetail() {
   );
 
   if (p === null) {
+    // title and photo from the Plans list while the rest loads
+    const seen = plansCache.plans?.find((x) => x.id === id);
     return (
       <div role="status" aria-label="Loading plan">
-        <Skeleton className="h-[45vh] w-full rounded-none" />
-        <div className="-mt-10 space-y-3 px-4">
-          <Skeleton className="h-6 w-24 rounded-full" />
-          <Skeleton className="h-9 w-3/4" />
+        {seen ? (
+          <div className="relative h-[45vh] min-h-[320px] overflow-hidden">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={seen.cover} alt="" className="absolute inset-0 size-full object-cover" />
+            <div className="absolute inset-x-0 top-0 h-28 bg-gradient-to-b from-black/45 to-transparent" />
+            <div className="absolute inset-x-0 bottom-0 h-[62%] bg-gradient-to-t from-bg via-bg/75 to-transparent" />
+            <div className="absolute inset-x-4 top-3">{back}</div>
+            <div className="absolute inset-x-4 bottom-1">
+              <WhenChip start={seen.startAt} durationMins={seen.durationMins} />
+              <h1 className="mt-2.5 font-display text-[32px] font-semibold leading-[1.05] tracking-tight text-ink text-balance">{seen.title}</h1>
+            </div>
+          </div>
+        ) : (
+          <Skeleton className="h-[45vh] w-full rounded-none" />
+        )}
+        <div className={`space-y-3 px-4 ${seen ? "pt-4" : "-mt-10"}`}>
+          {!seen && <Skeleton className="h-6 w-24 rounded-full" />}
+          {!seen && <Skeleton className="h-9 w-3/4" />}
           <Skeleton className="mt-4 h-48 w-full rounded-3xl" />
         </div>
       </div>
@@ -169,7 +200,9 @@ export default function PlanDetail() {
 
   const start = new Date(p.startAt);
   const end = new Date(+start + p.durationMins * 6e4);
-  const full = !p.imIn && p.spotsLeft === 0;
+  // can't join (full, women only, started or ended); you can always drop out of a plan you're in
+  const blocked = p.imIn ? null : (p.joinBlock ?? (p.spotsLeft === 0 ? "full" : null));
+  const full = blocked !== null;
   const fill = p.capacity ? Math.min(1, p.going / p.capacity) : 0;
   const faces = p.attendees.slice(0, MAX_FACES);
   const extra = p.going - faces.length;
@@ -181,6 +214,7 @@ export default function PlanDetail() {
 
   return (
     <div className="pb-20">
+      <Oops msg={msg} />
       {/* immersive hero: the photo fades into the page and the title sits on its lower edge */}
       <div className="relative h-[45vh] min-h-[320px] overflow-hidden">
         <motion.img
@@ -356,7 +390,7 @@ export default function PlanDetail() {
         >
           <div className="min-w-0 flex-1 leading-tight">
             <p className="truncate text-[14px] font-semibold text-ink">
-              {p.spotsLeft === 0 ? "Full" : (
+              {p.spotsLeft === 0 ? `${p.going} of ${p.capacity} going` : (
                 <>
                   <Tick n={p.spotsLeft} /> {p.spotsLeft === 1 ? "spot" : "spots"} left
                 </>
@@ -392,7 +426,7 @@ export default function PlanDetail() {
             )}
             <AnimatePresence mode="popLayout" initial={false}>
               <motion.span
-                key={p.imIn ? "in" : full ? "full" : "out"}
+                key={p.imIn ? "in" : blocked ?? "out"}
                 initial={{ opacity: 0, y: reduce ? 0 : 14, filter: "blur(4px)" }}
                 animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
                 exit={{ opacity: 0, y: reduce ? 0 : -14, filter: "blur(4px)", transition: { duration: 0.15 } }}
@@ -411,8 +445,8 @@ export default function PlanDetail() {
                     </motion.span>
                     You&apos;re in
                   </>
-                ) : full ? (
-                  "Plan is full"
+                ) : blocked ? (
+                  BLOCKED[blocked]
                 ) : (
                   "Save my spot"
                 )}

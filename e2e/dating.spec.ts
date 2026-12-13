@@ -39,6 +39,9 @@ test("liking back someone who liked you opens your new chat", async ({ browser }
   const p = await as(browser, TARUN, "/dating/matches");
   await expect(p.getByRole("heading", { name: "Liked you" })).toBeVisible();
   await p.getByRole("button", { name: /^Like back / }).first().click();
+  // the match moment comes first, then the chat
+  await expect(p.getByRole("dialog", { name: /^It's a match with / })).toBeVisible();
+  await p.getByRole("button", { name: "Send a message" }).click();
   await p.waitForURL(/\/chat\//);
   await expect(p.getByText(/You liked each other/)).toBeVisible();
 });

@@ -132,11 +132,11 @@ export default function DatingProfile() {
             className="h-full w-full object-cover"
           />
           <div className="absolute inset-0 bg-gradient-to-t from-[#0b0707] via-[#0b0707]/40 via-30% to-transparent to-55%" />
-          <span className="absolute left-4 top-4 rounded-full bg-white/15 px-3 py-1.5 text-[12px] font-semibold text-white backdrop-blur-md">How others see you</span>
+          <span className="absolute left-4 top-4 rounded-full bg-black/35 px-3 py-1.5 text-[12px] font-semibold text-white shadow-[0_4px_14px_rgba(0,0,0,0.3)] ring-1 ring-white/20 backdrop-blur-md">How others see you</span>
           <div className="rise absolute inset-x-0 bottom-0 p-5">
             <div className="flex items-end gap-2.5">
               <h2 className="font-display text-[44px] font-normal leading-[0.9] text-white">{p.name.split(" ")[0]}</h2>
-              <span className="tnum font-display text-[32px] font-light leading-[0.9] text-white/55">{p.age}</span>
+              <span className="tnum font-display text-[32px] font-normal leading-[0.9] text-white/80">{p.age}</span>
               {p.verified && <BadgeCheck size={22} className="mb-1 shrink-0 text-white" fill="var(--rose)" aria-label="Verified" />}
             </div>
             <p className="mt-3 inline-flex items-center gap-1 rounded-full bg-white/15 px-2.5 py-1.5 text-[12px] font-semibold text-white backdrop-blur-md">
@@ -151,8 +151,18 @@ export default function DatingProfile() {
         <section className="rounded-[24px] border border-white/[0.08] bg-white/[0.04] p-5">
           <div className="flex items-center justify-between">
             <h2 className="font-sans text-[13px] font-semibold tracking-normal text-ink-faint">About you</h2>
-            <button onClick={() => setEditing((v) => !v)} className="press -my-1.5 -mr-2 flex items-center gap-1 rounded-full px-2 py-1.5 text-xs font-semibold text-rose">
-              <Pencil size={13} /> {editing ? "Done" : "Edit"}
+            {/* one control: Edit opens the field, Done saves it */}
+            <button
+              onClick={() => {
+                if (!editing) return setEditing(true);
+                patch({ bio });
+                setEditing(false);
+                setP({ ...p, bio });
+              }}
+              disabled={saving}
+              className="press -my-2 -mr-3 flex h-10 items-center gap-1.5 rounded-full px-3 text-xs font-semibold text-rose disabled:opacity-60"
+            >
+              {editing ? saving ? <Loader2 size={13} className="animate-spin" /> : <Check size={13} /> : <Pencil size={13} />} {editing ? "Done" : "Edit"}
             </button>
           </div>
           {editing ? (
@@ -166,17 +176,6 @@ export default function DatingProfile() {
                 placeholder="Say something that starts a conversation."
                 className="w-full resize-none rounded-2xl border border-line-strong bg-bg-2 px-3.5 py-3 text-[15px] text-ink outline-none placeholder:text-ink-faint focus:border-rose"
               />
-              <button
-                onClick={() => {
-                  patch({ bio });
-                  setEditing(false);
-                  setP({ ...p, bio });
-                }}
-                disabled={saving}
-                className="press mt-2 inline-flex items-center gap-1.5 rounded-full bg-rose px-4 py-2 text-sm font-semibold text-white disabled:opacity-60"
-              >
-                {saving ? <Loader2 size={15} className="animate-spin" /> : <Check size={15} />} Save
-              </button>
             </div>
           ) : (
             <p className="mt-2 text-[15px] leading-relaxed text-ink">

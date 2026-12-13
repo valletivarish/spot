@@ -16,7 +16,12 @@ export async function GET() {
   if (!me?._id) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   const d = await getDb();
   const myId = String(me._id);
-  const docs = await d.collection("groups").find({}).limit(24).toArray();
+  // Crews in your city, plus any you are in elsewhere.
+  const docs = await d
+    .collection("groups")
+    .find(me.city ? { $or: [{ city: me.city }, { "members.userId": myId }] } : {})
+    .limit(24)
+    .toArray();
 
   // Faces: first 5 members per group, one users query.
   type Member = { userId: unknown };

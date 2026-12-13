@@ -47,7 +47,7 @@ function billboardEl(ad: Ad): HTMLElement {
         <div style="padding:10px 12px 12px;font-family:var(--font-sans)">
           <div style="font-size:11px;font-weight:500;color:#5c6b63">Sponsored · ${ad.business.name}</div>
           <div style="font-family:var(--font-display);font-size:16px;font-weight:600;line-height:1.18;color:#13201a;margin-top:3px">${ad.headline}</div>
-          <div style="margin-top:10px;text-align:center;background:#0fae5f;color:#fff;font-size:12px;font-weight:600;padding:8px;border-radius:999px">${ad.ctaLabel || "Open"}</div>
+          <div style="margin-top:10px;text-align:center;background:#0a8447;color:#fff;font-size:12px;font-weight:600;padding:8px;border-radius:999px">${ad.ctaLabel || "Open"}</div>
         </div>
       </div>
       <div style="width:4px;height:34px;margin:0 auto;background:linear-gradient(#7d978d,#cbd8d2)"></div>
@@ -60,7 +60,7 @@ function billboardEl(ad: Ad): HTMLElement {
 
 function dotEl(): HTMLElement {
   const el = document.createElement("div");
-  el.style.cssText = "width:12px;height:12px;border-radius:50%;background:#0fae5f;border:2px solid #fff;box-shadow:0 2px 6px rgba(8,20,14,.4)";
+  el.style.cssText = "width:12px;height:12px;border-radius:50%;background:#0a8447;border:2px solid #fff;box-shadow:0 2px 6px rgba(8,20,14,.4)";
   return el;
 }
 

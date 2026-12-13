@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { haptic } from "@/lib/haptics";
 import { useRouter } from "next/navigation";
 import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import { Loader2, Check, ArrowRight, ArrowLeft } from "lucide-react";
@@ -14,17 +15,27 @@ const GENDERS = [
 ];
 
 const EASE = [0.16, 1, 0.3, 1] as const;
+const DRAFT = "spot:onboarding";
 const STEPS = [
-  { title: "Let us set you up.", line: "This shapes who and what you see, in both worlds." },
+  { title: "About you", line: "This shapes who and what you see, in both worlds." },
   { title: "What are you into?", line: "Pick up to 8. We use these to find plans and people for you." },
 ];
 
 export default function Onboarding() {
   const router = useRouter();
-  const [name, setName] = useState("");
-  const [gender, setGender] = useState("");
-  const [age, setAge] = useState("");
-  const [interests, setInterests] = useState<string[]>([]);
+  // a refresh keeps what you typed (this tab only)
+  const draft = useState(() => {
+    try {
+      return JSON.parse(sessionStorage.getItem(DRAFT) ?? "{}") as Partial<{ name: string; gender: string; age: string; interests: string[] }>;
+    } catch {
+      return {};
+    }
+  })[0];
+  const [name, setName] = useState(draft.name ?? "");
+  const [gender, setGender] = useState(draft.gender ?? "");
+  const [age, setAge] = useState(draft.age ?? "");
+  const [interests, setInterests] = useState<string[]>(draft.interests ?? []);
+  const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [step, setStep] = useState(0);
   const [dir, setDir] = useState(1);
@@ -35,17 +46,30 @@ export default function Onboarding() {
   const toggle = (id: string) =>
     setInterests((cur) => (cur.includes(id) ? cur.filter((x) => x !== id) : cur.length < 8 ? [...cur, id] : cur));
 
-  const valid = name.trim() && interests.length > 0;
+  useEffect(() => {
+    sessionStorage.setItem(DRAFT, JSON.stringify({ name, gender, age, interests }));
+  }, [name, gender, age, interests]);
+
+  const ageN = Number(age);
+  const tooYoung = age.length === 2 && ageN < 18;
+  const step0Ok = name.trim() && ageN >= 18;
+  const valid = step0Ok && interests.length > 0;
 
   async function finish() {
     if (!valid) return;
     setBusy(true);
     try {
-      await fetch("/api/auth/onboard", {
+      const r = await fetch("/api/auth/onboard", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ name, gender: gender || "unspecified", age: age ? Number(age) : undefined, interests }),
-      });
+        body: JSON.stringify({ name, gender: gender || "unspecified", age: ageN, interests }),
+      }).catch(() => null);
+      if (!r?.ok) {
+        haptic("warning");
+        setError(r?.status === 401 ? "Your sign-in ran out. Sign in again" : r ? "Couldn't save that. Check your details" : "No connection. Try again");
+        return;
+      }
+      sessionStorage.removeItem(DRAFT);
       router.replace("/");
     } finally {
       setBusy(false);
@@ -114,9 +138,12 @@ export default function Onboarding() {
             <div className="stagger mt-8 space-y-6">
               <div>
                 <label htmlFor="name" className="mb-2 block text-[13px] font-semibold text-ink-faint">Your name</label>
-                <input id="name" value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === "Enter" && name.trim() && go(1)}
+                <input id="name" value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === "Enter" && step0Ok && go(1)}
                   placeholder="What should people call you?" maxLength={60} autoComplete="given-name"
                   className="h-13 w-full rounded-2xl border border-line-strong bg-surface px-4 py-3.5 text-[15px] text-ink outline-none transition-colors placeholder:text-ink-faint focus:border-rose" />
+                <p id="age-note" className={`mt-2 text-[12.5px] ${tooYoung ? "font-semibold text-rose" : "text-ink-faint"}`}>
+                  {tooYoung ? "Spot is for people 18 and over" : "You need to be 18 or over"}
+                </p>
               </div>
 
               <div>
@@ -132,8 +159,8 @@ export default function Onboarding() {
               </div>
 
               <div>
-                <label htmlFor="age" className="mb-2 block text-[13px] font-semibold text-ink-faint">Age <span className="font-semibold">(for dating)</span></label>
-                <input id="age" inputMode="numeric" value={age} onChange={(e) => setAge(e.target.value.replace(/\D/g, "").slice(0, 2))} placeholder="24"
+                <label htmlFor="age" className="mb-2 block text-[13px] font-semibold text-ink-faint">Age</label>
+                <input id="age" inputMode="numeric" value={age} onChange={(e) => setAge(e.target.value.replace(/\D/g, "").slice(0, 2))} placeholder="Years" aria-describedby="age-note"
                   className="tnum h-13 w-28 rounded-2xl border border-line-strong bg-surface px-4 py-3.5 text-[15px] text-ink outline-none transition-colors placeholder:text-ink-faint focus:border-rose" />
               </div>
             </div>
@@ -161,15 +188,18 @@ export default function Onboarding() {
 
       <div className="fixed inset-x-0 bottom-0 mx-auto max-w-[440px] bg-gradient-to-t from-bg via-bg/95 to-transparent px-6 pb-[max(1rem,env(safe-area-inset-bottom))] pt-6">
         {step === 0 ? (
-          <button onClick={() => go(1)} disabled={!name.trim()}
+          <button onClick={() => go(1)} disabled={!step0Ok}
             className="press flex h-14 w-full items-center justify-center gap-2 rounded-2xl bg-rose text-lg font-semibold text-white transition-opacity disabled:opacity-40" style={{ boxShadow: "var(--shadow-rose)" }}>
             Next <ArrowRight size={20} />
           </button>
         ) : (
+          <>
+          {error && <p role="alert" className="mb-2 text-center text-[13px] font-semibold text-rose">{error}</p>}
           <button onClick={finish} disabled={!valid || busy}
             className="press flex h-14 w-full items-center justify-center gap-2 rounded-2xl bg-rose text-lg font-semibold text-white transition-opacity disabled:opacity-40" style={{ boxShadow: "var(--shadow-rose)" }}>
             {busy ? <Loader2 className="animate-spin" size={20} /> : <><Check size={20} /> Enter Spot</>}
           </button>
+          </>
         )}
       </div>
     </main>

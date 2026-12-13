@@ -47,7 +47,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   const now = new Date();
   const r = await d.collection("comments").insertOne({ postId: id, authorId: myId, text: clean, createdAt: now });
   await d.collection("posts").updateOne({ _id: post._id }, { $inc: { commentCount: 1 } });
-  if (post.authorId) await notify(String(post.authorId), "comment", `${me.name} commented: ${clean.slice(0, 60)}`, "/meet", me._id);
+  if (post.authorId) await notify(String(post.authorId), "comment", `${me.name} commented: ${clean.slice(0, 60)}`, `/meet?post=${id}&c=1`, me._id);
   return NextResponse.json({
     id: String(r.insertedId),
     text: clean,

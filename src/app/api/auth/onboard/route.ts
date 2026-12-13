@@ -18,7 +18,8 @@ export async function POST(req: Request) {
     profileComplete: 100,
   };
   if (["female", "male", "nonbinary", "unspecified"].includes(b.gender)) set.gender = b.gender;
-  if (typeof b.age === "number" && b.age >= 18 && b.age <= 99) set.age = Math.round(b.age);
+  if (typeof b.age !== "number" || b.age < 18 || b.age > 99) return NextResponse.json({ error: "Spot is for people 18 and over" }, { status: 400 });
+  set.age = Math.round(b.age);
 
   const d = await getDb();
   await d.collection("users").updateOne({ _id: new ObjectId(String(me._id)) }, { $set: set });

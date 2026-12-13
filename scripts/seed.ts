@@ -6,6 +6,7 @@
 import { ObjectId } from "mongodb";
 import { getDb } from "../src/lib/db";
 import { FLAG_DEFS } from "../src/lib/flags";
+import { cadenceLabel } from "../src/app/meet/groups/rhythm";
 
 // ---- time helpers: build instants that render at the intended IST time ----
 const IST = 5.5 * 3600e3;
@@ -185,7 +186,7 @@ async function main() {
         _id: new ObjectId(), title: s.title, description: pick(["All welcome, friendly and on time.", "Regular crew + new faces. Come say hi!", "We split teams fairly. Bring your energy.", "Beginners encouraged. We'll show you the ropes."]),
         category: s.cat, organizerId: organizer._id, venueId: venue._id, venueName: venue.name, neighborhood: venue.neighborhood, city: cd.city, location: venue.location,
         startAt: at(s.day, s.hour), durationMins: def.dur, capacity: def.cap, skillLevel: skillFor(s.cat), womenOnly: !!s.women, access: "public",
-        recurrence: s.rec ?? "none", rsvps: attendees.map((u) => ({ userId: u._id, status: "in", at: ago(rand(2000)) })), coverSeed: slug(s.title) + ci, status: "active", createdAt: ago(rand(5000)),
+        recurrence: s.rec ?? "none", rsvps: attendees.map((u) => ({ userId: String(u._id), status: "in", at: ago(rand(2000)) })), coverSeed: slug(s.title) + ci, status: "active", createdAt: ago(rand(5000)),
       };
     });
     allActivities.push(...activities);
@@ -195,9 +196,9 @@ async function main() {
       const memberUsers = sample(cityUsers, 8 + rand(28));
       return {
         _id: new ObjectId(), name: `${nb} ${g.name}`, slug: slug(`${cd.city}-${nb}-${g.name}`), category: g.cat, neighborhood: nb, city: cd.city,
-        description: `${g.name} in ${nb}, ${cd.city}, we meet ${g.days.join(" & ")} at ${g.time}. Show up, be a regular.`,
+        description: `${g.name} in ${nb}, ${cd.city}, we meet ${cadenceLabel(g.days, g.time)}. Show up, be a regular.`,
         coverSeed: slug(`${cd.city}-${g.name}`), access: "open", womenOnly: false,
-        members: memberUsers.map((u, i) => ({ userId: u._id, role: i === 0 ? "admin" : "member", joinedAt: ago(rand(40000)), attendance: rand(20) })),
+        members: memberUsers.map((u, i) => ({ userId: String(u._id), role: i === 0 ? "admin" : "member", joinedAt: ago(rand(40000)), attendance: rand(20) })),
         recurringDays: g.days, recurringTime: g.time, createdAt: ago(rand(60000)),
       };
     });
@@ -209,12 +210,12 @@ async function main() {
       const createdAt = ago(rand(4320));
       const nc = rand(5); // real comments, count matches docs
       for (let k = 0; k < nc; k++)
-        allComments.push({ _id: new ObjectId(), postId: pid, authorId: pick(cityUsers)._id, text: pick(COMMENT_TEXTS), createdAt: ago(rand(2000)) });
-      return { _id: pid, authorId: author._id, kind: "text", text: t, neighborhood: author.neighborhood, city: cd.city, likes: sample(cityUsers, rand(25)).map((u) => u._id), commentCount: nc, scope: "nearby", createdAt };
+        allComments.push({ _id: new ObjectId(), postId: String(pid), authorId: String(pick(cityUsers)._id), text: pick(COMMENT_TEXTS), createdAt: ago(rand(2000)) });
+      return { _id: pid, authorId: String(author._id), kind: "text", text: t, neighborhood: author.neighborhood, city: cd.city, likes: sample(cityUsers, rand(25)).map((u) => String(u._id)), commentCount: nc, scope: "nearby", createdAt };
     }));
     allVibes.push(...VIBE_DEFS.map((v) => {
       const host = pick(cityUsers);
-      return { _id: new ObjectId(), title: `${v.title}`, topic: v.topic, hostId: host._id, neighborhood: host.neighborhood, city: cd.city, access: "public", participants: sample(cityUsers, 4 + rand(40)).map((u) => u._id), active: true, createdAt: ago(rand(180)) };
+      return { _id: new ObjectId(), title: `${v.title}`, topic: v.topic, hostId: host._id, neighborhood: host.neighborhood, city: cd.city, access: "public", participants: sample(cityUsers, 4 + rand(40)).map((u) => String(u._id)), active: true, createdAt: ago(rand(180)) };
     }));
     allRecaps.push(...sample(activities, 3).map((a) => {
       const author = pick(cityUsers);

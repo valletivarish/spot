@@ -1,0 +1,47 @@
+// Last Plans and Groups lists, kept for the session so going back to Plans renders at once
+// (then refreshes), and a plan's detail can show its title and photo before its own fetch lands.
+export type Plan = {
+  id: string;
+  title: string;
+  category: string;
+  categoryId: string;
+  neighborhood: string;
+  city: string;
+  venue: string;
+  startAt: string;
+  durationMins: number;
+  going: number;
+  capacity: number;
+  spotsLeft: number;
+  womenOnly: boolean;
+  recurring: boolean;
+  lat: number | null;
+  lng: number | null;
+  cover: string;
+  faces: string[];
+  imIn: boolean;
+};
+
+export type Group = {
+  id: string;
+  name: string;
+  category: string;
+  neighborhood: string;
+  memberCount: number;
+  joined: boolean;
+  womenOnly: boolean;
+  cover: string;
+  faces: string[];
+  recurringDays: string[];
+  recurringTime: string;
+  next: { id: string; startAt: string; durationMins: number; going: number } | null;
+};
+
+export type You = { city: string; lat: number | null; lng: number | null };
+
+export const plansCache: { plans: Plan[] | null; groups: Group[] | null; weekCount: number | null; you: You | null } = {
+  plans: null,
+  groups: null,
+  weekCount: null,
+  you: null,
+};

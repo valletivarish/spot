@@ -4,9 +4,9 @@ import { getDb } from "@/lib/db";
 import { getCurrentUser } from "@/lib/session";
 import { notify } from "@/lib/notify";
 import { DEFAULT_CATEGORIES } from "@/lib/config";
-import { hashString, seekingOf, wants, ageRangeOf } from "@/lib/utils";
+import { seekingOf, wants, ageRangeOf } from "@/lib/utils";
 import { portraitFor } from "@/lib/photos";
-import { YOUR_TURN_LIMIT, yourTurnFor } from "@/lib/dating";
+import { YOUR_TURN_LIMIT, yourTurnFor, hiddenFor, datingAgeOf } from "@/lib/dating";
 
 const CAT_LABEL: Record<string, string> = Object.fromEntries(
   (DEFAULT_CATEGORIES as { id: string; label: string }[]).map((c) => [c.id, c.label])
@@ -31,8 +31,10 @@ export async function GET() {
 
   const d = await getDb();
   const passedSet = new Set((me.passedIds ?? []).map((x) => String(x)));
-  const blockedSet = new Set((me.blockedIds ?? []).map((x) => String(x)));
   const myId = String(me._id);
+  // blocked either way, or a match that was ended: never shown again, not even when the deck recycles
+  const hidden = await hiddenFor(d, me);
+  const closedSet = new Set((((me as { closedIds?: unknown[] }).closedIds) ?? []).map(String));
   // people I've already liked or matched with don't come round again
   const [myLikes, myMatches] = await Promise.all([
     d.collection("datingLikes").find({ fromId: myId }, { projection: { toId: 1 } }).toArray(),
@@ -62,8 +64,12 @@ export async function GET() {
     (u) =>
       String(u._id) !== myId &&
       !doneSet.has(String(u._id)) &&
-      !blockedSet.has(String(u._id)) &&
-      !((u.blockedIds as string[]) ?? []).map(String).includes(myId) &&
+      !hidden.has(String(u._id)) &&
+      !closedSet.has(String(u._id)) &&
+      !((u.closedIds as string[]) ?? []).map(String).includes(myId) &&
+      // no name, or no real age (seed data aside), or under 18: not in Dating
+      typeof u.name === "string" && u.name.trim() !== "" &&
+      (datingAgeOf(u) ?? 0) >= 18 &&
       wants(u as { seeking?: string; gender?: string }, me)
   );
   // Recycle: once most people are passed, show them again instead of dead-ending.
@@ -73,7 +79,7 @@ export async function GET() {
   const cards = pool
     .map((u) => {
       const seed: string = u.avatarSeed ?? String(u._id);
-      const age: number = typeof u.age === "number" ? u.age : 22 + (hashString(seed) % 13);
+      const age = datingAgeOf(u)!; // eligibleAll guarantees a real (or seed) age of 18+
       const dist = haversineKm(myLoc, u.location as { lat: number; lng: number } | undefined);
       const interests: string[] = (u.interests ?? []).slice(0, 4).map(pretty);
       const away = myCity && u.city && u.city !== myCity ? (u.city as string) : "";
@@ -97,19 +103,35 @@ export async function GET() {
     .sort((a, b) => Number(Boolean(a.away)) - Number(Boolean(b.away)) || (a.distanceKm ?? 1e9) - (b.distanceKm ?? 1e9))
     .slice(0, 40);
 
-  return NextResponse.json({ cards, yourTurn: await yourTurnFor(d, myId) });
+  const matchedWith = new Set(myMatches.flatMap((m) => (m.pair as string[]).map(String)));
+  const likesOut = myLikes.filter((l) => !matchedWith.has(String(l.toId)) && !hidden.has(String(l.toId))).length;
+  return NextResponse.json({ cards, likesOut, yourTurn: await yourTurnFor(d, myId, hidden) });
 }
 
 export async function POST(req: Request) {
-  // Record a like or pass. A like that is mutual becomes a match.
+  // Record a like (super or not), a pass, or undo the last one. A like that is mutual becomes a match.
   const me = await getCurrentUser();
   if (!me?._id) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
-  const { targetId, action } = await req.json().catch(() => ({}));
-  if (!targetId || (action !== "like" && action !== "pass")) {
+  const { targetId, action, super: isSuper } = await req.json().catch(() => ({}));
+  if (!targetId || !ObjectId.isValid(String(targetId)) || !["like", "pass", "undo"].includes(action)) {
     return NextResponse.json({ error: "bad request" }, { status: 400 });
   }
   const d = await getDb();
   const myId = String(me._id);
+
+  if (action === "undo") {
+    // rewind: forget the pass, and the like too unless it already became a match
+    await d.collection("users").updateOne(
+      { _id: new ObjectId(myId) },
+      { $pull: { passedIds: { $in: [new ObjectId(String(targetId)), String(targetId)] } } } as never
+    );
+    const matched = await d.collection("datingMatches").findOne({ pair: [myId, String(targetId)].sort() });
+    if (!matched) await d.collection("datingLikes").deleteOne({ fromId: myId, toId: String(targetId) });
+    return NextResponse.json({ ok: true, undone: !matched });
+  }
+
+  const hidden = await hiddenFor(d, me);
+  if (hidden.has(String(targetId))) return NextResponse.json({ error: "not available" }, { status: 403 });
 
   if (action === "pass") {
     await d.collection("users").updateOne(
@@ -120,7 +142,7 @@ export async function POST(req: Request) {
   }
 
   // likes pause while people are waiting on a reply from me; passing is always allowed
-  const yourTurn = await yourTurnFor(d, myId);
+  const yourTurn = await yourTurnFor(d, myId, hidden);
   if (yourTurn >= YOUR_TURN_LIMIT) {
     return NextResponse.json({ error: "reply to your matches first", yourTurn }, { status: 409 });
   }
@@ -128,7 +150,7 @@ export async function POST(req: Request) {
   // like -> store, check reciprocity
   await d.collection("datingLikes").updateOne(
     { fromId: myId, toId: String(targetId) },
-    { $set: { fromId: myId, toId: String(targetId), createdAt: new Date() } },
+    { $set: { fromId: myId, toId: String(targetId), super: isSuper === true, createdAt: new Date() } },
     { upsert: true }
   );
   const reciprocal = await d

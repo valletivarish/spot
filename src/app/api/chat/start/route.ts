@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getDb } from "@/lib/db";
 import { getCurrentUser } from "@/lib/session";
+import { hiddenFor } from "@/lib/dating";
 
 // Open (or create) a conversation with someone. A pair can have a dating thread
 // and a friends thread independently, so the key is members + kind.
@@ -12,6 +13,7 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "bad request" }, { status: 400 });
   }
   const d = await getDb();
+  if ((await hiddenFor(d, me)).has(String(targetId))) return NextResponse.json({ error: "blocked" }, { status: 403 });
   const members = [String(me._id), String(targetId)].sort();
   const now = new Date();
   await d.collection("convos").updateOne(

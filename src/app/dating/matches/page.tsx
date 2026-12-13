@@ -1,22 +1,25 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { AnimatePresence } from "framer-motion";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Heart, MessageCircle, CalendarHeart, ChevronRight } from "lucide-react";
+import { Heart, MessageCircle, CalendarHeart, ChevronRight, Star } from "lucide-react";
 import { fmtWhen } from "@/components/DateInvite";
 import { Skeleton } from "@/components/Skeleton";
 import { haptic } from "@/lib/haptics";
+import { MatchOverlay, type MatchInfo } from "../MatchOverlay";
 
 type Match = {
   id: string;
   name: string;
-  age: number;
+  age: number | null;
   neighborhood: string;
   photo: string;
   matchedAt?: string;
+  chat: { convoId: string; lastText: string; at: string | null; yourTurn: boolean } | null;
 };
-type Liker = { id: string; name: string; age: number; photo: string };
+type Liker = { id: string; name: string; age: number | null; photo: string; super?: boolean };
 type DateRow = { convoId: string; name: string; photo: string; place: string; at: string; status: "accepted" | "pending" };
 
 // matched in the last two days: gets the rose ring and a "New" tag
@@ -33,12 +36,14 @@ export default function Matches() {
   } | null>(null);
   const [note, setNote] = useState("");
   const [busyId, setBusyId] = useState("");
+  const [match, setMatch] = useState<MatchInfo | null>(null);
+  const [myPhoto, setMyPhoto] = useState("");
 
-  // like back someone who already liked me: that is a match, so go straight to the chat
+  // like back someone who already liked me: that is a match, so it gets the same moment as the deck
   async function likeBack(l: Liker) {
     if (busyId) return;
     setBusyId(l.id);
-    haptic("tap");
+    haptic("tap", "like");
     try {
       const r = await fetch("/api/dating/discover", {
         method: "POST",
@@ -53,8 +58,11 @@ export default function Matches() {
       }
       if (d.matched) {
         haptic("success", "match");
-        await openChat(l.id);
+        setMatch(d.match ?? { id: l.id, name: l.name, photo: l.photo });
+        setData((cur) => cur && { ...cur, likedMe: cur.likedMe.filter((x) => x.id !== l.id) });
       }
+    } catch {
+      haptic("warning");
     } finally {
       setBusyId("");
     }
@@ -81,7 +89,19 @@ export default function Matches() {
         }),
       )
       .catch(() => setData({ matches: [], likedMe: [] }));
+    fetch("/api/me/profile")
+      .then((r) => r.json())
+      .then((d) => setMyPhoto(d.photo ?? ""))
+      .catch(() => {});
   }, []);
+
+  // "people waiting on a reply" links here with #chats: scroll there once the list exists
+  const ready = Boolean(data);
+  useEffect(() => {
+    if (ready && location.hash === "#chats") {
+      document.getElementById("chats")?.scrollIntoView({ block: "start" });
+    }
+  }, [ready]);
 
   if (!data) {
     return (
@@ -109,6 +129,11 @@ export default function Matches() {
   }
 
   const fresh = data.matches.filter(isNew);
+  // matches you have talked to: your turn first, then most recent
+  const chats = data.matches
+    .filter((m) => m.chat)
+    .sort((a, b) => Number(b.chat!.yourTurn) - Number(a.chat!.yourTurn) || +new Date(b.chat!.at ?? 0) - +new Date(a.chat!.at ?? 0));
+  const quiet = data.matches.filter((m) => !m.chat);
 
   return (
     <div className="px-4 pt-[max(1rem,env(safe-area-inset-top))]">
@@ -161,18 +186,23 @@ export default function Matches() {
                 key={l.id}
                 onClick={() => likeBack(l)}
                 disabled={!!busyId}
-                aria-label={`Like back ${l.name}, ${l.age}`}
+                aria-label={`Like back ${l.name}${l.age ? `, ${l.age}` : ""}${l.super ? ", super liked you" : ""}`}
                 className="press relative w-[112px] shrink-0 snap-start overflow-hidden rounded-2xl bg-surface-2 text-left disabled:opacity-70"
-                style={{ boxShadow: "var(--shadow-card)" }}
+                style={{ boxShadow: l.super ? "0 0 0 2px var(--ember), var(--shadow-card)" : "var(--shadow-card)" }}
               >
                 <img src={l.photo} alt="" className="aspect-[3/4] w-full object-cover" />
                 <div className="absolute inset-0 bg-gradient-to-t from-[#0b0707]/90 via-transparent via-50% to-transparent" />
+                {l.super && (
+                  <span className="absolute left-2 top-2 flex items-center gap-1 rounded-full bg-ember px-2 py-1 text-[10.5px] font-semibold text-bg">
+                    <Star size={10} fill="currentColor" /> Super liked you
+                  </span>
+                )}
                 <span className="absolute right-2 top-2 grid size-7 place-items-center rounded-full bg-rose text-white" aria-hidden>
                   <Heart size={13} fill="currentColor" />
                 </span>
                 <p className="absolute inset-x-0 bottom-0 flex items-baseline gap-1 p-2.5 font-display text-[17px] leading-none text-white">
                   <span className="truncate">{l.name.split(" ")[0]}</span>
-                  <span className="tnum text-[14px] font-light text-white/60">{l.age}</span>
+                  {l.age != null && <span className="tnum text-[14px] font-normal text-white/80">{l.age}</span>}
                 </p>
               </button>
             ))}
@@ -212,9 +242,35 @@ export default function Matches() {
         </div>
       ) : (
         <>
-          <h2 className="mb-3 font-display text-[22px] font-semibold text-ink">Say hello</h2>
+          {chats.length > 0 && (
+            <section id="chats" className="mb-6 scroll-mt-4" aria-labelledby="chats-title">
+              <h2 id="chats-title" className="mb-2.5 font-display text-[22px] font-semibold text-ink">Chats</h2>
+              <div className="space-y-1.5">
+                {chats.map((m) => (
+                  <Link
+                    key={m.id}
+                    href={`/chat/${m.chat!.convoId}`}
+                    className="press flex items-center gap-3 rounded-2xl border border-line bg-surface p-3"
+                  >
+                    <img src={m.photo} alt="" className="size-12 shrink-0 rounded-full object-cover" />
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-[15px] font-semibold text-ink">{m.name.split(" ")[0]}</span>
+                      <span className={`block truncate text-[13px] ${m.chat!.yourTurn ? "font-medium text-ink" : "text-ink-soft"}`}>{m.chat!.lastText}</span>
+                    </span>
+                    {m.chat!.yourTurn && (
+                      <span className="flex shrink-0 items-center gap-1.5 text-[11.5px] font-semibold text-rose">
+                        <span className="size-2 rounded-full bg-rose" aria-hidden /> Your turn
+                      </span>
+                    )}
+                    <ChevronRight size={18} className="shrink-0 text-ink-faint" />
+                  </Link>
+                ))}
+              </div>
+            </section>
+          )}
+          {quiet.length > 0 && <h2 className="mb-3 font-display text-[22px] font-semibold text-ink">Say hello</h2>}
           <div className="stagger grid grid-cols-2 gap-3">
-            {data.matches.map((m) => {
+            {quiet.map((m) => {
               const n = isNew(m);
               // wrapper takes the stagger animation; its fill would otherwise pin transform and cancel .press
               return (
@@ -238,7 +294,7 @@ export default function Matches() {
                     <div className="absolute inset-x-0 bottom-0 p-3">
                       <p className="flex items-baseline gap-1.5 font-display text-[22px] leading-none text-white">
                         <span className="truncate">{m.name.split(" ")[0]}</span>
-                        <span className="tnum text-[17px] font-light text-white/55">{m.age}</span>
+                        {m.age != null && <span className="tnum text-[17px] font-normal text-white/80">{m.age}</span>}
                       </p>
                       <p className="mt-1 truncate text-[12px] text-white/70">{m.neighborhood}</p>
                     </div>
@@ -249,6 +305,22 @@ export default function Matches() {
           </div>
         </>
       )}
+
+      <AnimatePresence>
+        {match && (
+          <MatchOverlay
+            match={match}
+            myPhoto={myPhoto}
+            dismissLabel="Later"
+            onClose={() => {
+              setMatch(null);
+              // they are a match now: refresh so they show up under Say hello
+              fetch("/api/dating/matches").then((r) => r.json()).then((d) => setData((cur) => cur && { ...cur, matches: d.matches ?? cur.matches })).catch(() => {});
+            }}
+            onChat={() => openChat(match.id)}
+          />
+        )}
+      </AnimatePresence>
     </div>
   );
 }

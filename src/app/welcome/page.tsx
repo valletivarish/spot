@@ -17,6 +17,7 @@ export default function Welcome() {
   const [error, setError] = useState("");
   const [dir, setDir] = useState(1);
   const [focused, setFocused] = useState(false);
+  const [demoCode, setDemoCode] = useState("");
   const otpRef = useRef<HTMLInputElement>(null);
   const shake = useAnimationControls();
   const reduce = useReducedMotion();
@@ -27,8 +28,11 @@ export default function Welcome() {
     setBusy(true); setError("");
     try {
       const r = await fetch("/api/auth/start", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ phone }) });
-      if (r.ok) { setDir(1); setStep("otp"); }
-      else setError("Could not send the code");
+      const d = await r.json().catch(() => ({}));
+      if (r.ok) { setDemoCode(d.demoCode ?? ""); setDir(1); setStep("otp"); }
+      else setError(r.status === 503 ? "Sign-in by SMS isn't open yet" : "Could not send the code");
+    } catch {
+      setError("No connection. Check your internet and try again");
     } finally { setBusy(false); }
   }
 
@@ -36,7 +40,7 @@ export default function Welcome() {
     setBusy(true); setError("");
     try {
       const r = await fetch("/api/auth/verify", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ phone, otp }) });
-      const d = await r.json();
+      const d = await r.json().catch(() => ({}));
       if (!r.ok) {
         setError("That code is not right");
         haptic("warning");
@@ -44,7 +48,9 @@ export default function Welcome() {
         return;
       }
       haptic("success");
-      router.replace(d.complete ? "/" : "/onboarding");
+      router.push(d.complete ? "/" : "/onboarding");
+    } catch {
+      setError("No connection. Check your internet and try again");
     } finally { setBusy(false); }
   }
 
@@ -151,7 +157,7 @@ export default function Welcome() {
                     })}
                   </div>
                 </motion.div>
-                <p id="otp-hint" className="text-[12px] text-ink-faint">Demo code is <span className="tnum font-semibold text-ink-soft">123456</span></p>
+                {demoCode && <p id="otp-hint" className="text-[12px] text-ink-faint">Demo code is <span className="tnum font-semibold text-ink-soft">{demoCode}</span></p>}
                 <ErrorLine error={error} />
                 <button onClick={verify} disabled={busy || otp.length < 6} className="press flex h-14 w-full items-center justify-center gap-2 rounded-2xl bg-rose text-lg font-semibold text-white disabled:opacity-50" style={{ boxShadow: "var(--shadow-rose)" }}>
                   {busy ? <Loader2 className="animate-spin" size={20} /> : "Verify"}

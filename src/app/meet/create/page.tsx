@@ -1,7 +1,7 @@
 "use client";
 
-import { useState } from "react";
-import { useRouter } from "next/navigation";
+import { Suspense, useEffect, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { ArrowLeft, Loader2, Minus, Plus } from "lucide-react";
 import { DEFAULT_CATEGORIES } from "@/lib/config";
@@ -14,13 +14,37 @@ const SKILLS = ["all-levels", "beginner", "intermediate", "advanced"];
 const cats = (DEFAULT_CATEGORIES as { id: string; label: string }[]) ?? [];
 const EASE = [0.16, 1, 0.3, 1] as const;
 
-export default function CreatePlan() {
+/** "2026-12-13T19:30" in local time, the format datetime-local reads and writes. */
+function toLocalInput(d: Date) {
+  const z = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}T${z(d.getHours())}:${z(d.getMinutes())}`;
+}
+
+export default function CreatePlanPage() {
+  return (
+    <Suspense fallback={null}>
+      <CreatePlan />
+    </Suspense>
+  );
+}
+
+function CreatePlan() {
   const router = useRouter();
   const reduce = useReducedMotion();
-  const [title, setTitle] = useState("");
-  const [category, setCategory] = useState(cats[0]?.id ?? "cafe");
-  const [startAt, setStartAt] = useState("");
+  // "Post it" on a group opens this prefilled: ?category=&startAt=<iso>&groupId=&title=
+  const q = useSearchParams();
+  const preAt = q.get("startAt") ? new Date(q.get("startAt")!) : null;
+  const groupId = q.get("groupId") ?? "";
+  const [title, setTitle] = useState(() => q.get("title")?.slice(0, 120) ?? "");
+  const [category, setCategory] = useState(() => {
+    const c = q.get("category");
+    return cats.some((x) => x.id === c) ? c! : (cats[0]?.id ?? "cafe");
+  });
+  const [startAt, setStartAt] = useState(() => (preAt && !Number.isNaN(+preAt) ? toLocalInput(preAt) : ""));
+  const [minAt] = useState(() => toLocalInput(new Date()));
   const [venueName, setVenue] = useState("");
+  const [area, setArea] = useState(""); // the picked venue's neighbourhood
+  const [myArea, setMyArea] = useState("");
   const [coords, setCoords] = useState<{ lat: number; lng: number } | null>(
     null,
   );
@@ -31,11 +55,24 @@ export default function CreatePlan() {
   const [done, setDone] = useState(false);
   const [err, setErr] = useState("");
 
-  const valid = title.trim() && startAt;
+  useEffect(() => {
+    fetch("/api/me/profile")
+      .then((r) => r.json())
+      .then((d) => setMyArea(d?.neighborhood && d.neighborhood !== "Nearby" ? d.neighborhood : (d?.city ?? "")))
+      .catch(() => {});
+  }, []);
+
+  const past = Boolean(startAt) && startAt < minAt; // same format, so string order is time order
+  const valid = title.trim() && startAt && !past;
   const clampCap = (n: number) => Math.max(2, Math.min(50, n || 2));
 
   async function create() {
     if (!valid) return;
+    if (+new Date(startAt) < Date.now()) {
+      haptic("warning");
+      setErr("That time has passed. Pick a later one.");
+      return;
+    }
     setBusy(true);
     setErr("");
     try {
@@ -47,6 +84,8 @@ export default function CreatePlan() {
           category,
           startAt: new Date(startAt).toISOString(),
           venueName,
+          neighborhood: area,
+          groupId: groupId || undefined,
           capacity,
           skillLevel,
           womenOnly,
@@ -91,7 +130,7 @@ export default function CreatePlan() {
         Start a plan
       </h1>
       <p className="mt-2 text-[14px] text-ink-soft">
-        Pick a time and place. People nearby can join.
+        Pick a time and place. Anyone nearby can join.
       </p>
 
       {/* live preview: this is how the plan will look in everyone's Plans list */}
@@ -188,7 +227,9 @@ export default function CreatePlan() {
           <input
             type="datetime-local"
             value={startAt}
+            min={minAt}
             onChange={(e) => setStartAt(e.target.value)}
+            aria-invalid={past}
             className={field}
           />
         </Field>
@@ -200,12 +241,14 @@ export default function CreatePlan() {
             onChange={(v) => {
               setVenue(v);
               setCoords(null);
+              setArea("");
             }}
             onPick={(p) => {
               setVenue(p.name);
               setCoords({ lat: p.lat, lng: p.lng });
+              setArea(p.address.split(",")[0]?.trim() ?? "");
             }}
-            placeholder="Play Arena, HSR"
+            placeholder={myArea ? `A cafe, park or court in ${myArea}` : "A cafe, park or court nearby"}
           />
         </Field>
 
@@ -314,8 +357,8 @@ export default function CreatePlan() {
         {busy ? "Posting" : "Create plan"}
       </button>
       {!valid && (
-        <p className="mt-2 text-center text-[12px] text-ink-faint">
-          Add a name and a time to post it.
+        <p className={`mt-2 text-center text-[12px] ${past ? "font-semibold text-rose" : "text-ink-faint"}`}>
+          {past ? "That time has passed. Pick a later one." : "Add a name and a time to post it."}
         </p>
       )}
 

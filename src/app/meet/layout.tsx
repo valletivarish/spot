@@ -29,10 +29,12 @@ const TABS = [
 export default function MeetLayout({ children }: { children: React.ReactNode }) {
   const path = usePathname();
   // the slim ad rides above the tab bar on the four main tabs only
-  const showStrip = TABS.some((t) => !t.center && t.href === path);
+  // Home already carries a sponsored card in the feed, so the floating strip stays off there
+  const showStrip = path !== "/meet" && TABS.some((t) => !t.center && t.href === path);
   const router = useRouter();
   const [photo, setPhoto] = useState("");
   const [unread, setUnread] = useState(0);
+  const [chatUnread, setChatUnread] = useState(0);
 
   useEffect(() => {
     fetch("/api/me/profile").then((r) => r.json()).then((d) => d?.photo && setPhoto(d.photo)).catch(() => {});
@@ -44,12 +46,16 @@ export default function MeetLayout({ children }: { children: React.ReactNode }) 
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => typeof d?.unread === "number" && setUnread(d.unread))
       .catch(() => {});
+    fetch("/api/meet/chats")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => typeof d?.unread === "number" && setChatUnread(d.unread))
+      .catch(() => {});
   }, [path]);
 
 
   return (
     <div className="theme-day relative z-10 flex min-h-dvh flex-col bg-bg text-ink">
-      <header className="sticky top-0 z-30 flex items-center justify-between bg-bg/80 px-4 py-2.5 backdrop-blur-xl pt-[max(0.625rem,env(safe-area-inset-top))]">
+      <header className="[view-transition-name:worldbar] sticky top-0 z-30 flex items-center justify-between bg-bg/92 px-4 py-2.5 backdrop-blur-xl pt-[max(0.625rem,env(safe-area-inset-top))]">
         <Link href="/meet/you" className="press flex items-center gap-2">
           {photo ? (
             // eslint-disable-next-line @next/next/no-img-element
@@ -86,7 +92,7 @@ export default function MeetLayout({ children }: { children: React.ReactNode }) 
 
       <main className={`flex-1 ${showStrip ? "pb-40" : "pb-28"}`}>{children}</main>
 
-      <nav data-tabbar className="fixed inset-x-0 bottom-0 z-40 mx-auto max-w-[440px] px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2">
+      <nav data-tabbar className="[view-transition-name:tabbar] fixed inset-x-0 bottom-0 z-40 mx-auto max-w-[440px] px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2">
         {showStrip && <div className="mb-2">{<AdStrip />}</div>}
         <div
           className="isolate flex items-center justify-between rounded-[28px] border border-line bg-bg-2/90 px-2 py-2 backdrop-blur-xl"
@@ -101,7 +107,7 @@ export default function MeetLayout({ children }: { children: React.ReactNode }) 
                     haptic("tap", "open");
                     if (active) return;
                     e.preventDefault();
-                    growTo(href, e.currentTarget.firstElementChild as HTMLElement, router, { bg: "#0fae5f", glow: "rgba(255,255,255,0.22)", ink: "#ffffff", sub: "rgba(255,255,255,0.8)", word: "Start a plan", dim: "rgba(15,26,20,0.25)" });
+                    growTo(href, e.currentTarget.firstElementChild as HTMLElement, router, { bg: "#0a8447", glow: "rgba(255,255,255,0.22)", ink: "#ffffff", sub: "rgba(255,255,255,0.8)", word: "Start a plan", dim: "rgba(15,26,20,0.25)" });
                   }} className="flex flex-1 justify-center">
                   <span
                     className={`press group grid size-12 place-items-center rounded-2xl text-white transition-colors ${active ? "bg-mint-deep" : "bg-mint"}`}
@@ -133,6 +139,7 @@ export default function MeetLayout({ children }: { children: React.ReactNode }) 
                   />
                 )}
                 <TabIcon Icon={Icon} active={active} play={play} strokeWidth={active ? 2.4 : 2} />
+                {href === "/meet/chats" && chatUnread > 0 && <span className="absolute right-3 top-1.5 size-2 rounded-full bg-rose" aria-label="Unread chats" />}
                 {label}
               </Link>
             );

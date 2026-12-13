@@ -50,9 +50,9 @@
   --line-strong: rgba(255, 244, 235, 0.16);
 
   /* dating - ember & rose */
-  --rose: #ff476f;
-  --rose-deep: #e22a55;
-  --rose-soft: rgba(255, 71, 111, 0.14);
+  --rose: #e8345d;
+  --rose-deep: #d81f4c;
+  --rose-soft: rgba(232, 52, 93, 0.16);
   --ember: #ffb27a;
 
   /* friends - fresh mint */
@@ -82,12 +82,12 @@
   --surface-2: #e7ece8;
   --ink: #13201a;
   --ink-soft: #54635b;
-  --ink-faint: #8a978f;
+  --ink-faint: #616e67;
   --line: rgba(18, 40, 28, 0.09);
   --line-strong: rgba(18, 40, 28, 0.17);
 
-  --mint: #0fae5f;
-  --mint-deep: #0a8b4b;
+  --mint: #0a8447;
+  --mint-deep: #076b39;
   --mint-soft: #d6f3e3;
   --hero: #0f1a14;
   --focus: var(--mint);
@@ -300,10 +300,10 @@ h1, h2, h3, .font-display {
 /* ---------- page transitions (native view transitions, see app/template.tsx) ---------- */
 /* Default and tab-to-tab: the old screen dips away, the new one settles up into place. */
 ::view-transition-old(.page) {
-  animation: 160ms cubic-bezier(0.4, 0, 1, 1) both vt-out;
+  animation: 120ms cubic-bezier(0.4, 0, 1, 1) both vt-out;
 }
 ::view-transition-new(.page) {
-  animation: 380ms cubic-bezier(0.16, 1, 0.3, 1) 60ms both vt-in;
+  animation: 220ms cubic-bezier(0.16, 1, 0.3, 1) both vt-in;
 }
 /* Going deeper: the old screen slides left and dims, the new one arrives from the right. */
 html[data-nav="forward"]::view-transition-old(.page) {
@@ -331,11 +331,31 @@ html[data-nav="back"]::view-transition-new(.page) { z-index: 0; }
   animation: none;
 }
 
+/* The shell (header, tab bar) and the world-switch veil are their own layers and never animate:
+   they stay put while only the screen between them changes. */
+::view-transition-group(tabbar),
+::view-transition-group(worldbar),
+::view-transition-group(veil),
+::view-transition-old(tabbar),
+::view-transition-new(tabbar),
+::view-transition-old(worldbar),
+::view-transition-new(worldbar),
+::view-transition-old(veil),
+::view-transition-new(veil) {
+  animation: none;
+}
+::view-transition-group(veil) { z-index: 10; }
+/* Switching worlds: the veil covers everything, so the screen underneath swaps without a transition. */
+html[data-nav="world"]::view-transition-old(.page),
+html[data-nav="world"]::view-transition-new(.page) {
+  animation: none;
+}
+
 @keyframes vt-out {
-  to { opacity: 0; transform: scale(0.985); filter: blur(2px); }
+  to { opacity: 0; }
 }
 @keyframes vt-in {
-  from { opacity: 0; transform: translateY(12px); }
+  from { opacity: 0; transform: translateY(6px); }
 }
 @keyframes vt-push-out {
   to { opacity: 0.4; transform: translateX(-28%); }

@@ -21,6 +21,7 @@ export function PostCard({ post: p, onLike, onComments, onVote }: {
   const reduce = useReducedMotion();
   const [pop, setPop] = useState(0); // double-tap heart
   const [burst, setBurst] = useState(0);
+  const [copied, setCopied] = useState(false);
   const moment = momentLabel(p.moment);
 
   const like = () => {
@@ -34,14 +35,17 @@ export function PostCard({ post: p, onLike, onComments, onVote }: {
   };
   async function share() {
     haptic("tap");
-    const url = `${location.origin}/meet`;
+    const url = `${location.origin}/meet?post=${p.id}`;
     const text = `${first(p.author.name)} on Spot: ${p.text}`;
-    if (navigator.share) await navigator.share({ text, url }).catch(() => {});
-    else await navigator.clipboard?.writeText(`${text} ${url}`).catch(() => {});
+    if (navigator.share) return void (await navigator.share({ text, url }).catch(() => {}));
+    const ok = await navigator.clipboard?.writeText(`${text} ${url}`).then(() => true, () => false);
+    if (!ok) return;
+    setCopied(true);
+    setTimeout(() => setCopied(false), 1800);
   }
 
   return (
-    <article className="px-4" aria-label={`Post by ${p.author.name}`}>
+    <article id={`post-${p.id}`} className="scroll-mt-24 px-4" aria-label={`Post by ${p.author.name}`}>
       <header className="flex items-center gap-2.5">
         <img src={p.author.photo} alt="" className="size-9 rounded-full object-cover" />
         <div className="min-w-0 flex-1 leading-tight">
@@ -72,7 +76,7 @@ export function PostCard({ post: p, onLike, onComments, onVote }: {
           </AnimatePresence>
         </div>
       ) : (
-        p.text && !p.poll && <p className="mt-2.5 rounded-3xl bg-surface px-5 py-6 font-display text-[22px] leading-snug text-ink" style={{ boxShadow: "var(--shadow-card)" }}>{p.text}</p>
+        p.text && !p.poll && <p className="mt-2.5 rounded-3xl bg-surface px-5 py-6 break-words font-display text-[22px] leading-snug text-ink" style={{ boxShadow: "var(--shadow-card)" }}>{p.text}</p>
       )}
 
       {p.venue && (
@@ -100,6 +104,13 @@ export function PostCard({ post: p, onLike, onComments, onVote }: {
         <button onClick={share} aria-label="Share" className="press grid size-10 place-items-center rounded-full">
           <Send size={22} strokeWidth={1.9} />
         </button>
+        <AnimatePresence>
+          {copied && (
+            <motion.span role="status" initial={{ opacity: 0, x: -4 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0 }} className="text-[12.5px] font-semibold text-mint-deep">
+              Link copied
+            </motion.span>
+          )}
+        </AnimatePresence>
       </div>
 
       {p.likeCount > 0 && (
@@ -118,8 +129,8 @@ export function PostCard({ post: p, onLike, onComments, onVote }: {
           )}
         </p>
       )}
-      {p.text && (p.image || p.poll) && (
-        <p className="mt-0.5 text-[14px] leading-snug text-ink">
+      {p.text && p.image && (
+        <p className="mt-0.5 break-words text-[14px] leading-snug text-ink">
           <span className="font-semibold">{first(p.author.name)}</span> {p.text}
         </p>
       )}
@@ -159,10 +170,11 @@ function PollView({ post: p, onVote }: { post: Post; onVote: (p: Post, option: n
 }
 
 /** Bottom sheet with a post's comments and a box to add one. */
-export function CommentsSheet({ post, onClose, onAdded }: { post: Post; onClose: () => void; onAdded: (postId: string) => void }) {
+export function CommentsSheet({ post, mine, onClose, onAdded }: { post: Post; mine?: boolean; onClose: () => void; onAdded: (postId: string) => void }) {
   const [rows, setRows] = useState<Comment[] | null>(null);
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
   const end = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -171,6 +183,13 @@ export function CommentsSheet({ post, onClose, onAdded }: { post: Post; onClose:
   useEffect(() => {
     end.current?.scrollIntoView({ behavior: "smooth" });
   }, [rows?.length]);
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", k);
+    return () => window.removeEventListener("keydown", k);
+  }, [onClose]);
 
   async function send() {
     const body = text.trim();
@@ -179,7 +198,11 @@ export function CommentsSheet({ post, onClose, onAdded }: { post: Post; onClose:
     const r = await fetch(`/api/meet/posts/${post.id}/comments`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text: body }) }).catch(() => null);
     const c = await r?.json().catch(() => null);
     setBusy(false);
-    if (!r?.ok || !c?.id) return haptic("warning");
+    if (!r?.ok || !c?.id) {
+      setErr(r?.status === 429 ? "One sec, then send again" : "Couldn't post that. Try again");
+      return haptic("warning");
+    }
+    setErr("");
     haptic("tap", "send");
     setText("");
     setRows((cur) => [...(cur ?? []), c]);
@@ -209,12 +232,12 @@ export function CommentsSheet({ post, onClose, onAdded }: { post: Post; onClose:
           {rows === null ? (
             <p className="py-8 text-center text-[13px] text-ink-faint">Loading</p>
           ) : rows.length === 0 ? (
-            <p className="py-8 text-center text-[14px] text-ink-soft">No comments yet. Say something nice to {first(post.author.name)}.</p>
+            <p className="py-8 text-center text-[14px] text-ink-soft">{mine ? "No comments yet" : `No comments yet. Say something nice to ${first(post.author.name)}`}</p>
           ) : (
             rows.map((c) => (
               <motion.div key={c.id} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={SPRING} className="flex gap-3 py-2">
                 <img src={c.author.photo} alt="" className="size-8 shrink-0 rounded-full object-cover" />
-                <p className="min-w-0 text-[14px] leading-snug text-ink">
+                <p className="min-w-0 break-words text-[14px] leading-snug text-ink">
                   <span className="font-semibold">{first(c.author.name)}</span> {c.text}
                 </p>
               </motion.div>
@@ -222,10 +245,11 @@ export function CommentsSheet({ post, onClose, onAdded }: { post: Post; onClose:
           )}
           <div ref={end} />
         </div>
+        {err && <p role="alert" className="px-4 pb-1.5 text-[12.5px] font-medium text-rose">{err}</p>}
         <div className="flex items-center gap-2 border-t border-line px-3 pt-2.5">
           <input
             value={text}
-            onChange={(e) => setText(e.target.value)}
+            onChange={(e) => (setText(e.target.value), setErr(""))}
             onKeyDown={(e) => e.key === "Enter" && send()}
             placeholder="Add a comment"
             aria-label="Add a comment"

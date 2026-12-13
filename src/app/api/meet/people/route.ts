@@ -2,7 +2,6 @@ import { NextResponse } from "next/server";
 import { getDb } from "@/lib/db";
 import { getCurrentUser } from "@/lib/session";
 import { DEFAULT_CATEGORIES } from "@/lib/config";
-import { hashString } from "@/lib/utils";
 import { portraitFor } from "@/lib/photos";
 
 const CAT: Record<string, string> = Object.fromEntries(
@@ -17,7 +16,20 @@ export async function GET() {
   const myInterests = new Set<string>(me.interests ?? []);
   const myNbhd = me.neighborhood;
 
-  const docs = await d.collection("users").find({}).limit(80).toArray();
+  const myId = String(me._id);
+  const [docs, myPlans] = await Promise.all([
+    d.collection("users").find(me.city ? { city: me.city } : {}).limit(80).toArray(),
+    d
+      .collection("activities")
+      .find({ startAt: { $gte: new Date() }, rsvps: { $elemMatch: { userId: myId, status: "in" } } }, { projection: { title: 1, rsvps: 1 } })
+      .sort({ startAt: 1 })
+      .toArray(),
+  ]);
+  // "Also going to Sunday box cricket": the first upcoming plan you are both in.
+  const samePlan = new Map<string, string>();
+  for (const a of myPlans)
+    for (const r of (a.rsvps as { userId: string; status: string }[]) ?? [])
+      if (r.status === "in" && !samePlan.has(r.userId)) samePlan.set(r.userId, a.title as string);
   const blocked = new Set((me.blockedIds ?? []).map((x) => String(x)));
 
   const people = docs
@@ -34,7 +46,7 @@ export async function GET() {
       return {
         id: String(u._id),
         name: u.name as string,
-        age: typeof u.age === "number" ? u.age : 22 + (hashString(seed) % 13),
+        samePlan: samePlan.get(String(u._id)) ?? null,
         neighborhood: (u.neighborhood as string) ?? "Nearby",
         sameArea: u.neighborhood === myNbhd,
         shared: shared.map(pretty),
@@ -42,7 +54,7 @@ export async function GET() {
         photo: portraitFor(seed, u.gender as string),
       };
     })
-    .sort((a, b) => Number(b.sameArea) - Number(a.sameArea) || b.sharedCount - a.sharedCount)
+    .sort((a, b) => Number(!!b.samePlan) - Number(!!a.samePlan) || b.sharedCount - a.sharedCount || Number(b.sameArea) - Number(a.sameArea))
     .slice(0, 18);
 
   return NextResponse.json({ people, you: { neighborhood: myNbhd ?? "your area" } });

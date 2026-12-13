@@ -7,7 +7,7 @@ export async function GET() {
   const me = await getCurrentUser();
   if (!me?._id) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   const d = await getDb();
-  const docs = await d.collection("vibes").find({}).limit(24).toArray();
+  const docs = await d.collection("vibes").find(me.city ? { city: me.city } : {}).limit(24).toArray();
   const faces = await facesFor(docs.map((v) => (v.participants as unknown[]) ?? []));
   const vibes = docs.map((v, i) => ({
     id: String(v._id),

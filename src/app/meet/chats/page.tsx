@@ -109,7 +109,7 @@ function Inbox() {
         ? " "
         : unread
           ? `${unread} new since you last looked`
-          : "Who is going, joining and replying";
+          : "What's happening on your plans and posts";
 
   return (
     <div className="pt-3">

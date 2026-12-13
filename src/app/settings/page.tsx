@@ -3,7 +3,7 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
-import { ArrowLeft, Bell, Moon, Ban, LogOut, MapPin, ShieldCheck, Vibrate, Volume2 } from "lucide-react";
+import { ArrowLeft, Bell, Ban, LogOut, MapPin, ShieldCheck, Vibrate, Volume2 } from "lucide-react";
 import { Skeleton } from "@/components/Skeleton";
 import { haptic, hapticsEnabled, setHapticsEnabled, subscribeHaptics } from "@/lib/haptics";
 import { setSoundEnabled, soundEnabled, subscribeSound } from "@/lib/sound";
@@ -15,8 +15,6 @@ export default function Settings() {
   const router = useRouter();
   const [me, setMe] = useState<Me | null>(null);
   const [blocked, setBlocked] = useState<Blocked[] | null>(null);
-  const [pushOn, setPushOn] = useState(true);
-  const [quietOn, setQuietOn] = useState(true);
   const hapticsOn = useSyncExternalStore(subscribeHaptics, hapticsEnabled, () => true);
   const soundOn = useSyncExternalStore(subscribeSound, soundEnabled, () => true);
 
@@ -70,14 +68,9 @@ export default function Settings() {
             )}
           </section>
 
-          <Group title="Notifications">
-            <Toggle label="Push notifications" hint="Plans, invites and messages" Icon={Bell} tile="bg-rose" on={pushOn} set={setPushOn} />
-            <Toggle label="Quiet hours" hint="10 pm to 8 am" Icon={Moon} tile="bg-[#3b4a8f]" on={quietOn} set={setQuietOn} last />
-          </Group>
-
           <Group title="Feel">
-            <Toggle label="Haptics" hint="A light tap when you join, like, swipe or switch" Icon={Vibrate} tile="bg-mint" on={hapticsOn} set={setHapticsEnabled} />
-            <Toggle label="Sounds" hint="Quiet effects for likes, matches and switching. Follows your silent switch" Icon={Volume2} tile="bg-[#e8833a]" on={soundOn} set={setSoundEnabled} last />
+            <Toggle label="Haptics" hint="A light buzz on phones that support it, when you join, like or switch" Icon={Vibrate} tile="bg-mint" on={hapticsOn} set={setHapticsEnabled} />
+            <Toggle label="Sounds" hint="Soft sounds when you join, send or switch worlds" Icon={Volume2} tile="bg-[#e8833a]" on={soundOn} set={setSoundEnabled} last />
           </Group>
 
           <Group title="Blocked accounts">

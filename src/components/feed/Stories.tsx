@@ -29,6 +29,11 @@ export function StoriesRow({ stories, me, onCompose }: { stories: Story[]; me: {
   // and the viewer must not follow that re-sort
   const [open, setOpen] = useState<{ list: Story[]; i: number } | null>(null);
   const others = stories.filter((s) => !s.mine);
+  const mine = stories.find((s) => s.mine);
+  const compose = () => {
+    haptic("tap", "open");
+    onCompose();
+  };
   const isSeen = (s: Story) => s.posts.every((p) => seenIds.includes(p.id));
   // unseen first, then seen, each newest first
   const order = [...others.filter((s) => !isSeen(s)), ...others.filter(isSeen)];
@@ -36,17 +41,34 @@ export function StoriesRow({ stories, me, onCompose }: { stories: Story[]; me: {
   return (
     <>
       <div className="no-bar -mb-1 flex gap-3.5 overflow-x-auto px-4 pb-1 pt-1" aria-label="Stories">
-        <button onClick={onCompose} className="press flex w-[68px] shrink-0 flex-col items-center gap-1.5" aria-label="Share your day">
-          <span className="relative">
-            <span className="block size-[64px] overflow-hidden rounded-full bg-surface-2 ring-2 ring-line ring-offset-2 ring-offset-bg">
-              {me && <img src={me.photo} alt="" className="size-full object-cover" />}
+        {/* Your day: with posts today the avatar plays them and the + adds another */}
+        <div className="relative flex w-[68px] shrink-0 flex-col items-center gap-1.5">
+          <button
+            onClick={() => {
+              if (!mine) return compose();
+              haptic("tap", "open");
+              setOpen({ list: [mine], i: 0 });
+            }}
+            className="press flex w-full flex-col items-center gap-1.5"
+            aria-label={mine ? "Watch your day" : "Share your day"}
+          >
+            <span className={`block rounded-full p-[2.5px] ${mine ? "bg-mint" : ""}`}>
+              <span className={`block overflow-hidden rounded-full bg-surface-2 ${mine ? "size-[61px] border-2 border-bg" : "size-[64px] ring-2 ring-line ring-offset-2 ring-offset-bg"}`}>
+                {me && <img src={me.photo} alt="" className="size-full object-cover" />}
+              </span>
             </span>
-            <span className="absolute -bottom-0.5 -right-0.5 grid size-6 place-items-center rounded-full border-2 border-bg bg-mint text-white">
-              <Plus size={14} strokeWidth={3} />
-            </span>
-          </span>
-          <span className="w-full truncate text-center text-[11.5px] text-ink-soft">Your day</span>
-        </button>
+            <span className="w-full truncate text-center text-[11.5px] text-ink-soft">Your day</span>
+          </button>
+          <button
+            onClick={compose}
+            aria-label="Share your day"
+            tabIndex={mine ? 0 : -1}
+            aria-hidden={mine ? undefined : true}
+            className="press absolute right-0 top-[44px] grid size-6 place-items-center rounded-full border-2 border-bg bg-mint text-white"
+          >
+            <Plus size={14} strokeWidth={3} />
+          </button>
+        </div>
         {order.map((s) => {
           const fresh = !isSeen(s);
           return (
@@ -76,7 +98,12 @@ export function StoriesRow({ stories, me, onCompose }: { stories: Story[]; me: {
 
 function StoryViewer({ stories, start, onClose }: { stories: Story[]; start: number; onClose: () => void }) {
   const reduce = useReducedMotion();
-  const [at, setAt] = useState({ s: start, p: 0 });
+  // pick up where you left off: the first post of theirs you haven't watched
+  const [at, setAt] = useState(() => {
+    const ids = seen();
+    const p = stories[start]?.posts.findIndex((x) => !ids.includes(x.id)) ?? 0;
+    return { s: start, p: Math.max(0, p) };
+  });
   const story = stories[at.s];
   const post = story?.posts[at.p];
 

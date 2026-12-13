@@ -63,7 +63,7 @@ export function PlansMap({ plans, onPick }: { plans: Pin[]; onPick: (id: string)
           const n = document.createElement("span");
           n.textContent = String(here.length);
           n.style.cssText =
-            "position:absolute;top:-6px;right:-6px;min-width:20px;height:20px;padding:0 5px;border-radius:9999px;background:#0fae5f;color:#fff;font:600 11px/20px system-ui;border:2px solid #fff;";
+            "position:absolute;top:-6px;right:-6px;min-width:20px;height:20px;padding:0 5px;border-radius:9999px;background:#0a8447;color:#fff;font:600 11px/20px system-ui;border:2px solid #fff;";
           el.appendChild(n);
         }
         el.addEventListener("click", (e) => {

@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { animate, useReducedMotion } from "framer-motion";
 import { Skeleton } from "@/components/Skeleton";
 import { coverFor } from "@/lib/covers";
+import { switchWorld } from "@/lib/worldSwitch";
 import { MapPin, CalendarDays, UsersRound, Flame, ArrowLeftRight, LogOut, Settings, Heart, PenLine, ChevronRight, ImageIcon } from "lucide-react";
 
 type Post = { id: string; text: string; image: string | null; likeCount: number; ago: string };
@@ -21,7 +22,8 @@ type Me = {
   posts: Post[];
 };
 
-const WEEKS = 8;
+const MIN_DOTS = 8;
+const MAX_DOTS = 12;
 
 export default function You() {
   const router = useRouter();
@@ -31,12 +33,8 @@ export default function You() {
     fetch("/api/meet/me").then((r) => r.json()).then((d) => setMe(d.error ? null : d)).catch(() => setMe(null));
   }, []);
 
-  async function toDating() {
-    try {
-      await fetch("/api/me/mode", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ mode: "dating" }) });
-    } catch {}
-    router.push("/dating");
-  }
+  // same circle reveal and sound as the world switch in the header (it also saves the mode)
+  const toDating = (e: React.MouseEvent<HTMLElement>) => switchWorld("dating", e.currentTarget, router);
 
   async function logout() {
     try {
@@ -52,6 +50,7 @@ export default function You() {
   const photoPosts = posts.filter((p) => p.image);
   const textPosts = posts.filter((p) => !p.image);
   const place = [me.neighborhood, me.city].filter(Boolean).join(", ");
+  const dots = Math.min(MAX_DOTS, Math.max(MIN_DOTS, me.streak));
 
   return (
     <div className="px-4 pt-2">
@@ -80,7 +79,7 @@ export default function You() {
             style={{ boxShadow: "var(--shadow-pop)" }}
           />
           <Link
-            href="/settings"
+            href="/meet/you/edit"
             className="press mb-1 flex h-10 items-center gap-1.5 rounded-full border border-line-strong bg-surface px-4 text-[13px] font-semibold text-ink"
           >
             <PenLine size={14} /> Edit profile
@@ -92,7 +91,7 @@ export default function You() {
         <h1 className="font-display text-[32px] font-semibold leading-tight text-ink">{me.name}</h1>
         <p className="mt-0.5 text-[14px] text-ink-soft">
           {place}
-          {me.streak > 0 && <span className="text-ink-faint"> · out {me.streak} weeks running</span>}
+          {me.streak > 0 && <span className="text-ink-faint"> · out every week for {me.streak} {me.streak === 1 ? "week" : "weeks"}</span>}
         </p>
       </header>
 
@@ -105,10 +104,10 @@ export default function You() {
             <Flame size={18} className="text-mint-deep" />
           </div>
           <p className="mt-1 text-[13px] font-medium text-ink-soft">Week streak</p>
-          {/* the last eight weeks, filled for each week they showed up */}
+          {/* one dot per recent week, filled for each week of the streak (at least eight dots, at most twelve) */}
           <div className="mt-3 flex gap-1" aria-hidden>
-            {Array.from({ length: WEEKS }, (_, k) => (
-              <span key={k} className={`h-1.5 flex-1 rounded-full ${k >= WEEKS - Math.min(me.streak, WEEKS) ? "bg-mint" : "bg-mint/20"}`} />
+            {Array.from({ length: dots }, (_, k) => (
+              <span key={k} className={`h-1.5 flex-1 rounded-full ${k >= dots - Math.min(me.streak, dots) ? "bg-mint" : "bg-mint/20"}`} />
             ))}
           </div>
         </div>
@@ -191,7 +190,7 @@ function Stat({ Icon, value, label }: { Icon: typeof Flame; value: number; label
   );
 }
 
-function Row({ href, onClick, tile, Icon, label, last }: { href?: string; onClick?: () => void; tile: string; Icon: typeof Flame; label: string; last?: boolean }) {
+function Row({ href, onClick, tile, Icon, label, last }: { href?: string; onClick?: (e: React.MouseEvent<HTMLElement>) => void; tile: string; Icon: typeof Flame; label: string; last?: boolean }) {
   const body = (
     <>
       <span className={`grid size-8 shrink-0 place-items-center rounded-[10px] ${tile}`}><Icon size={16} /></span>

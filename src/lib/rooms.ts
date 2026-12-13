@@ -14,7 +14,7 @@ export function groupRooms(rooms: Room[]): RoomGroup[] {
       const [top] = [...list].sort((a, b) => b.live - a.live);
       return {
         ...top,
-        live: list.reduce((n, r) => n + r.live, 0),
+        live: top.live, // the room you land in, so the tile and the room agree
         faces: list.flatMap((r) => r.faces ?? []).slice(0, 6),
         places: list.sort((a, b) => b.live - a.live).map((r) => r.neighborhood).filter(Boolean),
       };

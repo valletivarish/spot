@@ -5,14 +5,14 @@ const WEEK = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"] as const;
 const JS_DAY = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
 const FULL: Record<string, string> = { mon: "Mondays", tue: "Tuesdays", wed: "Wednesdays", thu: "Thursdays", fri: "Fridays", sat: "Saturdays", sun: "Sundays" };
 
-/** "Sundays & Wednesdays, 6 am" */
+/** "Wednesdays and Sundays at 6 am" */
 export function cadenceLabel(days: string[], time: string): string {
   const d = WEEK.filter((k) => days.includes(k)).map((k) => FULL[k]);
-  const when = d.length > 2 ? `${d.slice(0, -1).join(", ")} & ${d[d.length - 1]}` : d.join(" & ");
+  const when = d.length > 2 ? `${d.slice(0, -1).join(", ")} and ${d[d.length - 1]}` : d.join(" and ");
   const [h, m] = (time || "").split(":").map(Number);
   if (!Number.isFinite(h)) return when;
   const clock = `${h % 12 || 12}${m ? `:${String(m).padStart(2, "0")}` : ""} ${h < 12 ? "am" : "pm"}`;
-  return when ? `${when}, ${clock}` : clock;
+  return when ? `${when} at ${clock}` : clock;
 }
 
 /** Next start from a weekly rhythm (local time), or null when the group has no rhythm. */

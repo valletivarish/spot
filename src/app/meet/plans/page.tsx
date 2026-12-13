@@ -12,42 +12,8 @@ import { Avatars, Tick, WhenChip } from "@/components/ui";
 import { dayBucket, groupByDay } from "@/lib/when";
 import { WeekDots, nextFromRhythm } from "../groups/rhythm";
 import { haptic } from "@/lib/haptics";
-
-type Plan = {
-  id: string;
-  title: string;
-  category: string;
-  categoryId: string;
-  neighborhood: string;
-  venue: string;
-  startAt: string;
-  durationMins: number;
-  going: number;
-  capacity: number;
-  spotsLeft: number;
-  womenOnly: boolean;
-  recurring: boolean;
-  lat: number | null;
-  lng: number | null;
-  cover: string;
-  faces: string[];
-  imIn: boolean;
-};
-
-type Group = {
-  id: string;
-  name: string;
-  category: string;
-  neighborhood: string;
-  memberCount: number;
-  joined: boolean;
-  womenOnly: boolean;
-  cover: string;
-  faces: string[];
-  recurringDays: string[];
-  recurringTime: string;
-  next: { id: string; startAt: string; durationMins: number; going: number } | null;
-};
+import { plansCache, type Group, type Plan, type You } from "./cache";
+import { Oops, errorOf, useOops } from "./oops";
 
 const TABS = [
   { k: "upcoming", label: "Upcoming" },
@@ -73,34 +39,54 @@ function Plans() {
   const reduce = useReducedMotion();
   const q = params.get("tab");
   const tab: TabKey = q === "groups" || q === "map" ? q : "upcoming";
-  const [plans, setPlans] = useState<Plan[] | null>(null);
-  const [groups, setGroups] = useState<Group[] | null>(null);
+  // start from the last lists seen this session, so coming back to Plans never flashes a skeleton
+  const [plans, setPlans] = useState<Plan[] | null>(plansCache.plans);
+  const [groups, setGroupsState] = useState<Group[] | null>(plansCache.groups);
+  const [weekCount, setWeekCount] = useState<number | null>(plansCache.weekCount);
+  const [you, setYou] = useState<You | null>(plansCache.you);
+  const setGroups = useCallback((f: (g: Group[] | null) => Group[] | null) => {
+    setGroupsState((cur) => (plansCache.groups = f(cur)));
+  }, []);
   // stable so PlansMap doesn't tear down and rebuild the map on every render
   const openPlan = useCallback((id: string) => router.push(`/meet/plans/${id}`), [router]);
 
   useEffect(() => {
     fetch("/api/meet/plans")
       .then((r) => r.json())
-      .then((d) => setPlans(d.plans ?? []))
-      .catch(() => setPlans([]));
+      .then((d) => {
+        plansCache.plans = d.plans ?? [];
+        plansCache.weekCount = d.weekCount ?? null;
+        plansCache.you = d.you ?? null;
+        setPlans(plansCache.plans);
+        setWeekCount(plansCache.weekCount);
+        setYou(plansCache.you);
+      })
+      .catch(() => setPlans((p) => p ?? []));
   }, []);
 
   // Groups load up front so switching tabs never shows an empty frame.
   useEffect(() => {
     fetch("/api/meet/groups")
       .then((r) => r.json())
-      .then((d) => setGroups(d.groups ?? []))
-      .catch(() => setGroups([]));
-  }, []);
+      .then((d) => setGroups(() => d.groups ?? []))
+      .catch(() => setGroups((g) => g ?? []));
+  }, [setGroups]);
 
   const setTab = (k: TabKey) => router.replace(k === "upcoming" ? path : `${path}?tab=${k}`, { scroll: false });
 
   const mine = plans?.filter((p) => p.imIn).length ?? 0;
+  const week = weekCount ?? 0;
   const context = !plans
-    ? "Finding what's on near you"
+    ? "\u00a0"
     : tab === "groups" && groups
-      ? `${groups.length} crews that meet every week`
-      : `${plans.length} plans this week${mine ? ` · you're in ${mine}` : ""}`;
+      ? `${groups.length} ${groups.length === 1 ? "crew meets" : "crews meet"} every week`
+      : `${week} ${week === 1 ? "plan" : "plans"} this week${mine ? ` · you're in ${mine}` : ""}`;
+  // The map opens on the first pins it gets, so lead with the plans nearest you.
+  const mapPlans = useMemo(() => {
+    if (!plans || you?.lat == null || you.lng == null) return plans ?? [];
+    const far = (p: Plan) => (p.lat == null || p.lng == null ? Infinity : Math.hypot(p.lat - you.lat!, p.lng - you.lng!));
+    return [...plans].sort((a, b) => far(a) - far(b));
+  }, [plans, you]);
 
   return (
     <div className="pt-3">
@@ -153,7 +139,7 @@ function Plans() {
             <EmptyPlans />
           ) : tab === "map" ? (
             <div className="mt-4 px-4">
-              <PlansMap plans={plans} onPick={openPlan} />
+              <PlansMap plans={mapPlans} onPick={openPlan} />
             </div>
           ) : (
             <Upcoming plans={plans} />
@@ -363,16 +349,27 @@ function PlanCard({ p }: { p: Plan }) {
 
 function GroupsList({ groups, setGroups }: { groups: Group[] | null; setGroups: (f: (g: Group[] | null) => Group[] | null) => void }) {
   const reduce = useReducedMotion();
+  const [msg, oops] = useOops();
 
   async function joinToggle(g: Group) {
     const next = !g.joined;
+    const flip = (on: boolean) =>
+      setGroups((cur) => cur?.map((x) => (x.id === g.id ? { ...x, joined: on, memberCount: x.memberCount + (on ? 1 : -1) } : x)) ?? cur);
     haptic(next ? "success" : "tick");
-    setGroups((cur) => cur?.map((x) => (x.id === g.id ? { ...x, joined: next, memberCount: x.memberCount + (next ? 1 : -1) } : x)) ?? cur);
-    await fetch(`/api/meet/groups/${g.id}`, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ action: next ? "join" : "leave" }),
-    }).catch(() => {});
+    flip(next);
+    const fail = next ? "Couldn't join. Try again." : "Couldn't leave. Try again.";
+    try {
+      const r = await fetch(`/api/meet/groups/${g.id}`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ action: next ? "join" : "leave" }),
+      });
+      if (r.ok) return;
+      oops(await errorOf(r, fail));
+    } catch {
+      oops(fail);
+    }
+    flip(!next);
   }
 
   if (!groups)
@@ -396,84 +393,87 @@ function GroupsList({ groups, setGroups }: { groups: Group[] | null; setGroups: 
     );
 
   return (
-    <div className="stagger mt-5 space-y-5 px-4">
-      {groups.map((g) => {
-        const nextAt = g.next?.startAt ?? nextFromRhythm(g.recurringDays, g.recurringTime)?.toISOString();
-        return (
-          <div key={g.id}>
-            <Link
-              href={`/meet/groups/${g.id}`}
-              className="press lift group block overflow-hidden rounded-[28px] bg-surface"
-              style={{ boxShadow: "var(--shadow-card)" }}
-            >
-              <div className="relative h-36 overflow-hidden">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={g.cover} alt="" loading="lazy" className="absolute inset-0 size-full object-cover" />
-                <div className="absolute inset-0 bg-gradient-to-t from-surface via-surface/20 to-transparent" />
-                <span className="absolute left-3 top-3 rounded-full bg-black/25 px-2.5 py-1 text-[12px] font-semibold text-white backdrop-blur-md">
-                  {g.womenOnly ? "Women only" : g.category}
-                </span>
-              </div>
-              <div className="-mt-6 px-4 pb-4">
-                <h3 className="relative font-display text-[20px] font-semibold leading-tight text-ink">{g.name}</h3>
-                <div className="mt-2 flex items-center gap-2">
-                  {g.faces.length > 0 && <Avatars photos={g.faces} total={g.memberCount} max={4} size={24} />}
-                  <span className="text-[13px] text-ink-soft">
-                    <span className="font-semibold text-ink">
-                      <Tick n={g.memberCount} />
-                    </span>{" "}
-                    members · {g.neighborhood}
+    <>
+      <Oops msg={msg} />
+      <div className="stagger mt-5 space-y-5 px-4">
+        {groups.map((g) => {
+          const nextAt = g.next?.startAt ?? nextFromRhythm(g.recurringDays, g.recurringTime)?.toISOString();
+          return (
+            <div key={g.id}>
+              <Link
+                href={`/meet/groups/${g.id}`}
+                className="press lift group block overflow-hidden rounded-[28px] bg-surface"
+                style={{ boxShadow: "var(--shadow-card)" }}
+              >
+                <div className="relative h-36 overflow-hidden">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={g.cover} alt="" loading="lazy" className="absolute inset-0 size-full object-cover" />
+                  <div className="absolute inset-0 bg-gradient-to-t from-surface via-surface/20 to-transparent" />
+                  <span className="absolute left-3 top-3 rounded-full bg-black/25 px-2.5 py-1 text-[12px] font-semibold text-white backdrop-blur-md">
+                    {g.womenOnly ? "Women only" : g.category}
                   </span>
                 </div>
-                <div className="mt-3.5 flex items-center justify-between gap-2 border-t border-line pt-3.5">
-                  <WeekDots days={g.recurringDays} size={20} />
-                  <button
-                    onClick={(e) => {
-                      e.preventDefault();
-                      joinToggle(g);
-                    }}
-                    aria-pressed={g.joined}
-                    className={`press grid h-9 min-w-[76px] place-items-center overflow-hidden rounded-full px-3.5 text-[13px] font-semibold transition-colors duration-200 ${
-                      g.joined ? "bg-mint-soft text-mint-deep" : "bg-mint text-white"
-                    }`}
-                  >
-                    <AnimatePresence mode="popLayout" initial={false}>
-                      <motion.span
-                        key={g.joined ? "joined" : "join"}
-                        initial={{ opacity: 0, y: reduce ? 0 : 8, filter: "blur(2px)" }}
-                        animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
-                        exit={{ opacity: 0, y: reduce ? 0 : -8, filter: "blur(2px)" }}
-                        transition={{ duration: 0.2, ease: EASE }}
-                        className="flex items-center gap-1"
-                      >
-                        {g.joined ? (
-                          <>
-                            <Check size={14} strokeWidth={3} /> Joined
-                          </>
-                        ) : (
-                          "Join"
-                        )}
-                      </motion.span>
-                    </AnimatePresence>
-                  </button>
+                <div className="-mt-6 px-4 pb-4">
+                  <h3 className="relative font-display text-[20px] font-semibold leading-tight text-ink">{g.name}</h3>
+                  <div className="mt-2 flex items-center gap-2">
+                    {g.faces.length > 0 && <Avatars photos={g.faces} total={g.memberCount} max={4} size={24} />}
+                    <span className="text-[13px] text-ink-soft">
+                      <span className="font-semibold text-ink">
+                        <Tick n={g.memberCount} />
+                      </span>{" "}
+                      members · {g.neighborhood}
+                    </span>
+                  </div>
+                  <div className="mt-3.5 flex items-center justify-between gap-2 border-t border-line pt-3.5">
+                    <WeekDots days={g.recurringDays} size={20} />
+                    <button
+                      onClick={(e) => {
+                        e.preventDefault();
+                        joinToggle(g);
+                      }}
+                      aria-pressed={g.joined}
+                      className={`press grid h-9 min-w-[76px] place-items-center overflow-hidden rounded-full px-3.5 text-[13px] font-semibold transition-colors duration-200 ${
+                        g.joined ? "bg-mint-soft text-mint-deep" : "bg-mint text-white"
+                      }`}
+                    >
+                      <AnimatePresence mode="popLayout" initial={false}>
+                        <motion.span
+                          key={g.joined ? "joined" : "join"}
+                          initial={{ opacity: 0, y: reduce ? 0 : 8, filter: "blur(2px)" }}
+                          animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
+                          exit={{ opacity: 0, y: reduce ? 0 : -8, filter: "blur(2px)" }}
+                          transition={{ duration: 0.2, ease: EASE }}
+                          className="flex items-center gap-1"
+                        >
+                          {g.joined ? (
+                            <>
+                              <Check size={14} strokeWidth={3} /> Joined
+                            </>
+                          ) : (
+                            "Join"
+                          )}
+                        </motion.span>
+                      </AnimatePresence>
+                    </button>
+                  </div>
+                  {nextAt && (
+                    <p className="mt-3 flex items-center gap-2 text-[13px] text-ink-soft">
+                      <span className="text-ink-faint">Next</span>
+                      <WhenChip start={nextAt} durationMins={g.next?.durationMins} />
+                      {g.next && g.next.going > 0 && (
+                        <span>
+                          <span className="tnum font-semibold text-ink">{g.next.going}</span> going
+                        </span>
+                      )}
+                    </p>
+                  )}
                 </div>
-                {nextAt && (
-                  <p className="mt-3 flex items-center gap-2 text-[13px] text-ink-soft">
-                    <span className="text-ink-faint">Next</span>
-                    <WhenChip start={nextAt} durationMins={g.next?.durationMins} />
-                    {g.next && g.next.going > 0 && (
-                      <span>
-                        <span className="tnum font-semibold text-ink">{g.next.going}</span> going
-                      </span>
-                    )}
-                  </p>
-                )}
-              </div>
-            </Link>
-          </div>
-        );
-      })}
-    </div>
+              </Link>
+            </div>
+          );
+        })}
+      </div>
+    </>
   );
 }
 

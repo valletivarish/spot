@@ -3,6 +3,7 @@ import { ObjectId } from "mongodb";
 import { getDb } from "@/lib/db";
 import { getCurrentUser } from "@/lib/session";
 import { portraitFor } from "@/lib/photos";
+import { hiddenFor } from "@/lib/dating";
 
 // List the signed-in user's conversations, newest first. Optional ?kind=friends|dating.
 export async function GET(req: Request) {
@@ -14,7 +15,10 @@ export async function GET(req: Request) {
   const d = await getDb();
   const q: Record<string, unknown> = { members: myId, closed: { $ne: true } };
   if (kind === "friends" || kind === "dating") q.kind = kind;
-  const convos = await d.collection("convos").find(q).sort({ lastMessageAt: -1 }).limit(60).toArray();
+  const hidden = await hiddenFor(d, me);
+  const convos = (await d.collection("convos").find(q).sort({ lastMessageAt: -1 }).limit(60).toArray()).filter(
+    (c) => !(c.members as string[]).some((m) => m !== myId && hidden.has(m))
+  );
 
   const otherIds = convos
     .map((c) => (c.members as string[]).find((m) => m !== myId))

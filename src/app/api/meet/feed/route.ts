@@ -124,6 +124,7 @@ export async function GET(req: Request) {
   });
 
   return NextResponse.json({
+    me: myId,
     feed,
     next: more ? encode(page[page.length - 1]) : null,
     ...(stories
@@ -162,7 +163,7 @@ export async function POST(req: Request) {
   const d = await getDb();
   // one post every 15 seconds per person, checked on the (authorId, createdAt) index
   if (await d.collection("posts").findOne({ authorId: myId, createdAt: { $gte: new Date(Date.now() - 15_000) } }, { projection: { _id: 1 } }))
-    return NextResponse.json({ error: "Give it a few seconds before posting again" }, { status: 429 });
+    return NextResponse.json({ error: "Wait 15 seconds between posts" }, { status: 429 });
 
   const doc: Record<string, unknown> = {
     authorId: myId,

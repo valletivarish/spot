@@ -6,6 +6,8 @@ import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { ArrowUpRight } from "lucide-react";
 import type { FeedAd } from "./SponsoredCard";
 
+let arrived = false;
+
 // Slim bar that rides just above the tab bar: an "Ad" tag, the business's round logo
 // and one line. It slides up once when ads arrive, then the line changes every few
 // seconds with a soft roll, so it never jumps or grows.
@@ -49,7 +51,9 @@ export function AdStrip() {
   return (
     <motion.button
       onClick={go}
-      initial={reduce ? false : { opacity: 0, y: 24, scale: 0.96 }}
+      // rises in once per visit; later tab switches keep it still
+      initial={reduce || arrived ? false : { opacity: 0, y: 24, scale: 0.96 }}
+      onAnimationComplete={() => (arrived = true)}
       animate={{ opacity: 1, y: 0, scale: 1 }}
       transition={{ type: "spring", stiffness: 360, damping: 30, delay: 0.35 }}
       whileTap={{ scale: 0.97 }}

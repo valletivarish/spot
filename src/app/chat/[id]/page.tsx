@@ -1,14 +1,15 @@
 "use client";
 
-import { useEffect, useRef, useState, useCallback } from "react";
+import { useEffect, useRef, useState, useCallback, useSyncExternalStore } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
-import { ArrowLeft, ArrowUp, MoreVertical, Ban, Flag, Check, MessageCircleOff, HandHeart, Quote, CalendarHeart } from "lucide-react";
+import { ArrowLeft, ArrowUp, MoreVertical, Ban, Flag, Check, MessageCircleOff, HandHeart, Quote, CalendarHeart, RotateCw } from "lucide-react";
 import { DateCard, DatePlanner, type DateInfo, type DatePlace } from "@/components/DateInvite";
 import { Skeleton } from "@/components/Skeleton";
 import { haptic } from "@/lib/haptics";
 
-type Msg = { id: string; fromId: string; text: string; createdAt: string; date?: DateInfo };
+// failed: the send did not go through; the bubble stays so it can be retried
+type Msg = { id: string; fromId: string; text: string; createdAt: string; date?: DateInfo; failed?: boolean };
 type Data = {
   meId: string;
   kind: "dating" | "friends";
@@ -29,6 +30,8 @@ export default function ChatThread() {
   const [sending, setSending] = useState(false);
   const [sentN, setSentN] = useState(0);
   const [menu, setMenu] = useState(false);
+  // a second step before the big, final actions
+  const [confirm, setConfirm] = useState<"block" | "close" | null>(null);
   const [toast, setToast] = useState("");
   // the date planner: closed, or open (optionally starting from a place)
   const [planner, setPlanner] = useState<{ place?: DatePlace } | null>(null);
@@ -42,37 +45,58 @@ export default function ChatThread() {
   const [loadedCount, setLoadedCount] = useState(0);
   const reduce = useReducedMotion();
 
+  function flash(msg: string) {
+    setToast(msg);
+    setTimeout(() => setToast(""), 2500);
+  }
+
   async function block() {
     if (!data) return;
-    await fetch("/api/safety/block", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ targetId: data.other.id, action: "block" }) }).catch(() => {});
-    router.push(data.kind === "friends" ? "/meet" : "/dating");
+    setConfirm(null);
+    const r = await fetch("/api/safety/block", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ targetId: data.other.id, action: "block" }) }).catch(() => null);
+    if (!r?.ok) {
+      haptic("warning");
+      return flash("Couldn't block right now. Try again.");
+    }
+    haptic("success");
+    flash(`${data.other.name.split(" ")[0]} is blocked`);
+    setTimeout(() => router.push(data.kind === "friends" ? "/meet" : "/dating/matches"), 900);
   }
   async function report() {
     if (!data) return;
     await fetch("/api/safety/report", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ targetId: data.other.id, reason: "inappropriate" }) }).catch(() => {});
     setMenu(false);
-    setToast("Thanks, we will look into it.");
-    setTimeout(() => setToast(""), 2500);
+    flash("Thanks, we will look into it.");
   }
 
   // "Not feeling it": one tap sends a kind sign-off and closes the chat for both of us
   async function notFeelingIt() {
     if (!data || data.closed) return;
-    haptic("warning");
-    setMenu(false);
+    haptic("tick", "tick");
+    setConfirm(null);
     const r = await fetch(`/api/chat/${id}/close`, { method: "POST" }).catch(() => null);
-    if (!r?.ok) return;
+    if (!r?.ok) {
+      haptic("warning");
+      return flash("Couldn't close the chat. Try again.");
+    }
     const fresh = await fetch(`/api/chat/${id}`).then((x) => x.json()).catch(() => null);
     if (fresh && !fresh.error) setData(fresh);
-    setToast("Sent a kind goodbye and closed the chat.");
-    setTimeout(() => setToast(""), 2500);
+    flash("Sent a kind goodbye and closed the chat.");
+  }
+  function ask(what: "block" | "close") {
+    haptic("tick");
+    setMenu(false);
+    setConfirm(what);
   }
 
   useEffect(() => {
     fetch(`/api/chat/${id}`)
       .then((r) => r.json())
       .then((d) => {
-        if (!d.error) setLoadedCount(d.messages.length);
+        if (!d.error) {
+          setLoadedCount(d.messages.length);
+          rememberWorld(d.kind);
+        }
         setData(d.error ? null : d);
       })
       .catch(() => setData(null));
@@ -117,33 +141,52 @@ export default function ChatThread() {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- runs only when the message count changes
   }, [count]);
 
+  // POST one message; on any failure the bubble stays, marked "Not sent", and the send sound is swapped for a warning
+  const deliver = useCallback(
+    async (tmpId: string, body: string) => {
+      inFlight.current++;
+      setSending(true);
+      let saved: Msg | null = null;
+      try {
+        const r = await fetch(`/api/chat/${id}`, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ text: body }),
+        });
+        const d = await r.json().catch(() => null);
+        if (r.ok && d?.id) saved = d;
+      } catch {}
+      if (saved) {
+        haptic("tap", "send");
+        savedIds.current.add(String(saved.id));
+      } else haptic("warning");
+      // keep the optimistic id as the React key so the bubble does not remount and re-animate
+      setData((cur) =>
+        cur
+          ? { ...cur, messages: cur.messages.map((m) => (m.id === tmpId ? (saved ? { ...saved, id: m.id } : { ...m, failed: true }) : m)) }
+          : cur
+      );
+      inFlight.current--;
+      setSending(false);
+    },
+    [id]
+  );
+
   const send = useCallback(async () => {
     const body = text.trim();
     if (!body || !data) return;
-    haptic("tap", "send");
     setSentN((n) => n + 1);
     setText("");
-    setSending(true);
-    inFlight.current++;
     const optimistic: Msg = { id: `tmp-${Date.now()}`, fromId: data.meId, text: body, createdAt: new Date().toISOString() };
     setData({ ...data, messages: [...data.messages, optimistic] });
-    try {
-      const r = await fetch(`/api/chat/${id}`, {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ text: body }),
-      });
-      const saved = await r.json();
-      if (saved?.id) savedIds.current.add(String(saved.id));
-      // keep the optimistic id as the React key so the bubble does not remount and re-animate
-      setData((cur) =>
-        cur ? { ...cur, messages: cur.messages.map((m) => (m.id === optimistic.id ? { ...saved, id: m.id } : m)) } : cur
-      );
-    } finally {
-      inFlight.current--;
-      setSending(false);
-    }
-  }, [text, data, id]);
+    await deliver(optimistic.id, body);
+  }, [text, data, deliver]);
+
+  function retry(m: Msg) {
+    if (sending) return;
+    setData((cur) => (cur ? { ...cur, messages: cur.messages.map((x) => (x.id === m.id ? { ...x, failed: false } : x)) } : cur));
+    deliver(m.id, m.text);
+  }
 
   async function answer(m: Msg, action: "accept" | "decline") {
     if (action === "accept") haptic("success", "match");
@@ -175,6 +218,8 @@ export default function ChatThread() {
   }
 
   const friends = data.kind === "friends";
+  // Dating shows first names only
+  const shownName = friends ? data.other.name : data.other.name.split(" ")[0];
   const accent = friends ? "bg-mint text-bg" : "bg-rose text-white";
   const back = () => router.push(friends ? "/meet/chats" : "/dating/matches");
   const hasText = text.trim().length > 0;
@@ -187,15 +232,15 @@ export default function ChatThread() {
   return (
     <div className={`${friends ? "theme-day " : ""}flex h-dvh flex-col bg-bg text-ink`}>
       <header className="flex items-center gap-3 border-b border-line bg-surface/80 px-3 py-2.5 backdrop-blur-xl pt-[max(0.625rem,env(safe-area-inset-top))]">
-        <button onClick={back} className="press grid size-9 place-items-center rounded-full text-ink-soft" aria-label="Back">
+        <button onClick={back} className="press -ml-1 grid size-11 place-items-center rounded-full text-ink-soft" aria-label="Back">
           <ArrowLeft size={20} />
         </button>
         <img src={data.other.photo} alt="" className="pop-in size-9 rounded-full object-cover" />
         <div className="min-w-0 flex-1">
-          <p className="truncate font-display text-base font-semibold leading-tight text-ink">{data.other.name}</p>
+          <p className="truncate font-display text-base font-semibold leading-tight text-ink">{shownName}</p>
           {data.other.neighborhood && <p className="truncate text-[11px] text-ink-faint">{data.other.neighborhood}</p>}
         </div>
-        <button onClick={() => setMenu(true)} className="press grid size-9 place-items-center rounded-full text-ink-soft" aria-label="More">
+        <button onClick={() => setMenu(true)} className="press -mr-1 grid size-11 place-items-center rounded-full text-ink-soft" aria-label="More">
           <MoreVertical size={20} />
         </button>
       </header>
@@ -211,7 +256,7 @@ export default function ChatThread() {
           <div className="grid h-full place-items-center text-center">
             <div className="rise">
               <img src={data.other.photo} alt="" className="mx-auto size-20 rounded-full border-2 border-surface object-cover" style={{ boxShadow: "var(--shadow-card)" }} />
-              <p className="mt-3 font-display text-lg font-semibold text-ink">Say hello to {data.other.name}</p>
+              <p className="mt-3 font-display text-lg font-semibold text-ink">Say hello to {shownName}</p>
               <p className="mt-1 text-sm text-ink-soft">{friends ? "You share interests nearby." : "You liked each other."}</p>
               {opener && (
                 <button
@@ -266,18 +311,27 @@ export default function ChatThread() {
                 animate={{ opacity: 1, x: 0, y: 0, scale: 1 }}
                 transition={{ duration: 0.26, ease: EASE_OUT }}
                 style={{ transformOrigin: isMine ? "bottom right" : "bottom left" }}
-                className={`flex ${isMine ? "justify-end" : "justify-start"} ${startsRun && i > 0 ? "mt-3" : "mt-1"}`}
+                className={`flex ${m.failed ? "flex-col items-end" : isMine ? "justify-end" : "justify-start"} ${startsRun && i > 0 ? "mt-3" : "mt-1"}`}
               >
                 <span
-                  className={`max-w-[78%] rounded-2xl px-3.5 py-2 text-[15px] leading-snug ${
+                  className={`max-w-[78%] break-words [overflow-wrap:anywhere] rounded-2xl ${m.failed ? "opacity-60" : ""} px-3.5 py-2 text-[15px] leading-snug ${
                     isMine
                       ? `${accent} ${endsRun ? "rounded-br-md" : ""}`
                       : `border border-line bg-surface text-ink ${endsRun ? "rounded-bl-md" : ""}`
                   }`}
-                  style={isMine && endsRun ? { boxShadow: friends ? "var(--shadow-mint)" : "var(--shadow-rose)" } : undefined}
+                  style={isMine && endsRun && !m.failed ? { boxShadow: friends ? "var(--shadow-mint)" : "var(--shadow-rose)" } : undefined}
                 >
                   {m.text}
                 </span>
+                {m.failed && (
+                  <button
+                    onClick={() => retry(m)}
+                    className="press mt-1 inline-flex min-h-8 items-center gap-1 px-1 text-[12px] font-semibold text-rose"
+                    aria-label={`Not sent. Tap to retry: ${m.text}`}
+                  >
+                    <RotateCw size={12} /> Not sent · Tap to retry
+                  </button>
+                )}
               </motion.div>
             );
           })
@@ -295,7 +349,7 @@ export default function ChatThread() {
         {theirTurn && (
           <div className="mb-2 flex items-center justify-between gap-2 px-1">
             <p className="text-[12px] text-ink-faint">Your turn to reply</p>
-            <button onClick={notFeelingIt} className="press inline-flex items-center gap-1.5 rounded-full border border-line-strong px-3 py-1.5 text-[12px] font-semibold text-ink-soft">
+            <button onClick={() => ask("close")} className="press inline-flex h-10 items-center gap-1.5 rounded-full border border-line-strong px-3.5 text-[12px] font-semibold text-ink-soft">
               <HandHeart size={14} /> Not feeling it
             </button>
           </div>
@@ -318,7 +372,7 @@ export default function ChatThread() {
             value={text}
             onChange={(e) => setText(e.target.value)}
             onKeyDown={(e) => e.key === "Enter" && send()}
-            placeholder={`Message ${data.other.name}`}
+            placeholder={`Message ${shownName}`}
             className="h-11 flex-1 rounded-full border border-line-strong bg-bg-2 px-4 text-[15px] text-ink outline-none transition-colors placeholder:text-ink-faint focus:border-ink-faint"
           />
           {/* morphs only when the field flips between empty and filled, not on every keystroke */}
@@ -389,18 +443,57 @@ export default function ChatThread() {
             >
               <div className="mx-auto mb-2 h-1 w-10 rounded-full bg-line-strong" />
               {!friends && !closed && (
-                <button onClick={notFeelingIt} className="press flex w-full items-center gap-3 rounded-2xl px-4 py-3.5 text-left text-[15px] font-semibold text-ink">
+                <button onClick={() => ask("close")} className="press flex w-full items-center gap-3 rounded-2xl px-4 py-3.5 text-left text-[15px] font-semibold text-ink">
                   <HandHeart size={18} className="text-ink-soft" /> Not feeling it
                   <span className="ml-auto text-[12px] font-normal text-ink-faint">Sends a kind goodbye</span>
                 </button>
               )}
               <button onClick={report} className="press flex w-full items-center gap-3 rounded-2xl px-4 py-3.5 text-left text-[15px] font-semibold text-ink">
-                <Flag size={18} className="text-ink-soft" /> Report {data.other.name}
+                <Flag size={18} className="text-ink-soft" /> Report {shownName}
               </button>
-              <button onClick={block} className="press flex w-full items-center gap-3 rounded-2xl px-4 py-3.5 text-left text-[15px] font-semibold text-rose">
-                <Ban size={18} /> Block {data.other.name}
+              <button onClick={() => ask("block")} className="press flex w-full items-center gap-3 rounded-2xl px-4 py-3.5 text-left text-[15px] font-semibold text-rose">
+                <Ban size={18} /> Block {shownName}
               </button>
               <button onClick={() => setMenu(false)} className="press mt-1 w-full rounded-2xl bg-bg-2 px-4 py-3.5 text-[15px] font-semibold text-ink-soft">Cancel</button>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {confirm && (
+          <motion.div
+            initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+            transition={{ duration: 0.2 }}
+            onClick={() => setConfirm(null)}
+            className="fixed inset-0 z-50 mx-auto flex max-w-[440px] items-end bg-bg/60 backdrop-blur-sm"
+          >
+            <motion.div
+              role="alertdialog"
+              aria-modal="true"
+              aria-labelledby="confirm-title"
+              initial={{ y: "100%" }} animate={{ y: 0 }} exit={{ y: "100%" }}
+              transition={{ type: "spring", duration: 0.35, bounce: 0.1 }}
+              onClick={(e) => e.stopPropagation()}
+              className="w-full rounded-t-3xl border-t border-line bg-surface p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))]"
+              style={{ boxShadow: "var(--shadow-pop)" }}
+            >
+              <div className="mx-auto mb-4 h-1 w-10 rounded-full bg-line-strong" />
+              {confirm === "close" ? (
+                <>
+                  <p id="confirm-title" className="font-display text-[22px] font-semibold leading-tight text-ink">Unmatch with {data.other.name.split(" ")[0]}?</p>
+                  <p className="mt-1.5 text-sm text-ink-soft">You won&apos;t see each other again. We&apos;ll send a kind goodbye for you.</p>
+                  <button onClick={notFeelingIt} className="press mt-5 h-12 w-full rounded-full bg-ink text-[15px] font-semibold text-bg">Unmatch</button>
+                  <button onClick={() => setConfirm(null)} className="press mt-2 h-12 w-full rounded-full bg-bg-2 text-[15px] font-semibold text-ink-soft">Keep chatting</button>
+                </>
+              ) : (
+                <>
+                  <p id="confirm-title" className="font-display text-[22px] font-semibold leading-tight text-ink">Block {shownName}?</p>
+                  <p className="mt-1.5 text-sm text-ink-soft">This chat closes and {friends ? "they" : "you unmatch. They"} won&apos;t see you or message you again.</p>
+                  <button onClick={block} className="press mt-5 h-12 w-full rounded-full bg-rose text-[15px] font-semibold text-white">Block</button>
+                  <button onClick={() => setConfirm(null)} className="press mt-2 h-12 w-full rounded-full bg-bg-2 text-[15px] font-semibold text-ink-soft">Cancel</button>
+                </>
+              )}
             </motion.div>
           </motion.div>
         )}
@@ -425,8 +518,26 @@ export default function ChatThread() {
   );
 }
 
+// Which world the last chat (or Dating tab) was in, so the loading state matches the thread it turns into.
+const WORLD_KEY = "spot:chat-world";
+function rememberWorld(kind: string) {
+  try {
+    sessionStorage.setItem(WORLD_KEY, kind === "friends" ? "friends" : "dating");
+  } catch {}
+}
+const noSubscribe = () => () => {};
+const readWorld = () => {
+  try {
+    return sessionStorage.getItem(WORLD_KEY);
+  } catch {
+    return null;
+  }
+};
+
 // header + alternating bubbles + composer, so the layout does not jump when data lands
 function ThreadSkeleton() {
+  // unknown (first load, server render): the neutral night theme, never a flash of mint
+  const day = useSyncExternalStore(noSubscribe, readWorld, () => null) === "friends";
   const rows = [
     { mine: false, w: "w-44" },
     { mine: false, w: "w-28" },
@@ -436,9 +547,9 @@ function ThreadSkeleton() {
     { mine: true, w: "w-40" },
   ];
   return (
-    <div className="theme-day flex h-dvh flex-col bg-bg" role="status" aria-label="Loading chat">
+    <div className={`${day ? "theme-day " : ""}flex h-dvh flex-col bg-bg`} role="status" aria-label="Loading chat">
       <div className="flex items-center gap-3 border-b border-line bg-surface/80 px-3 py-2.5 pt-[max(0.625rem,env(safe-area-inset-top))]">
-        <div className="size-9" />
+        <div className="size-11" />
         <Skeleton className="size-9 rounded-full!" />
         <div className="flex-1 space-y-1.5">
           <Skeleton className="h-3.5 w-28" />

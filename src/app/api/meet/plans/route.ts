@@ -22,13 +22,19 @@ export async function GET() {
   if (!me?._id) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   const d = await getDb();
   const now = Date.now();
-  const acts = await d.collection("activities").find({}).toArray();
-
-  const upcoming = acts
+  const meId = String(me._id);
+  // Plans in your city, plus any plan you are in wherever it is. Ended plans drop off after 2 h.
+  const live = { startAt: { $gte: new Date(now - 2 * 3600 * 1000) } };
+  const inCity = me.city ? { ...live, city: me.city } : live;
+  const [cityActs, myActs, weekCount] = await Promise.all([
+    d.collection("activities").find(inCity).sort({ startAt: 1 }).limit(20).toArray(),
+    d.collection("activities").find({ ...live, rsvps: { $elemMatch: { userId: meId, status: "in" } } }).toArray(),
+    d.collection("activities").countDocuments({ ...inCity, startAt: { $gte: new Date(now), $lt: new Date(now + 7 * 864e5) } }),
+  ]);
+  const seen = new Set(cityActs.map((a) => String(a._id)));
+  const upcoming = [...cityActs, ...myActs.filter((a) => !seen.has(String(a._id)))]
     .map((a) => ({ a, start: new Date(a.startAt as string | Date) }))
-    .filter((x) => x.start.getTime() >= now - 2 * 3600 * 1000)
-    .sort((x, y) => x.start.getTime() - y.start.getTime())
-    .slice(0, 20);
+    .sort((x, y) => x.start.getTime() - y.start.getTime());
 
   // Faces of who's going: one users query for every attendee shown.
   type Rsvp = { userId: unknown; status: string };
@@ -39,7 +45,6 @@ export async function GET() {
     .find({ _id: { $in: faceIds.map((id) => new ObjectId(id)) } }, { projection: { photo: 1, avatarSeed: 1, gender: 1 } })
     .toArray();
   const face = new Map(users.map((u) => [String(u._id), (u.photo as string) || portraitFor((u.avatarSeed as string) ?? String(u._id), u.gender as string)]));
-  const meId = String(me._id);
 
   const plans = upcoming.map(({ a, start }) => {
       const going = ins(a).length;
@@ -50,6 +55,7 @@ export async function GET() {
         title: a.title as string,
         category: pretty(a.category as string),
         neighborhood: (a.neighborhood as string) ?? "Nearby",
+        city: (a.city as string) ?? "",
         venue: (a.venueName as string) ?? "",
         when: whenLabel(start),
         startAt: start.toISOString(),
@@ -69,7 +75,8 @@ export async function GET() {
       };
     });
 
-  return NextResponse.json({ plans });
+  const home = (me.location as { coordinates?: number[] } | undefined)?.coordinates;
+  return NextResponse.json({ plans, weekCount, you: { city: me.city ?? "", lat: home?.[1] ?? null, lng: home?.[0] ?? null } });
 }
 
 export async function POST(req: Request) {
@@ -77,9 +84,18 @@ export async function POST(req: Request) {
   if (!me?._id) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   const b = await req.json().catch(() => ({}));
   if (!b.title || !String(b.title).trim() || !b.startAt) {
-    return NextResponse.json({ error: "title and time required" }, { status: 400 });
+    return NextResponse.json({ error: "Add a name and a time" }, { status: 400 });
   }
+  const startAt = new Date(b.startAt);
+  if (Number.isNaN(+startAt)) return NextResponse.json({ error: "That time doesn't look right" }, { status: 400 });
+  if (+startAt < Date.now() - 60_000) return NextResponse.json({ error: "Pick a time that hasn't passed yet" }, { status: 400 });
+  if (+startAt > Date.now() + 365 * 864e5) return NextResponse.json({ error: "Pick a time within the next year" }, { status: 400 });
   const d = await getDb();
+  // Posting a session for a group you are in links the plan to it.
+  const group =
+    typeof b.groupId === "string" && ObjectId.isValid(b.groupId)
+      ? await d.collection("groups").findOne({ _id: new ObjectId(b.groupId), "members.userId": String(me._id) }, { projection: { _id: 1 } })
+      : null;
   const myId = String(me._id);
   const lat = Number(b.lat);
   const lng = Number(b.lng);
@@ -92,10 +108,11 @@ export async function POST(req: Request) {
     coverSeed: String(b.category ?? "cafe"), // matches the live preview on /meet/create
     organizerId: myId,
     venueName: String(b.venueName ?? "").slice(0, 120),
-    neighborhood: me.neighborhood ?? "",
+    // the picked venue's area when there is one, else where you are
+    neighborhood: String(b.neighborhood ?? "").trim().slice(0, 60) || me.neighborhood || "",
     city: me.city ?? "",
     location,
-    startAt: new Date(b.startAt),
+    startAt,
     durationMins: Number(b.durationMins) || 60,
     capacity: Math.min(50, Math.max(2, Number(b.capacity) || 8)),
     skillLevel: b.skillLevel ?? "all-levels",
@@ -105,7 +122,7 @@ export async function POST(req: Request) {
     rsvps: [{ userId: myId, status: "in", at: new Date() }],
     status: "active",
     createdAt: new Date(),
-    groupId: null,
+    groupId: group?._id ?? null,
   };
   const r = await d.collection("activities").insertOne(doc);
   return NextResponse.json({ id: String(r.insertedId) });

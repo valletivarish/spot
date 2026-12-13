@@ -74,6 +74,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
     id: String(g._id),
     name: g.name,
     category: pretty(g.category as string),
+    categoryId: g.category,
     neighborhood: g.neighborhood ?? "Nearby",
     description: g.description ?? "",
     womenOnly: Boolean(g.womenOnly),

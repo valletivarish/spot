@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { motion } from "framer-motion";
 import { CalendarHeart, MapPin, Search, Check, Send, Share2, CalendarPlus, Clock } from "lucide-react";
 import { haptic } from "@/lib/haptics";
+import { areaFor } from "@/lib/dating";
 
 export type DatePlace = { name: string; area: string; businessId?: string; photo?: string };
 export type DateInfo = { place: DatePlace; at: string; status: "pending" | "accepted" | "declined" | "replaced" };
@@ -171,7 +172,7 @@ export function DatePlanner({ convoId, name, initial, onClose, onSent }: {
         {place && !place.businessId && (
           <p className="mt-2 flex items-center gap-1.5 text-[13px] text-ink">
             <MapPin size={14} className="text-rose" /> {place.name}
-            {place.area && <span className="text-ink-faint">· {place.area}</span>}
+            {areaFor(place.name, place.area) && <span className="text-ink-faint">· {areaFor(place.name, place.area)}</span>}
           </p>
         )}
 
@@ -233,13 +234,13 @@ export function DatePlanner({ convoId, name, initial, onClose, onSent }: {
 }
 
 const shareText = (name: string, d: DateInfo) =>
-  `Heads up: I'm meeting ${name} from Spot at ${d.place.name}${d.place.area ? `, ${d.place.area}` : ""} on ${fmtWhen(d.at)}. I'll text you after.`;
+  `Heads up: I'm meeting ${name} from Spot at ${d.place.name}${areaFor(d.place.name, d.place.area) ? `, ${areaFor(d.place.name, d.place.area)}` : ""} on ${fmtWhen(d.at)}. I'll text you after.`;
 
 function calendarLink(name: string, d: DateInfo) {
   const s = new Date(d.at);
   const e = new Date(+s + 2 * 3_600_000);
   const z = (x: Date) => x.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
-  const p = new URLSearchParams({ action: "TEMPLATE", text: `Date with ${name}`, dates: `${z(s)}/${z(e)}`, location: [d.place.name, d.place.area].filter(Boolean).join(", ") });
+  const p = new URLSearchParams({ action: "TEMPLATE", text: `Date with ${name}`, dates: `${z(s)}/${z(e)}`, location: [d.place.name, areaFor(d.place.name, d.place.area)].filter(Boolean).join(", ") });
   return `https://calendar.google.com/calendar/render?${p}`;
 }
 
@@ -271,7 +272,7 @@ export function DateCard({ date, mine, name, onAnswer, onSuggest }: {
           {status === "accepted" ? <Check size={13} strokeWidth={3} /> : <CalendarHeart size={13} />} {eyebrow}
         </p>
         <p className={`mt-1 font-display text-[19px] leading-tight text-ink ${dim ? "line-through decoration-1" : ""}`}>{place.name}</p>
-        {place.area && <p className="text-[12.5px] text-ink-faint">{place.area}</p>}
+        {areaFor(place.name, place.area) && <p className="text-[12.5px] text-ink-faint">{areaFor(place.name, place.area)}</p>}
         <p className="mt-2 flex items-center gap-1.5 text-[13.5px] font-semibold text-ink"><Clock size={14} className="text-ink-faint" /> {fmtWhen(date.at)}</p>
 
         {status === "pending" && !mine && !past && (

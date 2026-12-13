@@ -3,6 +3,7 @@ import { ObjectId } from "mongodb";
 import { getDb } from "@/lib/db";
 import { getCurrentUser } from "@/lib/session";
 import { portraitFor } from "@/lib/photos";
+import { hiddenFor } from "@/lib/dating";
 
 export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
   const me = await getCurrentUser();
@@ -17,6 +18,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   if (!(convo.members as string[]).includes(myId)) return NextResponse.json({ error: "forbidden" }, { status: 403 });
 
   const otherId = (convo.members as string[]).find((m) => m !== myId)!;
+  if ((await hiddenFor(d, me)).has(otherId)) return NextResponse.json({ error: "blocked" }, { status: 403 });
   const other = await d.collection("users").findOne({ _id: new ObjectId(otherId) });
   const messages = await d.collection("messages").find({ convoId: id }).sort({ createdAt: 1 }).limit(300).toArray();
 
@@ -49,6 +51,8 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   if (!convo) return NextResponse.json({ error: "not found" }, { status: 404 });
   const myId = String(me._id);
   if (!(convo.members as string[]).includes(myId)) return NextResponse.json({ error: "forbidden" }, { status: 403 });
+  const otherId = (convo.members as string[]).find((m) => m !== myId)!;
+  if ((await hiddenFor(d, me)).has(otherId)) return NextResponse.json({ error: "blocked" }, { status: 403 });
   if (convo.closed) return NextResponse.json({ error: "closed" }, { status: 409 });
 
   const now = new Date();

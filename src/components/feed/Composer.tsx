@@ -101,8 +101,8 @@ export function Composer({ me, onClose, onPosted }: { me: { photo: string; name:
         </div>
 
         {image ? (
-          <div className="relative mt-3 overflow-hidden rounded-3xl">
-            <img src={image} alt="" className="max-h-[42dvh] w-full object-cover" />
+          <div className="relative mx-auto mt-3 w-fit overflow-hidden rounded-3xl">
+            <img src={image} alt="" className="aspect-[4/5] h-[min(42dvh,420px)] max-w-full object-cover" />
             <button onClick={() => setImage("")} aria-label="Remove photo" className="press absolute right-2.5 top-2.5 grid size-8 place-items-center rounded-full bg-black/50 text-white backdrop-blur">
               <X size={16} />
             </button>

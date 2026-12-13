@@ -31,7 +31,9 @@ export async function POST(_req: Request, { params }: { params: Promise<{ id: st
   await d.collection("datingMatches").deleteOne({ pair: [myId, otherId].sort() });
   await d.collection("datingLikes").deleteMany({ $or: [{ fromId: myId, toId: otherId }, { fromId: otherId, toId: myId }] });
   if (ObjectId.isValid(otherId)) {
-    await d.collection("users").updateOne({ _id: new ObjectId(myId) }, { $addToSet: { passedIds: new ObjectId(otherId) } });
+    // closedIds, unlike passedIds, is never recycled: neither of us sees the other in Discover again
+    await d.collection("users").updateOne({ _id: new ObjectId(myId) }, { $addToSet: { passedIds: new ObjectId(otherId), closedIds: otherId } } as never);
+    await d.collection("users").updateOne({ _id: new ObjectId(otherId) }, { $addToSet: { closedIds: myId } } as never);
   }
   return NextResponse.json({ ok: true });
 }

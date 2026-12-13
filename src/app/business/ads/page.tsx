@@ -54,23 +54,36 @@ export default function BusinessAds() {
   const [targetCity, setTargetCity] = useState(true);
   const [rate, setRate] = useState(500);
   const [budget, setBudget] = useState(200000);
+  const [link, setLink] = useState("");
   const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null);
 
   const load = useCallback(() => {
     fetch("/api/business/ads").then((r) => r.json()).then(setData).catch(() => setData({ hasBusiness: false }));
   }, []);
   useEffect(() => { load(); }, [load]);
 
+  const problem =
+    !headline.trim() ? "Add a headline"
+    : !(rate >= 100 && rate <= 5000) ? "Per click must be Rs 1 to Rs 50"
+    : !(budget >= 10000 && budget <= 10000000) ? "Budget must be Rs 100 to Rs 1,00,000"
+    : link.trim() && !/^https:\/\/\S+\.\S+$/.test(link.trim()) ? "Link must start with https://"
+    : "";
+
   async function create() {
-    if (!headline.trim()) return;
+    if (problem) return;
     setBusy(true);
+    setNote(null);
     try {
-      await fetch("/api/business/ads", {
+      const r = await fetch("/api/business/ads", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ headline, body, ctaLabel, targetCity, rateCents: rate, budgetCents: budget }),
-      });
-      setOpen(false); setHeadline(""); setBody("");
+        body: JSON.stringify({ headline, body, ctaLabel, ctaHref: link.trim(), targetCity, rateCents: rate, budgetCents: budget }),
+      }).catch(() => null);
+      const d = await r?.json().catch(() => null);
+      if (!r?.ok) return setNote({ ok: false, text: d?.error ?? "Couldn't submit. Try again" });
+      setOpen(false); setHeadline(""); setBody(""); setLink("");
+      setNote({ ok: true, text: "Submitted. Your ad goes live once it's approved" });
       load();
     } finally {
       setBusy(false);
@@ -124,9 +137,11 @@ export default function BusinessAds() {
 
       {open && (
         <div className="pop-in mt-4 space-y-3 rounded-3xl border border-line bg-surface p-4" style={{ boxShadow: "var(--shadow-pop)" }}>
-          <input value={headline} onChange={(e) => setHeadline(e.target.value)} placeholder="Headline (e.g. First class free)" className={field} maxLength={80} />
-          <textarea value={body} onChange={(e) => setBody(e.target.value)} placeholder="One line about the offer" rows={2} className={`${field} resize-none`} maxLength={160} />
-          <input value={ctaLabel} onChange={(e) => setCta(e.target.value)} placeholder="Button text" className={field} maxLength={20} />
+          <input value={headline} onChange={(e) => setHeadline(e.target.value)} placeholder="Headline (e.g. First class free)" aria-label="Headline" className={field} maxLength={80} />
+          <textarea value={body} onChange={(e) => setBody(e.target.value)} placeholder="One line about the offer" aria-label="Offer" rows={2} className={`${field} resize-none`} maxLength={160} />
+          <input value={ctaLabel} onChange={(e) => setCta(e.target.value)} placeholder="Button text" aria-label="Button text" className={field} maxLength={20} />
+          <input value={link} onChange={(e) => setLink(e.target.value)} placeholder="Link (optional), e.g. https://yoursite.in/offer" aria-label="Link" inputMode="url" className={field} />
+          <p className="-mt-1.5 px-1 text-[12px] text-ink-faint">No link? The button opens your place on Maps.</p>
           <button onClick={() => setTargetCity((v) => !v)} className={`press flex w-full items-center justify-between rounded-2xl border px-4 py-3 text-[14px] font-semibold transition-colors duration-200 ${targetCity ? "border-mint bg-mint-soft text-mint" : "border-line-strong text-ink-soft"}`}>
             Only show in {data.business!.neighborhood || data.business!.city || "my area"}
             <span className={`grid h-6 w-10 rounded-full p-0.5 transition-colors duration-200 ${targetCity ? "bg-mint" : "bg-surface-2"}`}><span className={`size-5 rounded-full bg-white shadow-sm transition-transform duration-200 ease-[var(--ease-out)] ${targetCity ? "translate-x-4" : ""}`} /></span>
@@ -139,8 +154,10 @@ export default function BusinessAds() {
               <input type="number" min={100} value={budget / 100} onChange={(e) => setBudget(Number(e.target.value) * 100)} className={`${field} mt-1`} />
             </label>
           </div>
+          {problem && headline.trim() && <p role="alert" className="px-1 text-[12.5px] font-semibold text-rose">{problem}</p>}
+          {data.business!.walletBalanceCents < rate && <p className="px-1 text-[12.5px] text-ink-soft">Your wallet is empty, so the ad can&apos;t run until you top it up.</p>}
           <div className="flex gap-2">
-            <button onClick={create} disabled={busy || !headline.trim()} className="press flex flex-1 items-center justify-center gap-1.5 rounded-2xl bg-ember py-3 font-semibold text-bg disabled:opacity-40">
+            <button onClick={create} disabled={busy || !!problem} className="press flex flex-1 items-center justify-center gap-1.5 rounded-2xl bg-ember py-3 font-semibold text-bg disabled:opacity-40">
               {busy && <Loader2 size={16} className="animate-spin" />} Submit for review
             </button>
             <button onClick={() => setOpen(false)} className="press rounded-2xl border border-line-strong px-4 font-semibold text-ink-soft">Cancel</button>
@@ -148,6 +165,7 @@ export default function BusinessAds() {
         </div>
       )}
 
+      {note && <p role="status" className={`mt-3 rounded-2xl px-4 py-3 text-[13px] font-semibold ${note.ok ? "bg-mint-soft text-mint-deep" : "bg-rose-soft text-rose"}`}>{note.text}</p>}
       <h2 className="mb-2 mt-6 text-[13px] font-semibold text-ink-faint">Your ads</h2>
       <div className="stagger space-y-3">
         {(data.ads ?? []).length === 0 ? (

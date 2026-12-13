@@ -1,11 +1,12 @@
 import { NextResponse } from "next/server";
 import { getDb } from "@/lib/db";
 import { setSession } from "@/lib/session";
+import { demoOtp, normalizePhone } from "@/lib/phone";
 
 export async function POST(req: Request) {
   const { phone, otp } = await req.json().catch(() => ({}));
-  const clean = String(phone ?? "").trim();
-  if (!clean || String(otp) !== "123456") {
+  const clean = normalizePhone(phone);
+  if (clean.length < 6 || !demoOtp || String(otp) !== "123456") {
     return NextResponse.json({ error: "invalid code" }, { status: 401 });
   }
   const d = await getDb();

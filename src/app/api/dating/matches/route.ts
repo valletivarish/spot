@@ -2,20 +2,21 @@ import { NextResponse } from "next/server";
 import { ObjectId } from "mongodb";
 import { getDb } from "@/lib/db";
 import { getCurrentUser } from "@/lib/session";
-import { hashString } from "@/lib/utils";
 import { portraitFor } from "@/lib/photos";
-import { yourTurnFor } from "@/lib/dating";
+import { yourTurnFor, hiddenFor, datingAgeOf } from "@/lib/dating";
 
-type U = { _id: ObjectId; name?: string; age?: number; avatarSeed?: string; gender?: string; neighborhood?: string };
-const ageOf = (u: U, seed: string) => (typeof u.age === "number" ? u.age : 22 + (hashString(seed) % 13));
+type U = { _id: ObjectId; name?: string; age?: number; phone?: string; avatarSeed?: string; gender?: string; neighborhood?: string };
 
 export async function GET() {
   const me = await getCurrentUser();
   if (!me?._id) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   const d = await getDb();
   const myId = String(me._id);
+  // blocked either way: gone from every list here
+  const hidden = await hiddenFor(d, me);
+  const notHidden = (m: Record<string, unknown>) => !(m.pair as string[]).some((p) => p !== myId && hidden.has(p));
 
-  const matches = await d.collection("datingMatches").find({ pair: myId }).sort({ createdAt: -1 }).toArray();
+  const matches = (await d.collection("datingMatches").find({ pair: myId }).sort({ createdAt: -1 }).toArray()).filter(notHidden);
   const otherIds = matches.map((m) => (m.pair as string[]).find((p) => p !== myId)).filter(Boolean) as string[];
 
   // Everyone who liked me and I have not answered yet: not liked back (so not matched), not passed, not blocked.
@@ -26,8 +27,9 @@ export async function GET() {
   const acted = new Set([
     ...mine.map((l) => String(l.toId)),
     ...(me.passedIds ?? []).map(String),
-    ...(me.blockedIds ?? []).map(String),
+    ...hidden,
   ]);
+  const superFrom = new Set(incoming.filter((l) => l.super).map((l) => String(l.fromId)));
   const likerIds = incoming.map((l) => String(l.fromId)).filter((id) => !acted.has(id) && ObjectId.isValid(id));
 
   const users = (await d
@@ -41,9 +43,17 @@ export async function GET() {
     .filter((u): u is U => !!u)
     .map((u) => {
       const seed = u.avatarSeed ?? String(u._id);
-      return { id: String(u._id), name: u.name ?? "Someone", age: ageOf(u, seed), photo: portraitFor(seed, u.gender) };
-    });
-  const yourTurn = await yourTurnFor(d, myId);
+      return { id: String(u._id), name: u.name ?? "Someone", age: datingAgeOf(u), photo: portraitFor(seed, u.gender), super: superFrom.has(String(u._id)) };
+    })
+    // super likes first; otherwise newest first, as fetched
+    .sort((a, b) => Number(b.super) - Number(a.super));
+  const yourTurn = await yourTurnFor(d, myId, hidden);
+
+  // open dating threads, so each match knows whether you have talked and whose turn it is
+  const convos = (await d.collection("convos").find({ kind: "dating", members: myId, closed: { $ne: true } }).toArray()).filter(
+    (c) => !(c.members as string[]).some((m) => m !== myId && hidden.has(m))
+  );
+  const convoWith = new Map(convos.map((c) => [(c.members as string[]).find((x) => x !== myId)!, c]));
 
   const out = matches
     .map((m) => {
@@ -54,16 +64,21 @@ export async function GET() {
       return {
         id: oid,
         name: u.name ?? "Someone",
-        age: ageOf(u, seed),
+        age: datingAgeOf(u),
         neighborhood: u.neighborhood ?? "Nearby",
         photo: portraitFor(seed, u.gender),
         matchedAt: m.createdAt,
+        chat: (() => {
+          const c = convoWith.get(oid);
+          return c && c.lastText
+            ? { convoId: String(c._id), lastText: c.lastText as string, at: c.lastMessageAt ?? null, yourTurn: Boolean(c.lastFrom && c.lastFrom !== myId) }
+            : null;
+        })(),
       };
     })
     .filter(Boolean);
 
   // dates: upcoming ones both said yes to, and invites waiting on my answer
-  const convos = await d.collection("convos").find({ kind: "dating", members: myId, closed: { $ne: true } }).toArray();
   const otherOf = new Map(convos.map((c) => [String(c._id), (c.members as string[]).find((x) => x !== myId)!]));
   const dateMsgs = await d
     .collection("messages")

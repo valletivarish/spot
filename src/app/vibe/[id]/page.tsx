@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useLayoutEffect, useRef, useState, useCallback } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
@@ -19,6 +20,8 @@ export default function VibeRoom() {
   const router = useRouter();
   const reduce = useReducedMotion();
   const [room, setRoom] = useState<Room | null>(null);
+  const [missing, setMissing] = useState(false);
+  const [sendErr, setSendErr] = useState("");
   const [text, setText] = useState("");
   const [myPhoto, setMyPhoto] = useState("");
   // Index of your first message this visit, for the "you joined" marker (the list is append-only).
@@ -32,7 +35,10 @@ export default function VibeRoom() {
 
   const load = useCallback(() => {
     return fetch(`/api/meet/vibes/${id}`)
-      .then((r) => r.json())
+      .then((r) => {
+        if (r.status === 404 || r.status === 400) setMissing(true);
+        return r.json();
+      })
       .then((d: Room & { error?: string }) => {
         if (d.error) return;
         const seen = new Set(d.messages.map((m) => m.id));
@@ -88,13 +94,33 @@ export default function VibeRoom() {
     // Posting is what puts you in the room server-side, so the first post bumps the live count.
     if (!inRoom) setJoinedAt(room.messages.length);
     setRoom({ ...room, live: room.live + (inRoom ? 0 : 1), messages: [...room.messages, msg] });
-    try {
-      const r = await fetch(`/api/meet/vibes/${id}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text: body }) });
-      const d = await r.json();
-      // Swap in the real id so the next poll recognises this message instead of adding it twice.
-      if (d.id) msg.id = d.id;
-    } catch {}
+    const r = await fetch(`/api/meet/vibes/${id}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text: body }) }).catch(() => null);
+    const d = await r?.json().catch(() => null);
+    if (!r?.ok || !d?.id) {
+      // take it back out and give the text back, so nothing looks sent that wasn't
+      pending.current = pending.current.filter((m) => m !== msg);
+      setRoom((cur) => cur && { ...cur, messages: cur.messages.filter((m) => m !== msg) });
+      setText(body);
+      setSendErr(r ? "Couldn't send that. Try again" : "No connection. Try again");
+      haptic("warning");
+      return;
+    }
+    setSendErr("");
+    // Swap in the real id so the next poll recognises this message instead of adding it twice.
+    msg.id = d.id;
     load();
+  }
+
+  if (!room && missing) {
+    return (
+      <div className="theme-day flex h-dvh flex-col items-center justify-center bg-bg px-6 text-center">
+        <p className="font-display text-xl font-semibold text-ink">This room has closed</p>
+        <p className="mt-1 max-w-[28ch] text-[14px] text-ink-soft">Rooms end when everyone leaves. There are others live right now.</p>
+        <Link href="/meet/nearby?tab=rooms" className="press mt-5 rounded-full bg-mint px-5 py-2.5 text-[14px] font-semibold text-white">
+          See live rooms
+        </Link>
+      </div>
+    );
   }
 
   if (!room) {
@@ -230,6 +256,7 @@ export default function VibeRoom() {
         </div>
 
         <div className="shrink-0 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2">
+          {sendErr && <p role="alert" className="px-3 pb-1.5 text-[12.5px] font-semibold text-rose">{sendErr}</p>}
           <div className="flex items-center gap-2 rounded-full bg-surface p-1.5 pl-4" style={{ boxShadow: "var(--shadow-pop)" }}>
             <input
               value={text}

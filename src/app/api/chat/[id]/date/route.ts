@@ -3,6 +3,7 @@ import { ObjectId } from "mongodb";
 import { getDb } from "@/lib/db";
 import { getCurrentUser } from "@/lib/session";
 import { businessPhotoFor } from "@/lib/covers";
+import { areaFor, hiddenFor, isJunkName } from "@/lib/dating";
 
 // Plan a date inside a dating chat: an invite is a chat message carrying a `date`
 // (place + time + status). The other person accepts or can't make it; a new invite
@@ -21,6 +22,8 @@ async function load(id: string) {
   if (!convo) return { err: NextResponse.json({ error: "not found" }, { status: 404 }) };
   if (!(convo.members as string[]).includes(myId)) return { err: NextResponse.json({ error: "forbidden" }, { status: 403 }) };
   if (convo.kind !== "dating") return { err: NextResponse.json({ error: "dating only" }, { status: 400 }) };
+  const hidden = await hiddenFor(db, me);
+  if ((convo.members as string[]).some((m) => m !== myId && hidden.has(m))) return { err: NextResponse.json({ error: "blocked" }, { status: 403 }) };
   return { me, myId, db, convo };
 }
 
@@ -36,14 +39,15 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
     .limit(30)
     .toArray();
   const venues = biz
+    .filter((b) => !isJunkName(String(b.name ?? "")))
+    .sort((a, b) => Number(b.neighborhood === me.neighborhood) - Number(a.neighborhood === me.neighborhood))
     .map((b) => ({
       businessId: String(b._id),
       name: b.name as string,
-      area: (b.neighborhood as string) ?? "",
+      area: areaFor(b.name as string, b.neighborhood as string),
       kind: b.bizType as string,
       photo: businessPhotoFor(b.bizType as string, (b.photoSeed as string) ?? String(b._id), 480),
-    }))
-    .sort((a, b) => Number(b.area === me.neighborhood) - Number(a.area === me.neighborhood));
+    }));
   return NextResponse.json({ venues });
 }
 
@@ -72,13 +76,13 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     place = {
       businessId: bid,
       name: b.name,
-      area: b.neighborhood ?? "",
+      area: areaFor(b.name, b.neighborhood),
       photo: businessPhotoFor(b.bizType, b.photoSeed ?? bid, 720),
     };
   } else {
     const name = String(body?.place?.name ?? "").trim().slice(0, 80);
     if (!name) return NextResponse.json({ error: "Pick a place" }, { status: 400 });
-    place = { name, area: String(body?.place?.area ?? "").trim().slice(0, 80) };
+    place = { name, area: areaFor(name, String(body?.place?.area ?? "").trim().slice(0, 80)) };
   }
 
   const now = new Date();

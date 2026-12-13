@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { ObjectId } from "mongodb";
 import { getDb } from "@/lib/db";
 import { getCurrentUser } from "@/lib/session";
 import { DEFAULT_CATEGORIES } from "@/lib/config";
@@ -35,6 +36,10 @@ export async function GET() {
     city: me.city ?? "",
     photo: portraitFor(me.avatarSeed ?? myId, me.gender),
     interests: (me.interests ?? []).map(pretty),
+    // for the edit sheet
+    bio: me.bio ?? "",
+    interestIds: me.interests ?? [],
+    areas: await areasIn(me.city),
     streak: me.streak ?? 0,
     groupsJoined,
     plansJoined,
@@ -46,4 +51,39 @@ export async function GET() {
       ago: ago(p.createdAt as Date),
     })),
   });
+}
+
+/** Neighbourhoods people in this city use, so the edit sheet offers real ones. */
+async function areasIn(city?: string): Promise<string[]> {
+  if (!city) return [];
+  const d = await getDb();
+  return ((await d.collection("users").distinct("neighborhood", { city })) as unknown[])
+    .filter((x): x is string => typeof x === "string" && x.length > 0)
+    .sort();
+}
+
+// Edit your Friends profile: { name?, bio?, neighborhood?, interests? }
+export async function PATCH(req: Request) {
+  const me = await getCurrentUser();
+  if (!me?._id) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  const b = await req.json().catch(() => ({}));
+  const set: Record<string, unknown> = {};
+  if (typeof b.name === "string") {
+    const name = b.name.trim().replace(/\s+/g, " ").slice(0, 40);
+    if (!name) return NextResponse.json({ error: "Add your name" }, { status: 400 });
+    set.name = name;
+  }
+  if (typeof b.bio === "string") set.bio = b.bio.trim().slice(0, 160);
+  if (typeof b.neighborhood === "string") {
+    if (!(await areasIn(me.city)).includes(b.neighborhood)) return NextResponse.json({ error: "Pick an area from the list" }, { status: 400 });
+    set.neighborhood = b.neighborhood;
+  }
+  if (Array.isArray(b.interests)) {
+    const ok = new Set(Object.keys(CAT));
+    set.interests = [...new Set(b.interests.filter((x: unknown): x is string => typeof x === "string" && ok.has(x)))].slice(0, 8);
+  }
+  if (!Object.keys(set).length) return NextResponse.json({ error: "Nothing to save" }, { status: 400 });
+  const d = await getDb();
+  await d.collection("users").updateOne({ _id: new ObjectId(String(me._id)) }, { $set: set });
+  return NextResponse.json({ ok: true });
 }

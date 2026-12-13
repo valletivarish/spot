@@ -8,9 +8,8 @@ type Veil = { bg: string; glow: string; ink: string; sub: string; word: string; 
 
 const WORLD: Record<"meet" | "dating", Veil & { href: string }> = {
   meet: { href: "/meet", bg: "#eef2ee", glow: "rgba(61,220,145,0.35)", ink: "#0a8b4b", sub: "#54635b", word: "Friends", dim: "rgba(18,13,12,0.55)" },
-  dating: { href: "/dating", bg: "#120d0c", glow: "rgba(255,71,111,0.35)", ink: "#ff476f", sub: "#c3b6ac", word: "Dating", dim: "rgba(18,13,12,0.35)" },
+  dating: { href: "/dating", bg: "#120d0c", glow: "rgba(255,71,111,0.35)", ink: "#e8345d", sub: "#c3b6ac", word: "Dating", dim: "rgba(18,13,12,0.35)" },
 };
-const SUB: Record<string, string> = { Friends: "Plans and people near you", Dating: "People near you, one card at a time" };
 
 export async function switchWorld(mode: keyof typeof WORLD, from: HTMLElement | null, nav: Nav, card = false) {
   haptic("heavy", mode === "dating" ? "toDating" : "toFriends");
@@ -56,13 +55,10 @@ export async function growTo(href: string, from: HTMLElement | null, nav: Nav, v
   word.textContent = v.word;
   word.style.cssText = `font-family:var(--font-fraunces),Georgia,serif;font-size:48px;line-height:1.05;letter-spacing:-0.02em;font-weight:500;color:${v.ink}`;
   label.append(word);
-  if (SUB[v.word]) {
-    const sub = document.createElement("div");
-    sub.textContent = SUB[v.word];
-    sub.style.cssText = `font-family:var(--font-instrument),system-ui,sans-serif;font-size:15px;color:${v.sub}`;
-    label.append(sub);
-  }
   veil.append(label);
+  // its own view-transition layer above the page snapshots, so the screen being left
+  // can never paint over it while the router swaps pages underneath
+  veil.style.setProperty("view-transition-name", "veil");
   document.body.append(dim, veil);
 
   dim.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 420, easing: "ease-out", fill: "forwards" });
@@ -71,16 +67,17 @@ export async function growTo(href: string, from: HTMLElement | null, nav: Nav, v
       ? [`inset(${r.top}px ${innerWidth - r.right}px ${innerHeight - r.bottom}px ${r.left}px round 30px)`, "inset(0px 0px 0px 0px round 0px)"]
       : [`circle(0px at ${cx}px ${cy}px)`, `circle(${radius}px at ${cx}px ${cy}px)`];
   const grow = veil.animate([{ clipPath: shape[0] }, { clipPath: shape[1] }], {
-    duration: card ? 620 : 540,
-    easing: card ? "cubic-bezier(0.32, 0.72, 0, 1)" : "cubic-bezier(0.7, 0, 0.2, 1)",
+    duration: card ? 520 : 400,
+    easing: "cubic-bezier(0.32, 0.72, 0, 1)",
     fill: "forwards",
   });
   label.animate(
-    [{ opacity: 0, transform: "translateY(16px) scale(0.92)", filter: "blur(6px)" }, { opacity: 1, transform: "none", filter: "blur(0)" }],
-    { duration: 460, delay: card ? 480 : 220, easing: ease, fill: "forwards" }
+    [{ opacity: 0, transform: "translateY(6px)" }, { opacity: 1, transform: "none" }],
+    { duration: 180, delay: card ? 380 : 160, easing: ease, fill: "forwards" }
   );
 
-  await Promise.all([grow.finished, before, card ? new Promise((res) => setTimeout(res, 520)) : null]);
+  await grow.finished; // the mode save carries on in the background
+  document.documentElement.dataset.nav = "world";
   nav.push(href);
 
   // Hold until the new page is the current one (or give up after 2.5 s), then zoom through.
@@ -88,18 +85,10 @@ export async function growTo(href: string, from: HTMLElement | null, nav: Nav, v
   while (!location.pathname.startsWith(href) && performance.now() - t0 < 2500) {
     await new Promise((res) => setTimeout(res, 40));
   }
-  await new Promise((res) => setTimeout(res, 160));
+  // two frames so the new screen has painted under the veil
+  await new Promise((res) => requestAnimationFrame(() => requestAnimationFrame(res)));
+  await new Promise((res) => setTimeout(res, 80));
   dim.remove();
-  label.animate([{ opacity: 1, transform: "none" }, { opacity: 0, transform: "scale(1.5)", filter: "blur(8px)" }], {
-    duration: 420,
-    easing: "cubic-bezier(0.4, 0, 1, 1)",
-    fill: "forwards",
-  });
-  await veil.animate([{ opacity: 1, transform: "none" }, { opacity: 0, transform: "scale(1.12)" }], {
-    duration: 460,
-    delay: 60,
-    easing: "cubic-bezier(0.4, 0, 0.2, 1)",
-    fill: "forwards",
-  }).finished;
+  await veil.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 260, easing: "cubic-bezier(0.23, 1, 0.32, 1)", fill: "forwards" }).finished;
   veil.remove();
 }

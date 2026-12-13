@@ -26,7 +26,24 @@ export async function POST(req: Request) {
   const { targetId, action } = await req.json().catch(() => ({}));
   if (!targetId || !ObjectId.isValid(targetId)) return NextResponse.json({ error: "bad id" }, { status: 400 });
   const d = await getDb();
-  const op = action === "unblock" ? { $pull: { blockedIds: targetId } } : { $addToSet: { blockedIds: targetId } };
-  await d.collection("users").updateOne({ _id: new ObjectId(String(me._id)) }, op as never);
-  return NextResponse.json({ ok: true, blocked: action !== "unblock" });
+  const myId = String(me._id);
+  if (targetId === myId) return NextResponse.json({ error: "bad id" }, { status: 400 });
+  if (action === "unblock") {
+    // unblocking lifts the wall, but an ended match stays ended (closedIds is kept)
+    await d.collection("users").updateOne({ _id: new ObjectId(myId) }, { $pull: { blockedIds: targetId } } as never);
+    return NextResponse.json({ ok: true, blocked: false });
+  }
+  const now = new Date();
+  await Promise.all([
+    d.collection("users").updateOne({ _id: new ObjectId(myId) }, { $addToSet: { blockedIds: targetId, closedIds: targetId } } as never),
+    d.collection("users").updateOne({ _id: new ObjectId(targetId) }, { $addToSet: { closedIds: myId } } as never),
+    // every thread between us closes, the match and both likes go
+    d.collection("convos").updateMany(
+      { members: { $all: [myId, targetId] }, closed: { $ne: true } },
+      { $set: { closed: true, closedBy: myId, closedAt: now, blocked: true } }
+    ),
+    d.collection("datingMatches").deleteOne({ pair: [myId, targetId].sort() }),
+    d.collection("datingLikes").deleteMany({ $or: [{ fromId: myId, toId: targetId }, { fromId: targetId, toId: myId }] }),
+  ]);
+  return NextResponse.json({ ok: true, blocked: true });
 }

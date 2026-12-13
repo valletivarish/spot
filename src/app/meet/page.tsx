@@ -42,6 +42,8 @@ export default function Home() {
   const [vibes, setVibes] = useState<Vibe[] | null>(null);
   const [ads, setAds] = useState<FeedAd[] | null>(null);
   const [feed, setFeed] = useState<Post[] | null>(null);
+  const [feedFailed, setFeedFailed] = useState(false);
+  const [myId, setMyId] = useState("");
   const [next, setNext] = useState<string | null>(null);
   const [stories, setStories] = useState<Story[]>([]);
   const [me, setMe] = useState<{ photo: string; name: string } | null>(null);
@@ -61,14 +63,33 @@ export default function Home() {
 
   const loadFeed = useCallback(() => {
     fetch("/api/meet/feed")
-      .then((r) => r.json())
+      .then((r) => (r.ok ? r.json() : Promise.reject(r.status)))
       .then((d) => {
         setFeed(d.feed ?? []);
         setNext(d.next ?? null);
         setStories(d.stories ?? []);
+        setMyId(d.me ?? "");
+        setFeedFailed(false);
       })
-      .catch(() => setFeed([]));
+      .catch(() => {
+        setFeedFailed(true);
+        setFeed((cur) => cur ?? []);
+      });
   }, []);
+
+  // a shared link or a notification lands on /meet?post=<id> (&c=1 opens its comments)
+  const linked = useRef(false);
+  useEffect(() => {
+    if (!feed || linked.current) return;
+    linked.current = true;
+    const q = new URLSearchParams(location.search);
+    const p = feed.find((x) => x.id === q.get("post"));
+    if (!p) return;
+    requestAnimationFrame(() => {
+      document.getElementById(`post-${p.id}`)?.scrollIntoView({ block: "start" });
+      if (q.get("c") === "1") setCommentsFor(p);
+    });
+  }, [feed]);
   useEffect(() => {
     loadFeed();
   }, [loadFeed]);
@@ -96,8 +117,12 @@ export default function Home() {
   const patch = (id: string, f: (p: Post) => Post) => setFeed((cur) => cur?.map((x) => (x.id === id ? f(x) : x)) ?? cur);
   async function like(p: Post) {
     haptic(p.likedByMe ? "tick" : "tap", p.likedByMe ? null : "tap");
-    patch(p.id, (x) => ({ ...x, likedByMe: !x.likedByMe, likeCount: x.likeCount + (x.likedByMe ? -1 : 1) }));
-    await fetch("/api/meet/like", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ postId: p.id }) }).catch(() => {});
+    const want = !p.likedByMe;
+    patch(p.id, (x) => ({ ...x, likedByMe: want, likeCount: x.likeCount + (want ? 1 : -1) }));
+    const ok = await fetch("/api/meet/like", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ postId: p.id, liked: want }) })
+      .then((r) => r.ok)
+      .catch(() => false);
+    if (!ok) patch(p.id, (x) => (x.likedByMe === want ? { ...x, likedByMe: !want, likeCount: x.likeCount + (want ? -1 : 1) } : x));
   }
   async function vote(p: Post, option: number) {
     if (!p.poll || p.poll.myVote !== null) return;
@@ -233,7 +258,16 @@ export default function Home() {
           </div>
         ) : (
           <>
-            {feed.length === 0 && (
+            {feedFailed && (
+              <div role="alert" className="rise mx-4 rounded-3xl bg-surface px-6 py-8 text-center" style={{ boxShadow: "var(--shadow-card)" }}>
+                <p className="font-display text-lg font-semibold text-ink">Couldn&apos;t load the feed</p>
+                <p className="mt-1 text-[13px] text-ink-soft">Check your connection and try again.</p>
+                <button onClick={loadFeed} className="press mt-4 inline-flex h-11 items-center rounded-full bg-mint px-5 text-[14px] font-semibold text-white">
+                  Try again
+                </button>
+              </div>
+            )}
+            {feed.length === 0 && !feedFailed && (
               <div className="rise mx-4 rounded-3xl border border-dashed border-line-strong bg-surface px-6 py-10 text-center">
                 <p className="font-display text-lg font-semibold text-ink">Nobody has shared their day yet</p>
                 <p className="mt-1 text-[13px] text-ink-soft">Post your morning chai, your run, your dinner. People nearby will see it.</p>
@@ -255,6 +289,7 @@ export default function Home() {
             {feed.length <= 6 && roomsRail}
             <div ref={sentinel} />
             {next && <div className="px-4"><CardSkeleton media /></div>}
+            {!next && feed.length > 3 && <p className="pt-2 text-center text-[13px] text-ink-faint">You&apos;re all caught up. Share your day to add to it.</p>}
           </>
         )}
       </div>
@@ -276,6 +311,7 @@ export default function Home() {
         {commentsFor && (
           <CommentsSheet
             post={commentsFor}
+            mine={commentsFor.author.id === myId}
             onClose={() => setCommentsFor(null)}
             onAdded={(id) => patch(id, (x) => ({ ...x, commentCount: x.commentCount + 1 }))}
           />

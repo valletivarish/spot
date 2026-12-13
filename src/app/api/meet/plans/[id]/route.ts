@@ -18,6 +18,19 @@ function whenLabel(d: Date) {
   return `${day}, ${time}`;
 }
 
+type Plan = Record<string, unknown>;
+/** The one place join rules live: GET shows them on the button, POST enforces them. */
+function joinBlock(a: Plan, gender?: string): { code: string; error: string } | null {
+  const start = +new Date(a.startAt as string | Date);
+  if (start + (Number(a.durationMins) || 60) * 6e4 <= Date.now()) return { code: "ended", error: "This plan has ended" };
+  if (start <= Date.now()) return { code: "started", error: "This plan has already started" };
+  if (a.womenOnly && gender !== "female") return { code: "women", error: "This plan is for women only" };
+  const going = ((a.rsvps as { status: string }[]) ?? []).filter((r) => r.status === "in").length;
+  const cap = Number(a.capacity) || 0;
+  if (cap && going >= cap) return { code: "full", error: "This plan is full" };
+  return null;
+}
+
 export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
   const me = await getCurrentUser();
   if (!me?._id) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
@@ -39,6 +52,8 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
     : null;
   const group = a.groupId ? await d.collection("groups").findOne({ _id: a.groupId }, { projection: { name: 1 } }) : null;
   const coords = (a.location as { coordinates?: number[] } | undefined)?.coordinates;
+  const imIn = rsvps.some((r) => String(r.userId) === myId && r.status === "in");
+  const block = imIn ? null : joinBlock(a, me.gender);
   // keep RSVP order so the newest arrival lands at the end of the faces row
   const order = new Map(goingIds.map((g, i) => [String(g), i]));
   users.sort((x, y) => (order.get(String(x._id)) ?? 0) - (order.get(String(y._id)) ?? 0));
@@ -65,7 +80,9 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
     capacity,
     going: goingIds.length,
     spotsLeft: Math.max(0, capacity - goingIds.length),
-    imIn: rsvps.some((r) => String(r.userId) === myId && r.status === "in"),
+    imIn,
+    // why you can't join, so the button can say so before you tap: "full" | "women" | "started" | "ended"
+    joinBlock: block?.code ?? null,
     attendees: users.map((u) => ({
       id: String(u._id),
       name: u.name as string,
@@ -88,14 +105,19 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     return NextResponse.json({ imIn: false });
   }
   // default: join
-  const wasIn = await d.collection("activities").updateOne({ _id: new ObjectId(id) }, { $pull: { rsvps: { userId: myId } } } as never);
-  await d.collection("activities").updateOne(
-    { _id: new ObjectId(id) },
-    { $push: { rsvps: { userId: myId, status: "in", at: new Date() } } } as never
+  const plan = await d.collection("activities").findOne({ _id: new ObjectId(id) });
+  if (!plan) return NextResponse.json({ error: "This plan was cancelled" }, { status: 404 });
+  const rsvps = (plan.rsvps as { userId: string; status: string }[]) ?? [];
+  if (rsvps.some((r) => r.userId === myId && r.status === "in")) return NextResponse.json({ imIn: true });
+  const block = joinBlock(plan, me.gender);
+  if (block) return NextResponse.json({ error: block.error, code: block.code }, { status: 409 });
+  // The capacity check is repeated in the filter so two last-second joins can't both get the final spot.
+  const cap = Number(plan.capacity) || 0;
+  const r = await d.collection("activities").updateOne(
+    { _id: plan._id, ...(cap ? { [`rsvps.${cap - 1}`]: { $exists: false } } : {}) },
+    [{ $set: { rsvps: { $concatArrays: [{ $filter: { input: "$rsvps", cond: { $ne: ["$$this.userId", myId] } } }, [{ userId: myId, status: "in", at: "$$NOW" }]] } } }],
   );
-  if (!wasIn.modifiedCount) {
-    const plan = await d.collection("activities").findOne({ _id: new ObjectId(id) }, { projection: { organizerId: 1, title: 1 } });
-    if (plan?.organizerId) await notify(plan.organizerId, "rsvp", `${me.name} is going to ${plan.title}`, `/meet/plans/${id}`, me._id);
-  }
+  if (!r.modifiedCount) return NextResponse.json({ error: "This plan just filled up", code: "full" }, { status: 409 });
+  if (plan.organizerId) await notify(String(plan.organizerId), "rsvp", `${me.name} is going to ${plan.title}`, `/meet/plans/${id}`, me._id);
   return NextResponse.json({ imIn: true });
 }
