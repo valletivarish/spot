@@ -1,0 +1,18 @@
+import { ObjectId } from "mongodb";
+import { getDb } from "@/lib/db";
+import { getCurrentUser } from "@/lib/session";
+
+// A post's uploaded photo as real image bytes, so the feed JSON carries a URL instead of
+// megabytes of base64, and the browser caches each photo (posts are never edited).
+export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
+  const me = await getCurrentUser();
+  if (!me?._id) return new Response(null, { status: 401 });
+  const { id } = await params;
+  if (!ObjectId.isValid(id)) return new Response(null, { status: 400 });
+  const post = await (await getDb()).collection("posts").findOne({ _id: new ObjectId(id) }, { projection: { image: 1 } });
+  const m = /^data:(image\/(?:jpeg|png|webp));base64,(.+)$/.exec((post?.image as string) ?? "");
+  if (!m) return new Response(null, { status: 404 });
+  return new Response(Buffer.from(m[2], "base64"), {
+    headers: { "content-type": m[1], "cache-control": "private, max-age=31536000, immutable" },
+  });
+}

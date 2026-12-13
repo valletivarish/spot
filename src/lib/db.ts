@@ -20,10 +20,24 @@ if (process.env.NODE_ENV === "development") {
   clientPromise = new MongoClient(uri, options).connect();
 }
 
+let indexed: Promise<unknown> | null = null;
+
+// Indexes the hot read paths need. createIndex is idempotent, so this runs once per process.
+function ensureIndexes(d: Db) {
+  return Promise.all([
+    d.collection("posts").createIndex({ city: 1, createdAt: -1, _id: -1 }), // city feed, newest first, cursor paging
+    d.collection("posts").createIndex({ authorId: 1, createdAt: -1 }), // rate limit and profile posts
+    d.collection("comments").createIndex({ postId: 1, createdAt: 1 }),
+    d.collection("messages").createIndex({ convoId: 1, createdAt: 1 }),
+  ]).catch((e) => console.error("ensureIndexes failed", e));
+}
+
 /** Returns the `spot` database (name taken from the connection string). */
 export async function getDb(): Promise<Db> {
   const client = await clientPromise;
-  return client.db();
+  const d = client.db();
+  indexed ??= ensureIndexes(d);
+  return d;
 }
 
 export default clientPromise;

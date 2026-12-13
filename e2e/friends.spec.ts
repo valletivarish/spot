@@ -26,12 +26,9 @@ test("join a plan, and it stays joined after reload", async ({ browser }) => {
   await expect(p.getByText("You're in").first()).toBeVisible();
 });
 
-test("post on the board", async ({ browser }) => {
+test("the old board link lands on the Home feed", async ({ browser }) => {
   const p = await as(browser, TARUN, "/meet/nearby?tab=board");
-  const text = `Morning chai at the corner stall ${Date.now()}`;
-  await p.getByPlaceholder("What is happening near you?").fill(text);
-  await p.getByRole("button", { name: "Post", exact: true }).click();
-  await expect(p.getByText(text)).toBeVisible();
+  await expect(p).toHaveURL(/\/meet$/);
 });
 
 test("switch to Dating and back", async ({ browser }) => {

@@ -1,0 +1,242 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import { Heart, MessageCircle, Send, MapPin, ArrowUp } from "lucide-react";
+import { LikeBurst } from "@/components/LikeBurst";
+import { Tick } from "@/components/ui";
+import { haptic } from "@/lib/haptics";
+import { momentLabel } from "@/lib/moments";
+import { first, type Comment, type Post } from "./types";
+
+const SPRING = { type: "spring", stiffness: 420, damping: 30 } as const;
+
+/** One post in the Friends feed: who, when and which part of their day, the photo, then like, comment, share. */
+export function PostCard({ post: p, onLike, onComments, onVote }: {
+  post: Post;
+  onLike: (p: Post) => void;
+  onComments: (p: Post) => void;
+  onVote: (p: Post, option: number) => void;
+}) {
+  const reduce = useReducedMotion();
+  const [pop, setPop] = useState(0); // double-tap heart
+  const [burst, setBurst] = useState(0);
+  const moment = momentLabel(p.moment);
+
+  const like = () => {
+    if (!p.likedByMe) setBurst((n) => n + 1);
+    onLike(p);
+  };
+  const doubleTap = () => {
+    setPop((n) => n + 1);
+    if (!p.likedByMe) like();
+    else haptic("tick");
+  };
+  async function share() {
+    haptic("tap");
+    const url = `${location.origin}/meet`;
+    const text = `${first(p.author.name)} on Spot: ${p.text}`;
+    if (navigator.share) await navigator.share({ text, url }).catch(() => {});
+    else await navigator.clipboard?.writeText(`${text} ${url}`).catch(() => {});
+  }
+
+  return (
+    <article className="px-4" aria-label={`Post by ${p.author.name}`}>
+      <header className="flex items-center gap-2.5">
+        <img src={p.author.photo} alt="" className="size-9 rounded-full object-cover" />
+        <div className="min-w-0 flex-1 leading-tight">
+          <p className="truncate text-[14px] font-semibold text-ink">{p.author.name}</p>
+          <p className="truncate text-[12px] text-ink-faint">
+            {[p.neighborhood, p.ago].filter(Boolean).join(" · ")}
+          </p>
+        </div>
+        {moment && <span className="shrink-0 rounded-full bg-mint-soft px-2.5 py-1 text-[11.5px] font-semibold text-mint-deep">{moment}</span>}
+      </header>
+
+      {p.image ? (
+        <div className="relative mt-2.5 select-none overflow-hidden rounded-3xl bg-surface-2" onDoubleClick={doubleTap}>
+          <img src={p.image} alt="" loading="lazy" draggable={false} className="aspect-[4/5] w-full object-cover" />
+          <AnimatePresence>
+            {pop > 0 && (
+              <motion.span
+                key={pop}
+                className="pointer-events-none absolute inset-0 grid place-items-center text-white"
+                initial={reduce ? { opacity: 0 } : { opacity: 0, scale: 0.6 }}
+                animate={reduce ? { opacity: [0, 1, 0] } : { opacity: [0, 1, 1, 0], scale: [0.6, 1.08, 1, 1.15] }}
+                transition={{ duration: 0.9, times: [0, 0.25, 0.7, 1], ease: "easeOut" }}
+                onAnimationComplete={() => setPop(0)}
+              >
+                <Heart size={96} fill="currentColor" strokeWidth={0} style={{ filter: "drop-shadow(0 8px 24px rgba(0,0,0,0.35))" }} />
+              </motion.span>
+            )}
+          </AnimatePresence>
+        </div>
+      ) : (
+        p.text && !p.poll && <p className="mt-2.5 rounded-3xl bg-surface px-5 py-6 font-display text-[22px] leading-snug text-ink" style={{ boxShadow: "var(--shadow-card)" }}>{p.text}</p>
+      )}
+
+      {p.venue && (
+        <a
+          href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${p.venue} ${p.neighborhood}`)}`}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="press mt-2.5 inline-flex items-center gap-1.5 rounded-full bg-mint-soft px-2.5 py-1 text-[12px] font-semibold text-mint-deep"
+        >
+          <MapPin size={12} /> {p.venue}
+        </a>
+      )}
+      {p.poll && <PollView post={p} onVote={onVote} />}
+
+      <div className="mt-2 flex items-center gap-1 text-ink">
+        <button onClick={like} aria-pressed={p.likedByMe} aria-label={p.likedByMe ? "Unlike" : "Like"} className="press relative -ml-2 grid size-10 place-items-center rounded-full">
+          {burst > 0 && !reduce && <LikeBurst key={burst} color="var(--rose)" />}
+          <motion.span key={`h${burst}`} initial={burst && !reduce ? { scale: 0.7 } : false} animate={{ scale: 1 }} transition={{ type: "spring", stiffness: 500, damping: 14 }}>
+            <Heart size={24} className={p.likedByMe ? "text-rose" : ""} fill={p.likedByMe ? "currentColor" : "none"} strokeWidth={1.9} />
+          </motion.span>
+        </button>
+        <button onClick={() => onComments(p)} aria-label="Comments" className="press grid size-10 place-items-center rounded-full">
+          <MessageCircle size={23} strokeWidth={1.9} />
+        </button>
+        <button onClick={share} aria-label="Share" className="press grid size-10 place-items-center rounded-full">
+          <Send size={22} strokeWidth={1.9} />
+        </button>
+      </div>
+
+      {p.likeCount > 0 && (
+        <p className="text-[13.5px] text-ink">
+          {p.likers.length > 0 ? (
+            <>
+              Liked by <span className="font-semibold">{p.likers[0]}</span>
+              {p.likeCount > 1 && (
+                <>
+                  {" "}and <span className="font-semibold"><Tick n={p.likeCount - 1} /> {p.likeCount - 1 === 1 ? "other" : "others"}</span>
+                </>
+              )}
+            </>
+          ) : (
+            <span className="font-semibold"><Tick n={p.likeCount} /> {p.likeCount === 1 ? "like" : "likes"}</span>
+          )}
+        </p>
+      )}
+      {p.text && (p.image || p.poll) && (
+        <p className="mt-0.5 text-[14px] leading-snug text-ink">
+          <span className="font-semibold">{first(p.author.name)}</span> {p.text}
+        </p>
+      )}
+      {p.commentCount > 0 && (
+        <button onClick={() => onComments(p)} className="mt-1 text-[13.5px] text-ink-faint">
+          {p.commentCount === 1 ? "View 1 comment" : `View all ${p.commentCount} comments`}
+        </button>
+      )}
+    </article>
+  );
+}
+
+function PollView({ post: p, onVote }: { post: Post; onVote: (p: Post, option: number) => void }) {
+  const poll = p.poll!;
+  const voted = poll.myVote !== null;
+  return (
+    <div className="mt-2.5 space-y-1.5 rounded-3xl bg-surface p-4" style={{ boxShadow: "var(--shadow-card)" }}>
+      {p.text && <p className="mb-2 font-display text-[19px] leading-snug text-ink">{p.text}</p>}
+      {poll.options.map((opt, i) => {
+        const pct = poll.total ? Math.round((poll.counts[i] / poll.total) * 100) : 0;
+        const mine = poll.myVote === i;
+        return (
+          <button key={i} onClick={() => onVote(p, i)} disabled={voted} className="press relative block w-full overflow-hidden rounded-xl border border-line-strong px-3 py-2 text-left disabled:cursor-default">
+            {voted && (
+              <motion.span initial={{ scaleX: 0 }} animate={{ scaleX: pct / 100 }} transition={{ ...SPRING, delay: i * 0.04 }} className={`absolute inset-0 origin-left ${mine ? "bg-mint-soft" : "bg-surface-2"}`} />
+            )}
+            <span className="relative flex items-center justify-between gap-2">
+              <span className={`text-[13px] font-semibold ${mine ? "text-mint-deep" : "text-ink"}`}>{opt}</span>
+              {voted && <span className="tnum shrink-0 text-[12px] font-semibold text-ink-soft">{pct}%</span>}
+            </span>
+          </button>
+        );
+      })}
+      <p className="pt-0.5 text-[11px] text-ink-faint"><Tick n={poll.total} /> {poll.total === 1 ? "vote" : "votes"}</p>
+    </div>
+  );
+}
+
+/** Bottom sheet with a post's comments and a box to add one. */
+export function CommentsSheet({ post, onClose, onAdded }: { post: Post; onClose: () => void; onAdded: (postId: string) => void }) {
+  const [rows, setRows] = useState<Comment[] | null>(null);
+  const [text, setText] = useState("");
+  const [busy, setBusy] = useState(false);
+  const end = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    fetch(`/api/meet/posts/${post.id}/comments`).then((r) => r.json()).then((d) => setRows(d.comments ?? [])).catch(() => setRows([]));
+  }, [post.id]);
+  useEffect(() => {
+    end.current?.scrollIntoView({ behavior: "smooth" });
+  }, [rows?.length]);
+
+  async function send() {
+    const body = text.trim();
+    if (!body || busy) return;
+    setBusy(true);
+    const r = await fetch(`/api/meet/posts/${post.id}/comments`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text: body }) }).catch(() => null);
+    const c = await r?.json().catch(() => null);
+    setBusy(false);
+    if (!r?.ok || !c?.id) return haptic("warning");
+    haptic("tap", "send");
+    setText("");
+    setRows((cur) => [...(cur ?? []), c]);
+    onAdded(post.id);
+  }
+
+  return (
+    <>
+      <motion.div className="fixed inset-0 z-50 bg-ink/30" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onClose} />
+      <motion.div
+        role="dialog"
+        aria-label="Comments"
+        className="fixed inset-x-0 bottom-0 z-50 mx-auto flex max-h-[80dvh] max-w-[440px] flex-col rounded-t-[28px] bg-surface pb-[max(0.75rem,env(safe-area-inset-bottom))]"
+        style={{ boxShadow: "var(--shadow-pop)" }}
+        initial={{ y: "100%" }}
+        animate={{ y: 0 }}
+        exit={{ y: "100%", transition: { duration: 0.22, ease: [0.4, 0, 1, 1] } }}
+        transition={{ type: "spring", stiffness: 380, damping: 38 }}
+        drag="y"
+        dragConstraints={{ top: 0, bottom: 0 }}
+        dragElastic={{ top: 0, bottom: 0.5 }}
+        onDragEnd={(_e, i) => (i.offset.y > 90 || i.velocity.y > 500) && onClose()}
+      >
+        <div className="mx-auto mb-1 mt-2.5 h-1 w-10 rounded-full bg-line-strong" />
+        <p className="border-b border-line pb-3 pt-1 text-center text-[15px] font-semibold text-ink">Comments</p>
+        <div className="min-h-[160px] flex-1 overflow-y-auto px-4 py-3">
+          {rows === null ? (
+            <p className="py-8 text-center text-[13px] text-ink-faint">Loading</p>
+          ) : rows.length === 0 ? (
+            <p className="py-8 text-center text-[14px] text-ink-soft">No comments yet. Say something nice to {first(post.author.name)}.</p>
+          ) : (
+            rows.map((c) => (
+              <motion.div key={c.id} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={SPRING} className="flex gap-3 py-2">
+                <img src={c.author.photo} alt="" className="size-8 shrink-0 rounded-full object-cover" />
+                <p className="min-w-0 text-[14px] leading-snug text-ink">
+                  <span className="font-semibold">{first(c.author.name)}</span> {c.text}
+                </p>
+              </motion.div>
+            ))
+          )}
+          <div ref={end} />
+        </div>
+        <div className="flex items-center gap-2 border-t border-line px-3 pt-2.5">
+          <input
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            onKeyDown={(e) => e.key === "Enter" && send()}
+            placeholder="Add a comment"
+            aria-label="Add a comment"
+            maxLength={300}
+            className="h-11 flex-1 rounded-full border border-line-strong bg-bg-2 px-4 text-[15px] text-ink outline-none placeholder:text-ink-faint focus:border-ink-faint"
+          />
+          <button onClick={send} disabled={!text.trim() || busy} aria-label="Post comment" className="press grid size-11 shrink-0 place-items-center rounded-full bg-mint text-white transition-opacity disabled:opacity-35">
+            <ArrowUp size={19} strokeWidth={2.5} />
+          </button>
+        </div>
+      </motion.div>
+    </>
+  );
+}

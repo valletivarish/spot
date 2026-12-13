@@ -2,27 +2,28 @@
 
 import { use, useEffect, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { redirect, useRouter } from "next/navigation";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { ArrowRight, ArrowUpRight, Loader2, MapPin, Radio, Users } from "lucide-react";
 import { Avatars, LiveDot, Tick } from "@/components/ui";
 import { Skeleton } from "@/components/Skeleton";
 import { SponsoredVibe } from "@/components/SponsoredVibe";
 import { coverFor } from "@/lib/covers";
-import { Board } from "@/components/Board";
 import { groupRooms, placesLabel, type RoomGroup, type Room as BaseRoom } from "@/lib/rooms";
 import { haptic } from "@/lib/haptics";
 
 type Room = BaseRoom;
 type Person = { id: string; name: string; age: number; neighborhood: string; sameArea: boolean; shared: string[]; photo: string };
-type Tab = "rooms" | "people" | "board";
+type Tab = "rooms" | "people";
 
 const EASE = [0.16, 1, 0.3, 1] as const;
 const POLL_MS = 15000;
 
 export default function Nearby({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
   const asked = use(searchParams).tab;
-  const initial: Tab = asked === "people" || asked === "board" ? asked : "rooms";
+  // the board grew into the Home feed
+  if (asked === "board") redirect("/meet");
+  const initial: Tab = asked === "people" ? asked : "rooms";
   const [tab, setTab] = useState<Tab>(initial);
   const [rooms, setRooms] = useState<Room[] | null>(null);
   const [people, setPeople] = useState<Person[] | null>(null);
@@ -89,7 +90,6 @@ export default function Nearby({ searchParams }: { searchParams: Promise<{ tab?:
           [
             ["rooms", "Live rooms", rooms ? groups.length : undefined],
             ["people", "People", people?.length],
-            ["board", "Board", undefined],
           ] as const
         ).map(([key, label, count]) => {
           const active = tab === key;
@@ -133,10 +133,8 @@ export default function Nearby({ searchParams }: { searchParams: Promise<{ tab?:
               <Rooms rooms={rooms ? groups : null} />
               <SpotlightEntry />
             </>
-          ) : tab === "people" ? (
-            <People people={people} />
           ) : (
-            <Board />
+            <People people={people} />
           )}
         </motion.div>
       </AnimatePresence>
