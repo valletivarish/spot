@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { motion } from "framer-motion";
@@ -8,6 +8,7 @@ import { Flame, Heart, User, ArrowLeftRight } from "lucide-react";
 import { haptic } from "@/lib/haptics";
 import { switchWorld } from "@/lib/worldSwitch";
 import { TabIcon } from "@/components/TabIcon";
+import { RouteSkeleton, PendingFlag } from "@/components/RouteSkeleton";
 
 const TABS = [
   { href: "/dating", label: "Discover", Icon: Flame, play: "flicker" as const },
@@ -17,6 +18,7 @@ const TABS = [
 
 export default function DatingLayout({ children }: { children: React.ReactNode }) {
   const path = usePathname();
+  const [pending, setPending] = useState(false); // a tab was tapped and its screen is still on the way
   const router = useRouter();
   // a chat opened from here loads in the night theme (read by the chat skeleton)
   useEffect(() => {
@@ -27,7 +29,7 @@ export default function DatingLayout({ children }: { children: React.ReactNode }
 
   return (
     <div className="relative z-10 flex min-h-dvh flex-col">
-      <div className="flex-1 pb-24">{children}</div>
+      <div className="flex-1 pb-24">{pending ? <RouteSkeleton /> : children}</div>
 
       <nav data-tabbar className="[view-transition-name:tabbar] fixed inset-x-0 bottom-0 z-40 mx-auto max-w-[440px] px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2">
         <div
@@ -46,6 +48,7 @@ export default function DatingLayout({ children }: { children: React.ReactNode }
                   active ? "text-white" : "text-white/50"
                 }`}
               >
+                <PendingFlag onPending={setPending} />
                 {active && (
                   <motion.span
                     layoutId="dating-tab"

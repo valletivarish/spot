@@ -12,6 +12,7 @@ const WORLD: Record<"meet" | "dating", Veil & { href: string }> = {
 };
 
 export async function switchWorld(mode: keyof typeof WORLD, from: HTMLElement | null, nav: Nav, card = false) {
+  if (busy) return;
   haptic("heavy", mode === "dating" ? "toDating" : "toFriends");
   const saved = fetch("/api/me/mode", {
     method: "POST",
@@ -22,7 +23,19 @@ export async function switchWorld(mode: keyof typeof WORLD, from: HTMLElement | 
 }
 
 /** card: `from` is a card with a photo; it opens to full screen instead of growing as a circle. */
+let busy = false; // one switch at a time: a double tap must not stack a second veil
+
 export async function growTo(href: string, from: HTMLElement | null, nav: Nav, v: Veil, before?: Promise<unknown>, card = false) {
+  if (busy) return;
+  busy = true;
+  try {
+    await grow(href, from, nav, v, before, card);
+  } finally {
+    busy = false;
+  }
+}
+
+async function grow(href: string, from: HTMLElement | null, nav: Nav, v: Veil, before: Promise<unknown> | undefined, card: boolean) {
   nav.prefetch(href);
   if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
     await before;
@@ -38,7 +51,7 @@ export async function growTo(href: string, from: HTMLElement | null, nav: Nav, v
   // then the sky turns, then the word rises. Nothing moves while it is still clipped away.
   const start = performance.now();
   const GROW = 380;
-  const wordAt = v.scene === "pair" ? GROW + 680 : v.scene ? GROW + 420 : card ? 380 : 200;
+  const wordAt = v.scene ? SCENE[v.scene].word : card ? 380 : 200;
 
   // the world you are leaving sinks back
   const dim = document.createElement("div");
@@ -63,7 +76,11 @@ export async function growTo(href: string, from: HTMLElement | null, nav: Nav, v
     veil.append(img);
     img.animate([{ opacity: 1, transform: "scale(1)" }, { opacity: 0, transform: "scale(1.08)" }], { duration: 700, delay: 380, easing: "ease-in-out", fill: "forwards" });
   }
-  const lights = v.scene ? people(veil, v.scene, GROW) : [];
+  // everything that names the place lives on one stage, so it can zoom through as one
+  const stage = document.createElement("div");
+  stage.style.cssText = "position:absolute;inset:0;z-index:2;display:grid;place-items:center;will-change:transform";
+  veil.append(stage);
+  if (v.scene) people(stage, v.scene);
   const label = document.createElement("div");
   label.style.cssText = `position:relative;z-index:3;display:grid;justify-items:center;gap:8px;opacity:0${v.scene ? ";margin-top:46vh" : ""}`;
   const word = document.createElement("div");
@@ -76,11 +93,11 @@ export async function growTo(href: string, from: HTMLElement | null, nav: Nav, v
     word.append(span);
     span.animate(
       [{ opacity: 0, transform: "translateY(14px)" }, { opacity: 1, transform: "none" }],
-      { duration: 380, delay: wordAt + k * 30, easing: ease, fill: "backwards" }
+      { duration: 560, delay: wordAt + k * 30, easing: spring(0.25, ease), fill: "backwards" }
     );
   });
   label.append(word);
-  veil.append(label);
+  stage.append(label);
   // its own view-transition layer above the page snapshots, so the screen being left
   // can never paint over it while the router swaps pages underneath
   veil.style.setProperty("view-transition-name", "veil");
@@ -113,21 +130,19 @@ export async function growTo(href: string, from: HTMLElement | null, nav: Nav, v
   await new Promise((res) => requestAnimationFrame(() => requestAnimationFrame(res)));
   await new Promise((res) => setTimeout(res, 80));
   // let the scene finish before revealing the page, however fast the route was
-  const sceneEnd = v.scene === "pair" ? GROW + 1150 : v.scene ? GROW + 950 : 0;
+  const sceneEnd = v.scene ? SCENE[v.scene].end : 0;
   await new Promise((res) => setTimeout(res, Math.max(0, sceneEnd - (performance.now() - start))));
   dim.remove();
-  if (v.scene) {
-    // the word and the light clear first, so nothing ghosts over the new page
-    const out = { duration: 140, easing: "cubic-bezier(0.23, 1, 0.32, 1)", fill: "forwards" } as const;
-    await Promise.all([label, ...lights].map((el) => el.animate([{ opacity: 1 }, { opacity: 0 }], out).finished));
-  }
-  await veil.animate([{ opacity: 1 }, { opacity: 0 }], { duration: v.scene ? 240 : 260, easing: "cubic-bezier(0.23, 1, 0.32, 1)", fill: "forwards" }).finished;
+  // zoom through: the stage grows toward you while the veil clears, in one move
+  const through = { duration: 340, easing: OUT, fill: "forwards" } as const;
+  stage.animate([{ transform: "none" }, { transform: "scale(1.08)" }], through);
+  await veil.animate([{ opacity: 1 }, { opacity: 0 }], through).finished;
   veil.remove();
 }
 
 // The logic of the two worlds: Friends is your crowd, Dating is one person.
-// To Dating the crowd thins until two are left, they come together and a heart lands between them.
-// To Friends that pair opens up, the heart fades and more faces join around them.
+// To Dating the crowd drifts away while two swirl together and a heart lands between them.
+// To Friends that pair swirls apart, the heart lets go and the crowd springs out around them.
 const CROWD = ["f01", "m02", "f03", "m05", "f04", "m07"];
 const PAIR = ["m03", "f02"];
 const HEART =
@@ -140,62 +155,93 @@ if (typeof window !== "undefined") {
   else setTimeout(load, 1500);
 }
 
-function people(veil: HTMLElement, kind: "pair" | "crowd", at: number): HTMLElement[] {
+/** A damped spring as a CSS linear() curve, so WAAPI can play it on the compositor. */
+function spring(bounce: number, fallback = "cubic-bezier(0.23, 1, 0.32, 1)") {
+  if (typeof CSS === "undefined" || !CSS.supports("transition-timing-function", "linear(0, 1)")) return fallback;
+  const z = 1 - bounce;
+  const w = 7 / z; // settles by the end of the duration
+  const wd = w * Math.sqrt(1 - z * z);
+  const pts = Array.from({ length: 41 }, (_, i) => {
+    const t = i / 40;
+    return i === 40 ? "1" : (1 - Math.exp(-z * w * t) * (Math.cos(wd * t) + ((z * w) / wd) * Math.sin(wd * t))).toFixed(3);
+  });
+  return `linear(${pts.join(",")})`;
+}
+
+const SWIRL = "cubic-bezier(0.65, 0, 0.35, 1)";
+const OUT = "cubic-bezier(0.23, 1, 0.32, 1)";
+const LEAVE = "cubic-bezier(0.32, 0, 0.67, 0)";
+
+/** When the people scene ends (and the word starts), measured from the tap. */
+const AT = 190; // faces begin while the circle is still opening
+const SCENE = { pair: { word: AT + 940, end: AT + 1480 }, crowd: { word: AT + 520, end: AT + 1300 } };
+
+function people(stage: HTMLElement, kind: "pair" | "crowd"): HTMLElement[] {
   const toDating = kind === "pair";
-  const out = "cubic-bezier(0.23, 1, 0.32, 1)";
   const ring = toDating ? "#120d0c" : "#eef2ee";
   const R = 112; // ring radius
   const S = 60; // face size
-  const face = (id: string) => {
-    const el = document.createElement("div");
-    el.style.cssText = `position:absolute;left:50%;top:38%;width:${S}px;height:${S}px;margin:-${S / 2}px 0 0 -${S / 2}px;border-radius:50%;z-index:2;background:url(/img/people/${id}.jpg) center 30%/cover;box-shadow:0 0 0 3px ${ring},0 10px 24px -8px rgba(0,0,0,.5)`;
-    veil.append(el);
-    return el;
+  const SPRING = spring(0.3);
+  const pos = (a: number, r: number, s = 1) => `translate(${(Math.cos(a) * r).toFixed(1)}px, ${(Math.sin(a) * r).toFixed(1)}px) scale(${s.toFixed(3)})`;
+  // outer carries where a face is, inner carries how it appears: two transforms that never fight
+  const make = (bg: string, size: number, z: number) => {
+    const outer = document.createElement("div");
+    outer.style.cssText = `position:absolute;left:50%;top:38%;width:${size}px;height:${size}px;margin:-${size / 2}px 0 0 -${size / 2}px;z-index:${z};will-change:transform`;
+    const inner = document.createElement("div");
+    inner.style.cssText = `width:100%;height:100%;border-radius:50%;${bg};box-shadow:0 0 0 3px ${ring},0 10px 24px -8px rgba(0,0,0,.5)`;
+    outer.append(inner);
+    stage.append(outer);
+    return { outer, inner };
   };
-  const spot = (k: number, n: number) => {
-    const a = -Math.PI / 2 + (k / n) * Math.PI * 2;
-    return `translate(${Math.round(Math.cos(a) * R)}px, ${Math.round(Math.sin(a) * R)}px)`;
-  };
+  const face = (id: string) => make(`background:url(/img/people/${id}.jpg) center 30%/cover`, S, 2);
+  const angle = (k: number) => -Math.PI / 2 + (k / 8) * Math.PI * 2;
+  // a swirl: angle and radius change together, sampled so the effect's easing shapes the whole path
+  const swirl = (a0: number, a1: number, r0: number, r1: number, s0: number, s1: number) =>
+    Array.from({ length: 13 }, (_, i) => {
+      const t = i / 12;
+      return { transform: pos(a0 + (a1 - a0) * t, r0 + (r1 - r0) * t, s0 + (s1 - s0) * t) };
+    });
+  const pop = (el: HTMLElement, delay: number, from = "scale(.5)") =>
+    el.animate([{ opacity: 0, transform: from }, { opacity: 1, transform: "none" }], { duration: 520, delay, easing: SPRING, fill: "both" });
+
   const els: HTMLElement[] = [];
-  // the pair sits at ring positions 0 and 4 of 8 when it is part of the crowd
-  const pairRing = [spot(0, 8), spot(4, 8)];
-  const pairClose = ["translate(-30px, 0)", "translate(30px, 0)"];
-  const crowdSpots = [1, 2, 3, 5, 6, 7].map((k) => spot(k, 8));
-
-  const heart = document.createElement("div");
-  heart.innerHTML = HEART;
-  heart.style.cssText = "position:absolute;left:50%;top:38%;width:44px;height:44px;margin:-22px 0 0 -22px;border-radius:50%;z-index:3;display:grid;place-items:center;background:radial-gradient(circle at 35% 28%,#ff8aa5,#ff4d75 45%,#d81f4c);box-shadow:0 0 0 3px " + ring + ",0 8px 22px -6px rgba(255,71,111,.7)";
-  veil.append(heart);
-
+  // the pair sits at ring spots 0 and 4 of 8; together they sit left and right of the heart
+  const pairArc = [[angle(0), -Math.PI], [angle(4), 0]];
   PAIR.forEach((id, k) => {
-    const el = face(id);
-    els.push(el);
-    el.animate(
-      toDating
-        ? [{ transform: `${pairRing[k]} scale(.9)`, opacity: 0 }, { transform: `${pairRing[k]} scale(1)`, opacity: 1, offset: 0.25 }, { transform: `${pairClose[k]} scale(1.15)`, opacity: 1 }]
-        : [{ transform: `${pairClose[k]} scale(1.15)`, opacity: 1 }, { transform: `${pairRing[k]} scale(1)`, opacity: 1 }],
-      { duration: toDating ? 900 : 650, delay: at, easing: "cubic-bezier(0.77, 0, 0.175, 1)", fill: "both" }
-    );
+    const { outer, inner } = face(id);
+    els.push(outer);
+    const [a0, a1] = pairArc[k];
+    if (toDating) {
+      pop(inner, AT + k * 40);
+      outer.animate(swirl(a0, a1, R, 30, 1, 1.15), { duration: 760, delay: AT + 200, easing: SWIRL, fill: "both" });
+    } else {
+      inner.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 240, delay: 60, easing: OUT, fill: "both" });
+      outer.animate(swirl(a1, a0, 30, R, 1.15, 1), { duration: 720, delay: AT + 160, easing: SWIRL, fill: "both" });
+    }
   });
-  CROWD.forEach((id, k) => {
-    const el = face(id);
-    els.push(el);
-    el.animate(
-      toDating
-        ? [{ transform: `${crowdSpots[k]} scale(.9)`, opacity: 0 }, { transform: `${crowdSpots[k]} scale(1)`, opacity: 1, offset: 0.4 }, { transform: `${crowdSpots[k]} scale(.85)`, opacity: 0 }]
-        : [{ transform: `${crowdSpots[k]} scale(.9)`, opacity: 0 }, { transform: `${crowdSpots[k]} scale(1)`, opacity: 1 }],
-      toDating
-        ? { duration: 700, delay: at + k * 30, easing: out, fill: "both" }
-        : { duration: 320, delay: at + 260 + k * 45, easing: out, fill: "both" }
-    );
+  [1, 2, 3, 5, 6, 7].forEach((spot, k) => {
+    const { outer, inner } = face(CROWD[k]);
+    els.push(outer);
+    const a = angle(spot);
+    if (toDating) {
+      pop(inner, AT + 25 + k * 25);
+      // the crowd thins: it drifts outward and lets go while the pair comes together
+      outer.animate([{ transform: pos(a, R), opacity: 1 }, { transform: pos(a, R + 70, 0.85), opacity: 0 }], { duration: 560, delay: AT + 300 + k * 20, easing: LEAVE, fill: "both" });
+    } else {
+      // new faces spring out from the pair to fill the ring
+      inner.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 220, delay: AT + 420 + k * 45, easing: OUT, fill: "both" });
+      outer.animate([{ transform: pos(a, 36, 0.6) }, { transform: pos(a, R) }], { duration: 640, delay: AT + 420 + k * 45, easing: SPRING, fill: "both" });
+    }
   });
-  heart.animate(
-    toDating
-      ? [{ transform: "scale(.6)", opacity: 0 }, { transform: "scale(1)", opacity: 1 }]
-      : [{ transform: "scale(1)", opacity: 1 }, { transform: "scale(.6)", opacity: 0 }],
-    toDating
-      ? { duration: 300, delay: at + 700, easing: out, fill: "both" }
-      : { duration: 260, delay: at, easing: out, fill: "both" }
-  );
-  return [heart, ...els];
+
+  const heart = make("display:grid;place-items:center;background:radial-gradient(circle at 35% 28%,#ff8aa5,#ff4d75 45%,#d81f4c)", 44, 3);
+  heart.inner.innerHTML = HEART;
+  heart.inner.style.boxShadow = `0 0 0 3px ${ring},0 8px 22px -6px rgba(255,71,111,.7)`;
+  if (toDating) {
+    heart.inner.animate([{ opacity: 0, transform: "scale(.3) rotate(-18deg)" }, { opacity: 1, transform: "none" }], { duration: 600, delay: AT + 860, easing: spring(0.45), fill: "both" });
+  } else {
+    heart.inner.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 240, delay: 60, easing: OUT, fill: "both" });
+    heart.outer.animate([{ opacity: 1, transform: "none" }, { opacity: 0, transform: "scale(.4)" }], { duration: 280, delay: AT + 120, easing: LEAVE, fill: "both" });
+  }
+  return [heart.outer, ...els];
 }

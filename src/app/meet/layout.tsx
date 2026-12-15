@@ -9,6 +9,7 @@ import { haptic } from "@/lib/haptics";
 import { switchWorld, growTo } from "@/lib/worldSwitch";
 import { AdStrip } from "@/components/AdStrip";
 import { TabIcon } from "@/components/TabIcon";
+import { RouteSkeleton, PendingFlag } from "@/components/RouteSkeleton";
 
 // Five slots: four destinations and the centre "create" action.
 // Plans also owns Groups; Nearby owns People, Vibes, Scout and Spotlight; Inbox owns Chats and activity.
@@ -35,6 +36,7 @@ export default function MeetLayout({ children }: { children: React.ReactNode }) 
   const [photo, setPhoto] = useState("");
   const [unread, setUnread] = useState(0);
   const [chatUnread, setChatUnread] = useState(0);
+  const [pending, setPending] = useState(false); // a tab was tapped and its screen is still on the way
 
   useEffect(() => {
     fetch("/api/me/profile").then((r) => r.json()).then((d) => d?.photo && setPhoto(d.photo)).catch(() => {});
@@ -90,7 +92,7 @@ export default function MeetLayout({ children }: { children: React.ReactNode }) 
         </div>
       </header>
 
-      <main className={`flex-1 ${showStrip ? "pb-40" : "pb-28"}`}>{children}</main>
+      <main className={`flex-1 ${showStrip ? "pb-40" : "pb-28"}`}>{pending ? <RouteSkeleton /> : children}</main>
 
       <nav data-tabbar className="[view-transition-name:tabbar] fixed inset-x-0 bottom-0 z-40 mx-auto max-w-[440px] px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2">
         {showStrip && <div className="mb-2">{<AdStrip />}</div>}
@@ -131,6 +133,7 @@ export default function MeetLayout({ children }: { children: React.ReactNode }) 
                   active ? "text-mint-deep" : "text-ink-faint"
                 }`}
               >
+                <PendingFlag onPending={setPending} />
                 {active && (
                   <motion.span
                     layoutId="meet-tab"

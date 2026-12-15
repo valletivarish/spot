@@ -43,6 +43,7 @@
   --bg-2: #1b1413;
   --surface: #221a18;
   --surface-2: #2c2220;
+  --sk-hi: #3d302d;
   --ink: #f8f1ea;
   --ink-soft: #c3b6ac;
   --ink-faint: #8d7f76;
@@ -79,7 +80,8 @@
   --bg: #eef2ee;
   --bg-2: #ffffff;
   --surface: #ffffff;
-  --surface-2: #e7ece8;
+  --surface-2: #e4eae5;
+  --sk-hi: #f7faf7;
   --ink: #13201a;
   --ink-soft: #54635b;
   --ink-faint: #616e67;
@@ -239,20 +241,22 @@ h1, h2, h3, .font-display {
   from { background-position: 150% 0; }
   to { background-position: -50% 0; }
 }
+/* a soft band of light sweeps across the placeholder, so it reads as loading, not as an empty box */
 .skeleton {
-  background: linear-gradient(90deg, var(--surface-2) 30%, var(--line-strong) 50%, var(--surface-2) 70%) 0 0 / 300% 100%;
-  animation: shimmer 1.4s linear infinite;
+  background: linear-gradient(100deg, var(--surface-2) 35%, var(--sk-hi) 50%, var(--surface-2) 65%) 0 0 / 300% 100%;
+  animation: shimmer 1.5s cubic-bezier(0.45, 0, 0.55, 1) infinite;
 }
 
 /* photos: skeleton shimmer while loading, then a short fade in (components/ImageFade.tsx) */
 img.object-cover:not([data-ld]) {
-  background: linear-gradient(90deg, var(--surface-2) 30%, var(--line-strong) 50%, var(--surface-2) 70%) 0 0 / 300% 100%;
-  animation: shimmer 1.4s linear infinite;
+  background: linear-gradient(100deg, var(--surface-2) 35%, var(--sk-hi) 50%, var(--surface-2) 65%) 0 0 / 300% 100%;
+  animation: shimmer 1.5s cubic-bezier(0.45, 0, 0.55, 1) infinite;
 }
 img[data-ld="fade"] { animation: img-in 0.35s var(--ease-out); }
 @keyframes img-in { from { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) {
   img.object-cover:not([data-ld]) { animation: none; }
+  .skeleton { animation: none; }
   img[data-ld="fade"] { animation: none; }
 }
 
