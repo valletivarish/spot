@@ -47,10 +47,13 @@ type Card = {
 
 function Tile({ src, label, className = "" }: { src: string; label: string; className?: string }) {
   return (
-    <div className={`relative overflow-hidden bg-surface ${className}`}>
+    <div className={`relative overflow-hidden rounded-[22px] bg-surface ${className}`}>
       <img src={src} alt={label} className="absolute inset-0 h-full w-full object-cover" />
       {label && (
-        <span className="absolute inset-x-1.5 bottom-1.5 truncate rounded-full bg-black/35 px-2 py-0.5 text-[11px] font-semibold text-white backdrop-blur-md">{label}</span>
+        <>
+          <div className="absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-black/70 to-transparent" />
+          <span className="absolute inset-x-3 bottom-2.5 line-clamp-2 text-[13px] font-semibold leading-tight text-white">{label}</span>
+        </>
       )}
     </div>
   );
@@ -66,6 +69,7 @@ const BTN_SPRING = { type: "spring", stiffness: 600, damping: 22 } as const;
 function Verified({ size = 20 }: { size?: number }) {
   return <BadgeCheck size={size} className="mb-1 shrink-0 text-white" fill="var(--rose)" aria-label="Verified" />;
 }
+
 
 // A full Hinge-style profile: real portrait, their own prompt answers, then cards derived from real data (no stock filler).
 function ProfileSheet({ card, onClose, onPass, onLike, likePaused }: { card: Card; onClose: () => void; onPass: () => void; onLike: () => void; likePaused?: boolean }) {
@@ -119,11 +123,9 @@ function ProfileSheet({ card, onClose, onPass, onLike, likePaused }: { card: Car
             <span className="absolute left-4 top-4 rounded-full bg-white/15 px-3 py-1.5 text-[12px] font-semibold text-white backdrop-blur-md">New here</span>
           )}
           <div className="absolute inset-x-0 bottom-0 p-5">
-            <div className="flex items-end gap-2.5">
-              <h2 className="font-display text-[44px] font-normal leading-[0.9] text-white">{card.name}</h2>
-              <span className="tnum font-display text-[32px] font-normal leading-[0.9] text-white/80">{card.age}</span>
-              {card.verified && <Verified size={22} />}
-            </div>
+            <h2 className="font-display text-[40px] font-normal leading-[0.95] text-white">
+              {card.name} <span className="tnum whitespace-nowrap text-[30px] text-white/80">{card.age}{card.verified && <span className="ml-2 inline-block align-middle"><Verified size={22} /></span>}</span>
+            </h2>
             <div className="mt-3 flex flex-wrap gap-1.5">
               <Glass><MapPin size={12} /> {card.neighborhood}</Glass>
               {card.distanceKm != null && <Glass><span className="tnum">{card.distanceKm} km</span></Glass>}
@@ -133,7 +135,7 @@ function ProfileSheet({ card, onClose, onPass, onLike, likePaused }: { card: Car
 
         {/* collage: one wide tile, a pair, or a tall tile beside a stacked pair (odd counts) */}
         {!!card.gallery?.length && (
-          <div className="grid auto-rows-[8.5rem] grid-cols-2 gap-1 overflow-hidden rounded-[24px]">
+          <div className="grid auto-rows-[11.5rem] grid-cols-2 gap-2">
             {card.gallery.map((t, k, all) => (
               <Tile
                 key={t.src}
