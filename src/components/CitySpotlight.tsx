@@ -11,11 +11,12 @@ type Ad = { id: string; headline: string; body: string; ctaLabel: string; ctaHre
 // Famous, genuinely built-up Hyderabad places so the 3D skyline reads at each stop.
 // Per-stop bearing gives the camera a fresh angle on every fly.
 const LANDMARKS = [
-  { name: "Hi-Tech City", lng: 78.3772, lat: 17.4435, bearing: -24 },
-  { name: "Tank Bund", lng: 78.4738, lat: 17.4239, bearing: 22 },
+  { name: "Hi-Tech City", lng: 78.3815, lat: 17.4475, bearing: -24 },
+  // on the east shore road, looking east over the city with Hussain Sagar behind the camera
+  { name: "Tank Bund", lng: 78.4796, lat: 17.4154, bearing: 68 },
   { name: "Charminar", lng: 78.4747, lat: 17.3616, bearing: -14 },
   { name: "Banjara Hills", lng: 78.436, lat: 17.415, bearing: 30 },
-  { name: "Gachibowli", lng: 78.3489, lat: 17.44, bearing: -32 },
+  { name: "Secunderabad", lng: 78.4983, lat: 17.4399, bearing: -32 },
   { name: "Jubilee Hills", lng: 78.409, lat: 17.431, bearing: 14 },
 ];
 
