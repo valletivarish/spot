@@ -5,7 +5,7 @@ import { motion, useReducedMotion } from "framer-motion";
 import { Loader2, BadgeCheck, MapPin, Check, Pencil, Plus, X } from "lucide-react";
 import { Skeleton } from "@/components/Skeleton";
 import { haptic } from "@/lib/haptics";
-import { DATING_PROMPTS, MAX_PROMPTS } from "@/lib/dating";
+import { PROMPT_GROUPS, MAX_PROMPTS } from "@/lib/dating";
 import type { DatingPrompt } from "@/lib/types";
 
 type Profile = {
@@ -36,7 +36,8 @@ export default function DatingProfile() {
   const [opener, setOpener] = useState("");
   const [savedOpener, setSavedOpener] = useState("");
   // the prompt being written: index into prompts, or -1 for a new one
-  const [draft, setDraft] = useState<{ idx: number; q: string; a: string } | null>(null);
+  const [draft, setDraft] = useState<{ idx: number; q: string; a: string; own?: boolean } | null>(null);
+  const [group, setGroup] = useState(0);
 
   useEffect(() => {
     fetch("/api/dating/profile")
@@ -64,7 +65,7 @@ export default function DatingProfile() {
   }
 
   function commitDraft() {
-    if (!draft || !draft.a.trim()) return;
+    if (!draft || !draft.a.trim() || draft.q.trim().length < 3) return;
     const next = [...prompts];
     if (draft.idx < 0) next.push({ q: draft.q, a: draft.a });
     else next[draft.idx] = { q: draft.q, a: draft.a };
@@ -220,34 +221,66 @@ export default function DatingProfile() {
             {draft ? (
               <div className="pop-in rounded-2xl border border-rose/40 bg-bg-2 p-4">
                 {draft.idx < 0 && (
-                  <div className="no-bar -mx-4 mb-3 flex gap-2 overflow-x-auto px-4">
-                    {DATING_PROMPTS.filter((q) => !prompts.some((x) => x.q === q)).map((q) => (
-                      <button
-                        key={q}
-                        onClick={() => setDraft({ ...draft, q })}
-                        aria-pressed={draft.q === q}
-                        className={`press shrink-0 rounded-full border px-3 py-1.5 text-[13px] font-medium transition-colors ${
-                          draft.q === q ? "border-transparent bg-rose text-white" : "border-line-strong text-ink-soft"
-                        }`}
-                      >
-                        {q}
-                      </button>
-                    ))}
-                  </div>
+                  <>
+                    <div className="no-bar -mx-4 mb-2 flex gap-4 overflow-x-auto px-4" role="tablist" aria-label="Prompt categories">
+                      {[...PROMPT_GROUPS.map((g) => g.label), "Write your own"].map((label, gi) => (
+                        <button
+                          key={label}
+                          role="tab"
+                          aria-selected={group === gi}
+                          onClick={() => {
+                            setGroup(gi);
+                            if (gi === PROMPT_GROUPS.length) setDraft({ ...draft, q: "", own: true });
+                            else setDraft({ ...draft, q: PROMPT_GROUPS[gi].prompts.find((q) => !prompts.some((x) => x.q === q)) ?? "", own: false });
+                          }}
+                          className={`shrink-0 border-b-2 pb-1.5 text-[13px] font-semibold transition-colors ${group === gi ? "border-rose text-ink" : "border-transparent text-ink-faint"}`}
+                        >
+                          {label}
+                        </button>
+                      ))}
+                    </div>
+                    {!draft.own && (
+                      <div className="no-bar -mx-4 mb-3 flex gap-2 overflow-x-auto px-4">
+                        {PROMPT_GROUPS[group].prompts.filter((q) => !prompts.some((x) => x.q === q)).map((q) => (
+                          <button
+                            key={q}
+                            onClick={() => setDraft({ ...draft, q })}
+                            aria-pressed={draft.q === q}
+                            className={`press shrink-0 rounded-full border px-3 py-1.5 text-[13px] font-medium transition-colors ${
+                              draft.q === q ? "border-transparent bg-rose text-white" : "border-line-strong text-ink-soft"
+                            }`}
+                          >
+                            {q}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </>
                 )}
-                <p className="text-[13px] font-semibold text-ink-soft">{draft.q}</p>
+                {draft.own ? (
+                  <input
+                    value={draft.q}
+                    onChange={(e) => setDraft({ ...draft, q: e.target.value })}
+                    maxLength={80}
+                    aria-label="Your question"
+                    placeholder="Your question, like: The song I'd play on a road trip"
+                    className="w-full rounded-xl border border-line-strong bg-bg px-3 py-2.5 text-[13px] font-semibold text-ink-soft outline-none placeholder:font-normal placeholder:text-ink-faint focus:border-rose"
+                  />
+                ) : (
+                  <p className="text-[13px] font-semibold text-ink-soft">{draft.q}</p>
+                )}
                 <textarea
                   autoFocus
                   value={draft.a}
                   onChange={(e) => setDraft({ ...draft, a: e.target.value })}
                   rows={2}
                   maxLength={120}
-                  aria-label={draft.q}
-                  placeholder="Be specific. Irani chai at 11pm beats long walks."
+                  aria-label={draft.q || "Your answer"}
+                  placeholder="Be specific. Small real details beat big general ones."
                   className="mt-2 w-full resize-none rounded-xl border border-line-strong bg-bg px-3 py-2.5 text-[15px] text-ink outline-none placeholder:text-ink-faint focus:border-rose"
                 />
                 <div className="mt-2 flex items-center gap-2">
-                  <button onClick={commitDraft} disabled={!draft.a.trim()} className="press inline-flex items-center gap-1.5 rounded-full bg-rose px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">
+                  <button onClick={commitDraft} disabled={!draft.a.trim() || draft.q.trim().length < 3} className="press inline-flex items-center gap-1.5 rounded-full bg-rose px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">
                     <Check size={15} /> Save
                   </button>
                   <button onClick={() => setDraft(null)} className="press rounded-full px-3 py-2 text-sm font-semibold text-ink-soft">Cancel</button>
@@ -258,8 +291,8 @@ export default function DatingProfile() {
               prompts.length < MAX_PROMPTS && (
                 <button
                   onClick={() => {
-                    const q = DATING_PROMPTS.find((x) => !prompts.some((pr) => pr.q === x))!;
-                    setDraft({ idx: -1, q, a: "" });
+                    setGroup(0);
+                    setDraft({ idx: -1, q: PROMPT_GROUPS[0].prompts.find((x) => !prompts.some((pr) => pr.q === x)) ?? "", a: "" });
                   }}
                   className="press flex w-full items-center justify-center gap-1.5 rounded-2xl border border-dashed border-line-strong py-3.5 text-sm font-semibold text-rose"
                 >

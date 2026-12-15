@@ -2,17 +2,17 @@ import type { Db } from "mongodb";
 import type { DatingPrompt } from "./types";
 import { hashString } from "./utils";
 
-// Prompts people can answer on their Dating card. Kept short and local on purpose.
-export const DATING_PROMPTS = [
-  "The fastest way to my heart is",
-  "Best chai in the city is at",
-  "A perfect Sunday looks like",
-  "I'll know it's going well if",
-  "Ask me about",
-  "My most controversial food opinion",
-  "We'll get along if you",
-  "Green flag I look for",
-] as const;
+// Prompt library, grouped like Hinge's so everyone finds something that fits them.
+// People can also write their own question (cleanPrompts accepts any short q).
+export const PROMPT_GROUPS: readonly { label: string; prompts: readonly string[] }[] = [
+  { label: "About me", prompts: ["My simple pleasures", "I geek out on", "A life goal of mine", "My most irrational fear", "The way to win me over is", "I'm weirdly attracted to", "Typical Sunday", "I recently discovered that"] },
+  { label: "Let's chat about", prompts: ["Ask me about", "Teach me something about", "Change my mind about", "Let's debate this topic", "The one thing you should know about me is", "Two truths and a lie"] },
+  { label: "Date vibes", prompts: ["Together, we could", "My ideal first date", "I'll know it's going well if", "Let's make sure we're on the same page about", "I'll pick the place if you", "The fastest way to my heart is"] },
+  { label: "Getting personal", prompts: ["Green flag I look for", "We'll get along if you", "I won't shut up about", "My love language is", "Something I'll never get tired of", "I'm looking for"] },
+  { label: "Around town", prompts: ["My favourite spot in the city", "Best chai in the city is at", "Best late-night food near me", "A perfect Sunday looks like", "My go-to weekend plan", "Underrated place you should try"] },
+  { label: "Hot takes", prompts: ["My most controversial food opinion", "Unpopular opinion", "I'll fall for you if", "Biggest risk I've taken", "Dating me is like"] },
+];
+export const DATING_PROMPTS: readonly string[] = PROMPT_GROUPS.flatMap((g) => g.prompts);
 
 export const MAX_PROMPTS = 3;
 export const YOUR_TURN_LIMIT = 5;
@@ -67,9 +67,9 @@ export function cleanPrompts(input: unknown): DatingPrompt[] {
   const seen = new Set<string>();
   const out: DatingPrompt[] = [];
   for (const p of input) {
-    const q = String(p?.q ?? "");
+    const q = String(p?.q ?? "").trim().replace(/\s+/g, " ").slice(0, 80);
     const a = String(p?.a ?? "").trim().slice(0, 120);
-    if (!a || seen.has(q) || !(DATING_PROMPTS as readonly string[]).includes(q)) continue;
+    if (!a || q.length < 3 || seen.has(q)) continue; // library or their own question
     seen.add(q);
     out.push({ q, a });
     if (out.length === MAX_PROMPTS) break;

@@ -6,6 +6,7 @@ import { notify } from "@/lib/notify";
 import { DEFAULT_CATEGORIES } from "@/lib/config";
 import { seekingOf, wants, ageRangeOf } from "@/lib/utils";
 import { portraitFor } from "@/lib/photos";
+import { coverFor, ACTIVITY_COVERS } from "@/lib/covers";
 import { YOUR_TURN_LIMIT, yourTurnFor, hiddenFor, datingAgeOf } from "@/lib/dating";
 
 const CAT_LABEL: Record<string, string> = Object.fromEntries(
@@ -81,7 +82,8 @@ export async function GET() {
       const seed: string = u.avatarSeed ?? String(u._id);
       const age = datingAgeOf(u)!; // eligibleAll guarantees a real (or seed) age of 18+
       const dist = haversineKm(myLoc, u.location as { lat: number; lng: number } | undefined);
-      const interests: string[] = (u.interests ?? []).slice(0, 4).map(pretty);
+      const interestIds: string[] = (u.interests ?? []).slice(0, 4);
+      const interests: string[] = interestIds.map(pretty);
       const away = myCity && u.city && u.city !== myCity ? (u.city as string) : "";
       return {
         id: String(u._id),
@@ -94,6 +96,8 @@ export async function GET() {
         bio: (u.datingBio as string) || (u.bio as string) || "",
         prompts: (u.datingPrompts as { q: string; a: string }[] | undefined) ?? [],
         photo: portraitFor(seed, u.gender as string),
+        // collage filler: covers for what they're into, after their own post photos (added below)
+        interestPics: interestIds.filter((i) => ACTIVITY_COVERS.has(i)).map((i) => ({ src: coverFor(i, seed, 600), label: pretty(i) })),
         verified: Boolean(u.verification && u.verification !== "none"),
         isNew: u.createdAt ? Date.now() - new Date(u.createdAt as string | Date).getTime() < 21 * 864e5 : false,
       };
@@ -103,9 +107,29 @@ export async function GET() {
     .sort((a, b) => Number(Boolean(a.away)) - Number(Boolean(b.away)) || (a.distanceKm ?? 1e9) - (b.distanceKm ?? 1e9))
     .slice(0, 40);
 
+  // Their own recent posts: photos lead the collage, the newest post is their vibe right now.
+  const recent = await d
+    .collection("posts")
+    .find({ authorId: { $in: cards.map((c) => c.id) }, createdAt: { $gte: new Date(Date.now() - 30 * 864e5) } }, { projection: { image: 0 } })
+    .sort({ createdAt: -1 })
+    .limit(400)
+    .toArray();
+  const deck = cards.map(({ interestPics, ...c }) => {
+    const mine = recent.filter((p) => p.authorId === c.id);
+    const postPics = mine
+      .map((p) => ({ src: p.hasImage ? `/api/meet/posts/${p._id}/image` : ((p.photo as string | undefined) ?? ""), label: (p.text as string | undefined) ?? "" }))
+      .filter((p) => p.src);
+    const latest = mine.find((p) => p.text);
+    return {
+      ...c,
+      gallery: [...postPics, ...interestPics].slice(0, 5),
+      vibe: latest ? { text: latest.text as string, at: new Date(latest.createdAt as Date).toISOString(), place: (latest.neighborhood as string) ?? "" } : null,
+    };
+  });
+
   const matchedWith = new Set(myMatches.flatMap((m) => (m.pair as string[]).map(String)));
   const likesOut = myLikes.filter((l) => !matchedWith.has(String(l.toId)) && !hidden.has(String(l.toId))).length;
-  return NextResponse.json({ cards, likesOut, yourTurn: await yourTurnFor(d, myId, hidden) });
+  return NextResponse.json({ cards: deck, likesOut, yourTurn: await yourTurnFor(d, myId, hidden) });
 }
 
 export async function POST(req: Request) {

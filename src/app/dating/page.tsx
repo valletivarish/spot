@@ -20,7 +20,9 @@ import { LikeBurst } from "@/components/LikeBurst";
 import { Reaction, type ReactionKind } from "@/components/Reaction";
 import { DatingFilters, type Filters } from "@/components/DatingFilters";
 import { haptic } from "@/lib/haptics";
+import { sfx } from "@/lib/sound";
 import { YOUR_TURN_LIMIT } from "@/lib/dating";
+import { relativeTime } from "@/lib/utils";
 import type { DatingPrompt } from "@/lib/types";
 import { MatchOverlay } from "./MatchOverlay";
 
@@ -36,8 +38,23 @@ type Card = {
   verified: boolean;
   isNew?: boolean;
   prompts?: DatingPrompt[];
+  // their own post photos first, then covers for what they're into
+  gallery?: { src: string; label: string }[];
+  // their newest post: what they're up to right now
+  vibe?: { text: string; at: string; place: string } | null;
   ad?: FeedAd;
 };
+
+function Tile({ src, label, className = "" }: { src: string; label: string; className?: string }) {
+  return (
+    <div className={`relative overflow-hidden bg-surface ${className}`}>
+      <img src={src} alt={label} className="absolute inset-0 h-full w-full object-cover" />
+      {label && (
+        <span className="absolute inset-x-1.5 bottom-1.5 truncate rounded-full bg-black/35 px-2 py-0.5 text-[11px] font-semibold text-white backdrop-blur-md">{label}</span>
+      )}
+    </div>
+  );
+}
 
 type Exit = "like" | "pass" | "super";
 
@@ -113,6 +130,30 @@ function ProfileSheet({ card, onClose, onPass, onLike, likePaused }: { card: Car
             </div>
           </div>
         </div>
+
+        {/* collage: one wide tile, a pair, or a tall tile beside a stacked pair (odd counts) */}
+        {!!card.gallery?.length && (
+          <div className="grid auto-rows-[8.5rem] grid-cols-2 gap-1 overflow-hidden rounded-[24px]">
+            {card.gallery.map((t, k, all) => (
+              <Tile
+                key={t.src}
+                {...t}
+                className={all.length === 1 ? "col-span-2 row-span-2" : k === 0 && all.length % 2 === 1 ? "row-span-2" : ""}
+              />
+            ))}
+          </div>
+        )}
+
+        {card.vibe && (
+          <div className="rounded-[24px] border border-rose/25 bg-rose-soft p-5">
+            <p className="flex items-center gap-2 text-[13px] font-semibold text-rose">
+              <span className="relative flex size-2"><span className="absolute inset-0 animate-ping rounded-full bg-rose/60 motion-reduce:hidden" /><span className="relative size-2 rounded-full bg-rose" /></span>
+              Right now
+            </p>
+            <p className="mt-1.5 font-display text-[20px] leading-snug text-ink">{card.vibe.text}</p>
+            <p className="mt-2 text-[12px] text-ink-faint">{relativeTime(card.vibe.at)}{card.vibe.place ? ` · ${card.vibe.place}` : ""}</p>
+          </div>
+        )}
 
         {card.prompts?.map((p) => (
           <div key={p.q} className="rounded-[24px] border border-white/[0.08] bg-white/[0.04] p-5">
@@ -465,7 +506,10 @@ export default function DatingDiscover() {
       busy.current = true;
       setFlying(true);
       const isSuper = action === "super";
-      haptic(isSuper ? "heavy" : "tap", card.ad ? "tap" : isSuper ? "super" : action === "like" ? "like" : "nope");
+      const sound = card.ad ? "tap" : isSuper ? "super" : action === "like" ? "like" : "nope";
+      // a button plays the swipe first, so its sound waits for the stamp to land; the touch is felt now
+      const delaySound = fromButton && !reduce;
+      haptic(isSuper ? "heavy" : "tap", delaySound ? null : sound);
       // from a button the reaction plays over the card as it leans; after a drag the card is already
       // gone, so the burst goes off on the button instead of on the face of the next person
       if (!card.ad && !reduce) {
@@ -493,9 +537,11 @@ export default function DatingDiscover() {
           const lean = { duration: 0.26, ease: [0.22, 1, 0.36, 1] } as const;
           if (isSuper) {
             await animate(y, 18, { duration: 0.1, ease: "easeOut" }); // crouch
+            sfx(sound); // in step with the rise and the reaction pop
             await animate(y, -190, lean); // rise, glow and stamp
           } else {
             await animate(x, -dir * 14, { duration: 0.09, ease: "easeOut" }); // wind-up
+            sfx(sound); // in step with the lean and the reaction pop
             await Promise.all([animate(x, dir * 135, lean), animate(y, dir > 0 ? -12 : 14, lean)]);
           }
           await new Promise((r) => setTimeout(r, 110)); // let the stamp land

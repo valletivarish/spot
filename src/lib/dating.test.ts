@@ -16,18 +16,19 @@ describe("countYourTurn", () => {
 });
 
 describe("cleanPrompts", () => {
-  it("keeps known, unique, answered prompts, max three", () => {
+  it("keeps unique, answered prompts (library or own), max three", () => {
     const [a, b, c, d] = DATING_PROMPTS;
     const out = cleanPrompts([
       { q: a, a: " one " },
       { q: a, a: "dupe" },
-      { q: "made up", a: "x" },
+      { q: "  My own   question ", a: "mine" },
+      { q: "no", a: "too short q" },
       { q: b, a: "" },
       { q: c, a: "three" },
       { q: d, a: "four" },
       { q: DATING_PROMPTS[4], a: "five" },
     ]);
-    expect(out).toEqual([{ q: a, a: "one" }, { q: c, a: "three" }, { q: d, a: "four" }]);
+    expect(out).toEqual([{ q: a, a: "one" }, { q: "My own question", a: "mine" }, { q: c, a: "three" }]);
   });
 });
 
