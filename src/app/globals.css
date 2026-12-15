@@ -244,6 +244,18 @@ h1, h2, h3, .font-display {
   animation: shimmer 1.4s linear infinite;
 }
 
+/* photos: skeleton shimmer while loading, then a short fade in (components/ImageFade.tsx) */
+img.object-cover:not([data-ld]) {
+  background: linear-gradient(90deg, var(--surface-2) 30%, var(--line-strong) 50%, var(--surface-2) 70%) 0 0 / 300% 100%;
+  animation: shimmer 1.4s linear infinite;
+}
+img[data-ld="fade"] { animation: img-in 0.35s var(--ease-out); }
+@keyframes img-in { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  img.object-cover:not([data-ld]) { animation: none; }
+  img[data-ld="fade"] { animation: none; }
+}
+
 /* gentle lift for tappable cards on pointer devices */
 @media (hover: hover) and (pointer: fine) {
   .lift {

@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Fraunces, Instrument_Sans } from "next/font/google";
 import "./globals.css";
 import { NavDirection } from "@/components/NavDirection";
+import { ImageFade } from "@/components/ImageFade";
 
 const display = Fraunces({
   subsets: ["latin"],
@@ -39,6 +40,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
           {children}
         </div>
         <NavDirection />
+        <ImageFade />
       </body>
     </html>
   );
