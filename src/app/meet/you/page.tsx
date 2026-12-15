@@ -128,7 +128,9 @@ export default function You() {
       <section className="mt-7">
         <div className="flex items-end justify-between px-1">
           <h2 className="font-display text-[22px] font-semibold text-ink">Posts</h2>
-          {posts.length > 0 && <span className="tnum text-[13px] text-ink-faint">{posts.length}</span>}
+          <Link href="/meet/you/memories" className="press flex items-center gap-0.5 text-[13px] font-semibold text-mint-deep">
+            Memories <ChevronRight size={15} />
+          </Link>
         </div>
         {posts.length === 0 ? (
           <div className="mt-3 flex flex-col items-center rounded-3xl border border-line bg-surface px-6 py-8 text-center">

@@ -46,7 +46,7 @@ export async function GET() {
     posts: postDocs.map((p) => ({
       id: String(p._id),
       text: (p.text as string) ?? "",
-      image: (p.image as string) ?? null,
+      image: p.hasImage ? `/api/meet/posts/${p._id}/image` : ((p.photo as string) ?? null),
       likeCount: ((p.likes as string[]) ?? []).length,
       ago: ago(p.createdAt as Date),
     })),
