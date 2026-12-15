@@ -1,10 +1,10 @@
 import { hashString } from "./utils";
 
-// Activity covers are AI-generated (public/img/covers). Business and street photos are curated Unsplash
+// Activity covers are real Unsplash photos (Unsplash license), cropped and colour-graded into public/img/covers. Business and street photos are curated Unsplash
 // photos (Unsplash license) of places and food; swap for uploaded photos in production.
 // Values are Unsplash image ids: https://images.unsplash.com/photo-<id>
 
-/** Activity categories (src/config/categories.json) with two AI-generated covers, public/img/covers/<id>.jpg and <id>-1.jpg. */
+/** Activity categories (src/config/categories.json) with two graded photo covers, public/img/covers/<id>.jpg and <id>-1.jpg. */
 export const ACTIVITY_COVERS: ReadonlySet<string> = new Set(["box-cricket", "football", "badminton", "pickleball", "tennis", "basketball", "running", "cycling", "gym", "yoga", "swimming", "gaming", "board-games", "esports", "study", "book-club", "cafe", "networking", "music-jam", "hiking", "photography-walk", "weekend-plan", "trip", "movie"]);
 
 /** Business category id (BUSINESS_CATEGORIES in src/lib/marketing.ts, plus grocery/delivery) -> photos. */
