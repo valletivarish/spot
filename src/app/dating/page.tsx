@@ -190,12 +190,12 @@ function ProfileSheet({ card, onClose, onPass, onLike, likePaused }: { card: Car
         </div>
       </div>
 
-      <div className="fixed inset-x-0 bottom-0 mx-auto flex max-w-[440px] items-center gap-2 bg-gradient-to-t from-bg via-bg/90 to-transparent px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-8">
-        <motion.button whileTap={{ scale: 0.92 }} transition={BTN_SPRING} onClick={onPass} className="grid h-14 flex-1 place-items-center rounded-full border border-white/10 bg-white/10 text-white backdrop-blur" aria-label="Pass">
-          <X size={26} strokeWidth={2.4} />
+      <div className="fixed inset-x-0 bottom-0 mx-auto flex max-w-[440px] items-center justify-center gap-5 bg-gradient-to-t from-bg via-bg/90 to-transparent px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-8">
+        <motion.button whileTap={{ scale: 0.9 }} transition={BTN_SPRING} onClick={onPass} className="btn-orb grid size-16 place-items-center rounded-full text-white" aria-label="Pass">
+          <X size={28} strokeWidth={2.6} />
         </motion.button>
-        <motion.button whileTap={likePaused ? undefined : { scale: 0.92 }} transition={BTN_SPRING} onClick={onLike} aria-disabled={likePaused || undefined} className={`grid h-14 flex-[1.4] place-items-center rounded-full bg-gradient-to-r from-[#ff6a8b] to-rose-deep text-white ${likePaused ? "opacity-35" : ""}`} style={{ boxShadow: likePaused ? undefined : "var(--shadow-rose)" }} aria-label={likePaused ? "Like, paused until you reply to your matches" : "Like"}>
-          <Heart size={26} fill="currentColor" />
+        <motion.button whileTap={likePaused ? undefined : { scale: 0.9 }} transition={BTN_SPRING} onClick={onLike} aria-disabled={likePaused || undefined} className={`btn-like grid size-16 place-items-center rounded-full text-white ${likePaused ? "opacity-35" : ""}`} aria-label={likePaused ? "Like, paused until you reply to your matches" : "Like"}>
+          <Heart size={28} fill="currentColor" strokeWidth={0} />
         </motion.button>
       </div>
     </motion.div>
@@ -854,7 +854,7 @@ export default function DatingDiscover() {
       </div>
 
       {!done && (
-        <div className="relative mx-auto flex w-full max-w-[400px] shrink-0 items-center gap-2 py-4 [@media(max-height:700px)]:py-3">
+        <div className="relative mx-auto flex w-full max-w-[400px] shrink-0 items-center justify-center gap-4 py-4 [@media(max-height:700px)]:py-3">
           <AnimatePresence>
             {pausedHint && (
               <motion.p
@@ -874,20 +874,20 @@ export default function DatingDiscover() {
             disabled={i === 0}
             whileTap={i === 0 ? undefined : { scale: 0.86, rotate: -40 }}
             transition={BTN_SPRING}
-            className="grid size-12 shrink-0 place-items-center rounded-full border border-white/10 bg-white/[0.06] text-ember transition-opacity disabled:opacity-30"
+            className="btn-orb grid size-11 shrink-0 place-items-center rounded-full text-ink-soft transition-opacity disabled:opacity-30"
             aria-label="Rewind"
           >
-            <RotateCcw size={19} />
+            <RotateCcw size={18} strokeWidth={2.2} />
           </motion.button>
-          <motion.div style={{ scale: passGrow }} className="flex-1">
+          <motion.div style={{ scale: passGrow }}>
             <motion.button
               onClick={() => fling(top, "pass", 0, true)}
-              whileTap={{ scale: 0.92 }}
+              whileTap={{ scale: 0.9 }}
               transition={BTN_SPRING}
-              className="grid h-14 w-full place-items-center rounded-full border border-white/10 bg-white/10 text-white backdrop-blur"
+              className="btn-orb grid size-16 place-items-center rounded-full text-white"
               aria-label="Pass"
             >
-              <X size={26} strokeWidth={2.4} />
+              <X size={28} strokeWidth={2.6} />
             </motion.button>
           </motion.div>
           <motion.button
@@ -895,24 +895,22 @@ export default function DatingDiscover() {
             aria-disabled={likePaused || undefined}
             whileTap={likePaused ? undefined : { scale: 0.86 }}
             transition={BTN_SPRING}
-            className={`relative grid size-14 shrink-0 place-items-center rounded-full bg-ember text-bg transition-opacity ${likePaused ? "opacity-35" : ""}`}
-            style={{ boxShadow: "0 12px 30px -10px rgba(255,178,122,0.6)" }}
+            className={`btn-orb relative grid size-12 shrink-0 place-items-center rounded-full text-ember transition-opacity ${likePaused ? "opacity-35" : ""}`}
             aria-label={likePaused ? "Super like, paused until you reply to your matches" : "Super like"}
           >
-            <Star size={22} fill="currentColor" />
+            <Star size={21} fill="currentColor" strokeWidth={0} />
             {burst?.kind === "super" && !reduce && <LikeBurst key={burst.k} color="var(--ember)" />}
           </motion.button>
-          <motion.div style={{ scale: likeGrow }} className="flex-[1.4]">
+          <motion.div style={{ scale: likeGrow }}>
             <motion.button
               onClick={() => tapLike(top, "like")}
               aria-disabled={likePaused || undefined}
-              whileTap={likePaused ? undefined : { scale: 0.92 }}
+              whileTap={likePaused ? undefined : { scale: 0.9 }}
               transition={BTN_SPRING}
-              className={`relative grid h-14 w-full place-items-center rounded-full bg-gradient-to-r from-[#ff6a8b] to-rose-deep text-white transition-opacity ${likePaused ? "opacity-35" : ""}`}
-              style={{ boxShadow: likePaused ? undefined : "var(--shadow-rose)" }}
+              className={`btn-like relative grid size-16 place-items-center rounded-full text-white transition-opacity ${likePaused ? "opacity-35" : ""}`}
               aria-label={likePaused ? "Like, paused until you reply to your matches" : "Like"}
             >
-              <Heart size={26} fill="currentColor" />
+              <Heart size={28} fill="currentColor" strokeWidth={0} />
               {burst?.kind === "like" && !reduce && <LikeBurst key={burst.k} color="#fff" />}
             </motion.button>
           </motion.div>
