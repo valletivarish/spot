@@ -111,7 +111,9 @@ function Inbox() {
           ? `${waiting} waiting on your reply`
           : convos.length
             ? `${convos.length} ${convos.length === 1 ? "conversation" : "conversations"}, all caught up`
-            : "Nobody yet"
+            : planChats.length
+              ? `${planChats.length} plan ${planChats.length === 1 ? "chat" : "chats"}`
+              : "Nobody yet"
       : notes === null
         ? " "
         : unread

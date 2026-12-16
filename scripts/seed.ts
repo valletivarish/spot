@@ -239,7 +239,8 @@ async function main() {
   // Plan chats: a few plans already have people sorting out the details.
   const CHAT_LINES = ["Where exactly do we meet?", "Main gate, I'll be in a blue tee.", "Running 5 min late, start without me!", "Anyone coming from Kondapur? Can share an auto.", "Bringing an extra racket if someone needs one.", "See you all there."];
   const planMessages: Record<string, unknown>[] = [];
-  for (const a of sample(allActivities, 6)) {
+  // (not the hike: its host keeps that chat to announcements, below)
+  for (const a of sample(allActivities.filter((x) => x.category !== "hiking"), 6)) {
     const going = (a.rsvps as { userId: string }[]).map((r) => r.userId);
     CHAT_LINES.slice(0, 2 + rand(4)).forEach((text, k) =>
       planMessages.push({ planId: String(a._id), fromId: pick(going), text, createdAt: ago(240 - k * 30) }),
