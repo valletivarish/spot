@@ -82,7 +82,8 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
     durationMins: a.durationMins ?? 60,
     skillLevel: a.skillLevel ?? "all levels",
     womenOnly: Boolean(a.womenOnly),
-    recurring: a.recurrence && a.recurrence !== "once",
+    // one-off plans are saved as "once" by the app and "none" by older data
+        recurring: typeof a.recurrence === "string" && !["once", "none"].includes(a.recurrence),
     capacity,
     going: goingIds.length,
     spotsLeft: Math.max(0, capacity - goingIds.length),

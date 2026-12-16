@@ -71,6 +71,7 @@ const CITY_DEFS = [
       { name: "Nimrah Cafe, Charminar", type: "cafe", nb: "Charminar" },
       { name: "Hash Gaming, Hitech City", type: "gaming", nb: "Hitech City" },
       { name: "T-Hub, Raidurg", type: "cowork", nb: "Hitech City" },
+      { name: "Lingampally Station (bus pickup)", type: "meetpoint", nb: "Kukatpally" },
     ],
   },
 ];
@@ -86,22 +87,23 @@ const CAT_DEF: Record<string, { cap: number; dur: number }> = {
   networking: { cap: 20, dur: 120 }, "music-jam": { cap: 6, dur: 120 }, hiking: { cap: 15, dur: 300 }, "photography-walk": { cap: 10, dur: 120 }, "weekend-plan": { cap: 8, dur: 180 },
 };
 
-const ACT_TEMPLATES: { title: string; cat: string; vt: string; day: number; hour: number; women?: boolean; rec?: string }[] = [
+// vn pins a plan to one venue when the title names the place.
+const ACT_TEMPLATES: { title: string; cat: string; vt: string; vn?: string; day: number; hour: number; women?: boolean; rec?: string }[] = [
   { title: "Sunday Box Cricket", cat: "box-cricket", vt: "turf", day: nextDow(0), hour: 7, rec: "weekly" },
   { title: "Saturday 7s Football", cat: "football", vt: "turf", day: nextDow(6), hour: 17 },
   { title: "Evening Badminton Doubles", cat: "badminton", vt: "court", day: 1, hour: 19, rec: "weekly" },
   { title: "Women's Badminton Social", cat: "badminton", vt: "court", day: 2, hour: 18, women: true },
-  { title: "Durgam Cheruvu Sunrise Run", cat: "running", vt: "park", day: nextDow(0), hour: 6, rec: "weekly" },
-  { title: "KBR Park Tempo Run", cat: "running", vt: "park", day: 3, hour: 6 },
-  { title: "Necklace Road Night Ride", cat: "cycling", vt: "park", day: nextDow(6), hour: 21 },
+  { title: "Durgam Cheruvu Sunrise Run", cat: "running", vt: "park", vn: "Durgam Cheruvu Lake", day: nextDow(0), hour: 6, rec: "weekly" },
+  { title: "KBR Park Tempo Run", cat: "running", vt: "park", vn: "KBR National Park", day: 3, hour: 6 },
+  { title: "Necklace Road Night Ride", cat: "cycling", vt: "park", vn: "Necklace Road, Hussain Sagar", day: nextDow(6), hour: 21 },
   { title: "Leg Day Buddies", cat: "gym", vt: "gym", day: 1, hour: 7 },
   { title: "Pickleball Open Play", cat: "pickleball", vt: "court", day: 2, hour: 20 },
   { title: "Valorant LAN Night", cat: "esports", vt: "gaming", day: nextDow(5), hour: 19 },
   { title: "Catan & Irani Chai Night", cat: "board-games", vt: "cafe", day: nextDow(6), hour: 18, rec: "weekly" },
-  { title: "Old City Photo Walk: Charminar to Laad Bazaar", cat: "photography-walk", vt: "cafe", day: nextDow(0), hour: 7 },
+  { title: "Old City Photo Walk: Charminar to Laad Bazaar", cat: "photography-walk", vt: "cafe", vn: "Nimrah Cafe, Charminar", day: nextDow(0), hour: 7 },
   { title: "Coffee & Co-working", cat: "cafe", vt: "cafe", day: 0, hour: 10 },
-  { title: "Hitech City Founders Meetup", cat: "networking", vt: "cowork", day: nextDow(4), hour: 18 },
-  { title: "Ananthagiri Hills Day Trek", cat: "hiking", vt: "park", day: nextDow(6), hour: 5 },
+  { title: "Hitech City Founders Meetup", cat: "networking", vt: "cowork", vn: "T-Hub, Raidurg", day: nextDow(4), hour: 18 },
+  { title: "Ananthagiri Hills Day Trek", cat: "hiking", vt: "park", vn: "Lingampally Station (bus pickup)", day: nextDow(6), hour: 5 },
   { title: "Telugu & English Book Club", cat: "book-club", vt: "cafe", day: 4, hour: 19 },
 ];
 const GROUP_TEMPLATES = [
@@ -185,7 +187,7 @@ async function main() {
     const free = (u: { _id: ObjectId }, s0: number, e0: number) => !(busy.get(String(u._id)) ?? []).some(([s1, e1]) => s0 < e1 && s1 < e0);
     const activities = ACT_TEMPLATES.map((s) => {
       const def = CAT_DEF[s.cat] ?? { cap: 8, dur: 90 };
-      const venue = pick(venueByType(s.vt).length ? venueByType(s.vt) : venues);
+      const venue = venues.find((v) => v.name === s.vn) ?? pick(venueByType(s.vt).length ? venueByType(s.vt) : venues);
       const organizer = pick(cityUsers);
       const goingCount = Math.min(def.cap, Math.max(2, Math.round(def.cap * (0.45 + Math.random() * 0.6))));
       const s0 = +at(s.day, s.hour);
@@ -196,7 +198,7 @@ async function main() {
         _id: new ObjectId(), title: s.title, description: pick(["All welcome, friendly and on time.", "Regular crew + new faces. Come say hi!", "We split teams fairly. Bring your energy.", "Beginners encouraged. We'll show you the ropes."]),
         category: s.cat, organizerId: organizer._id, venueId: venue._id, venueName: venue.name, neighborhood: venue.neighborhood, city: cd.city, location: venue.location,
         startAt: at(s.day, s.hour), durationMins: def.dur, capacity: def.cap, skillLevel: skillFor(s.cat), womenOnly: !!s.women, access: "public",
-        recurrence: s.rec ?? "none", rsvps: attendees.map((u) => ({ userId: String(u._id), status: "in", at: ago(rand(2000)) })), coverSeed: slug(s.title) + ci, status: "active", createdAt: ago(rand(5000)),
+        recurrence: s.rec ?? "once", rsvps: attendees.map((u) => ({ userId: String(u._id), status: "in", at: ago(rand(2000)) })), coverSeed: slug(s.title) + ci, status: "active", createdAt: ago(rand(5000)),
       };
     });
     allActivities.push(...activities);
@@ -283,7 +285,7 @@ async function main() {
 
   // Link recurring activities to matching groups within the same city
   for (const a of allActivities) {
-    if (a.recurrence !== "none") {
+    if (a.recurrence !== "once") {
       const g = allGroups.find((gr) => gr.category === a.category && gr.city === a.city);
       if (g) await d.collection("activities").updateOne({ _id: a._id }, { $set: { groupId: g._id } });
     }
