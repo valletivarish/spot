@@ -38,12 +38,15 @@ export function FriendButton({
   status,
   onChange,
   onError,
+  labelClassName = "",
 }: {
   targetId: string;
   name: string;
   status: FriendStatus;
   onChange: (s: FriendStatus) => void;
   onError?: (msg: string) => void;
+  /** Extra classes for the text label, e.g. to hide it in a narrow row (the icon and aria-label stay). */
+  labelClassName?: string;
 }) {
   const reduce = useReducedMotion();
   const [busy, setBusy] = useState(false);
@@ -83,7 +86,7 @@ export function FriendButton({
           className="flex items-center gap-1.5"
         >
           {busy ? <Loader2 size={15} className="animate-spin" /> : <look.Icon size={15} strokeWidth={2.4} />}
-          {look.label}
+          <span className={labelClassName}>{look.label}</span>
         </motion.span>
       </AnimatePresence>
     </button>

@@ -111,7 +111,7 @@ export default function Friends() {
                   >
                     <X size={17} />
                   </button>
-                  <FriendButton targetId={p.id} name={p.name} status="received" onChange={(s) => place(p, s)} onError={oops} />
+                  <FriendButton targetId={p.id} name={p.name} status="received" onChange={(s) => place(p, s)} onError={oops} labelClassName={LABEL} />
                 </Row>
               ))}
             </Section>
@@ -156,7 +156,7 @@ export default function Friends() {
                         className="press flex h-10 shrink-0 items-center gap-1.5 rounded-full bg-mint-soft px-3.5 text-[13.5px] font-semibold text-mint-deep disabled:opacity-70"
                       >
                         {opening === p.id ? <Loader2 size={15} className="animate-spin" /> : <MessageCircle size={15} />}
-                        Message
+                        <span className={LABEL}>Message</span>
                       </button>
                     </>
                   )}
@@ -195,7 +195,7 @@ function Section({ title, count, tone, children }: { title: string; count: numbe
 
 function Row({ p, sub, children }: { p: Person; sub: string; children: React.ReactNode }) {
   return (
-    <li className="flex items-center gap-3 rounded-3xl bg-surface p-2.5 pr-2.5" style={{ boxShadow: "var(--shadow-card)" }}>
+    <li className="@container flex items-center gap-2 rounded-3xl bg-surface p-2.5" style={{ boxShadow: "var(--shadow-card)" }}>
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img src={p.photo} alt="" loading="lazy" className="size-11 shrink-0 rounded-full object-cover" />
       <div className="min-w-0 flex-1">
@@ -206,3 +206,6 @@ function Row({ p, sub, children }: { p: Person; sub: string; children: React.Rea
     </li>
   );
 }
+
+/** Button text hides when a row is too narrow to also show the name; the icon and aria-label stay. */
+const LABEL = "hidden @[19rem]:inline";
