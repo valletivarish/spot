@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { ObjectId } from "mongodb";
 import { getDb } from "@/lib/db";
 import { getCurrentUser } from "@/lib/session";
+import { toPoint } from "@/lib/geo";
 
 export async function POST(req: Request) {
   const me = await getCurrentUser();
@@ -12,7 +13,9 @@ export async function POST(req: Request) {
   if (!Number.isFinite(lat) || !Number.isFinite(lng)) {
     return NextResponse.json({ error: "lat/lng required" }, { status: 400 });
   }
-  const set: Record<string, unknown> = { location: { lat, lng } };
+  if (Math.abs(lat) > 90 || Math.abs(lng) > 180) return NextResponse.json({ error: "lat/lng out of range" }, { status: 400 });
+  // GeoJSON, like every other location in the app ({ lat, lng } was read back the wrong way round)
+  const set: Record<string, unknown> = { location: toPoint({ lat, lng }) };
   if (b.city && typeof b.city === "string") set.city = b.city.slice(0, 80);
   if (b.neighborhood && typeof b.neighborhood === "string") set.neighborhood = b.neighborhood.slice(0, 80);
 

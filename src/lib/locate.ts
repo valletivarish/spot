@@ -1,0 +1,39 @@
+"use client";
+
+export type Located = { lat: number; lng: number; neighborhood: string; city: string };
+
+/**
+ * Asks the browser where you are, names the neighbourhood, and saves it to your profile.
+ * Rejects with a message to show when location is off, denied or times out.
+ */
+export function locateMe(): Promise<Located> {
+  return new Promise((resolve, reject) => {
+    if (typeof navigator === "undefined" || !("geolocation" in navigator)) {
+      reject(new Error("This browser can't share your location"));
+      return;
+    }
+    navigator.geolocation.getCurrentPosition(
+      async (pos) => {
+        try {
+          const { latitude: lat, longitude: lng } = pos.coords;
+          const g = await fetch(`/api/geocode?lat=${lat}&lng=${lng}`)
+            .then((r) => r.json())
+            .catch(() => ({}));
+          const neighborhood = g.neighborhood || "Nearby";
+          const city = g.city || "";
+          const r = await fetch("/api/me/location", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ lat, lng, city, neighborhood }),
+          });
+          if (!r.ok) throw new Error();
+          resolve({ lat, lng, neighborhood, city });
+        } catch {
+          reject(new Error("Couldn't save your location. Try again."));
+        }
+      },
+      (e) => reject(new Error(e.code === e.PERMISSION_DENIED ? "Location is blocked. Allow it in your browser settings." : "Couldn't find you. Try again.")),
+      { enableHighAccuracy: true, timeout: 8000, maximumAge: 60000 },
+    );
+  });
+}

@@ -31,3 +31,36 @@ export function pointFor(name?: string) {
   const n = neighborhoodByName(name) ?? NEIGHBORHOODS[0];
   return { type: "Point" as const, coordinates: n.center };
 }
+
+export type LatLng = { lat: number; lng: number };
+
+/**
+ * A stored location as { lat, lng }. Accepts GeoJSON ({ type: "Point", coordinates: [lng, lat] }),
+ * which is how locations are saved, and the older { lat, lng } shape some accounts still have.
+ */
+export function latLngOf(loc: unknown): LatLng | null {
+  if (!loc || typeof loc !== "object") return null;
+  const c = (loc as { coordinates?: unknown }).coordinates;
+  if (Array.isArray(c) && c.length === 2 && c.every((n) => Number.isFinite(n))) return { lng: c[0] as number, lat: c[1] as number };
+  const { lat, lng } = loc as { lat?: unknown; lng?: unknown };
+  if (Number.isFinite(lat) && Number.isFinite(lng)) return { lat: lat as number, lng: lng as number };
+  return null;
+}
+
+/** GeoJSON point for storing, so the 2dsphere index reads it the right way round. */
+export const toPoint = ({ lat, lng }: LatLng) => ({ type: "Point" as const, coordinates: [lng, lat] as [number, number] });
+
+/** Straight-line distance in km, to one decimal. */
+export function distanceKm(a: LatLng | null | undefined, b: LatLng | null | undefined): number | null {
+  if (!a || !b) return null;
+  const R = 6371;
+  const rad = Math.PI / 180;
+  const dLat = (b.lat - a.lat) * rad;
+  const dLng = (b.lng - a.lng) * rad;
+  const s = Math.sin(dLat / 2) ** 2 + Math.cos(a.lat * rad) * Math.cos(b.lat * rad) * Math.sin(dLng / 2) ** 2;
+  return Math.round(2 * R * Math.asin(Math.sqrt(s)) * 10) / 10;
+}
+
+/** The search radius choices for Explore, in km. */
+export const RADII = [5, 10] as const;
+export type Radius = (typeof RADII)[number];
