@@ -39,6 +39,7 @@ const KIND: Record<string, { Icon: typeof Heart; cls: string }> = {
   rsvp: { Icon: CalendarCheck, cls: "bg-mint text-white" },
   join: { Icon: UserPlus, cls: "bg-mint text-white" },
   wave: { Icon: Hand, cls: "bg-ember text-white" },
+  friend: { Icon: UserPlus, cls: "bg-mint text-white" },
 };
 
 /** "now", "12 min", "3 h", then the clock (same day, or always when a day heading already says the date) or the date. */

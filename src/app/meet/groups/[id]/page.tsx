@@ -118,7 +118,7 @@ export default function GroupDetail() {
           <UsersRound size={26} />
         </span>
         <p className="mt-4 max-w-[28ch] text-[15px] text-ink-soft">This group no longer exists.</p>
-        <Link href="/meet/plans?tab=groups" className="press mt-5 rounded-full bg-mint px-5 py-2.5 text-[14px] font-semibold text-white">
+        <Link href="/meet/plans?tab=crews" className="press mt-5 rounded-full bg-mint px-5 py-2.5 text-[14px] font-semibold text-white">
           See other groups
         </Link>
       </div>

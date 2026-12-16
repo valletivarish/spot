@@ -4,17 +4,19 @@ import { use, useEffect, useState } from "react";
 import Link from "next/link";
 import { redirect, useRouter } from "next/navigation";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { ArrowRight, ArrowUpRight, Loader2, Radio, Users } from "lucide-react";
+import { ArrowRight, ArrowUpRight, ChevronRight, Loader2, MessageCircle, Radio, Users, X } from "lucide-react";
 import { Avatars, LiveDot, Tick } from "@/components/ui";
 import { Skeleton } from "@/components/Skeleton";
 import { SponsoredVibe } from "@/components/SponsoredVibe";
 import { coverFor } from "@/lib/covers";
 import { groupRooms, placesLabel, type RoomGroup, type Room as BaseRoom } from "@/lib/rooms";
 import { haptic } from "@/lib/haptics";
+import { FriendButton, friendAction } from "@/components/FriendButton";
+import type { FriendStatus } from "@/lib/friends";
 import { Oops, errorOf, useOops } from "../plans/oops";
 
 type Room = BaseRoom;
-type Person = { id: string; name: string; samePlan: string | null; neighborhood: string; sameArea: boolean; shared: string[]; photo: string };
+type Person = { id: string; name: string; samePlan: string | null; neighborhood: string; sameArea: boolean; shared: string[]; photo: string; friend: FriendStatus; mutual: number };
 type Tab = "rooms" | "people";
 
 const EASE = [0.16, 1, 0.3, 1] as const;
@@ -29,6 +31,8 @@ export default function Nearby({ searchParams }: { searchParams: Promise<{ tab?:
   const [rooms, setRooms] = useState<Room[] | null>(null);
   const [people, setPeople] = useState<Person[] | null>(null);
   const [area, setArea] = useState("");
+  // friends who aren't in the People list (it only shows the closest matches)
+  const [offList, setOffList] = useState(0);
   const reduce = useReducedMotion();
 
   useEffect(() => {
@@ -36,6 +40,8 @@ export default function Nearby({ searchParams }: { searchParams: Promise<{ tab?:
       .then((r) => r.json())
       .then((d) => {
         setPeople(d.people ?? []);
+        const listed = ((d.people ?? []) as Person[]).filter((p) => p.friend === "friends").length;
+        setOffList(Math.max(0, (d.friendCount ?? 0) - listed));
         setArea(d.you?.neighborhood ?? "");
       })
       .catch(() => setPeople([]));
@@ -136,7 +142,7 @@ export default function Nearby({ searchParams }: { searchParams: Promise<{ tab?:
               <SpotlightEntry />
             </>
           ) : (
-            <People people={people} />
+            <People people={people} setPeople={setPeople} offList={offList} />
           )}
         </motion.div>
       </AnimatePresence>
@@ -238,17 +244,40 @@ function RoomTile({ room }: { room: RoomGroup }) {
   );
 }
 
-/** What you have in common, first: a plan you're both going to, then shared interests, then the area. */
+/** What you have in common, first: mutual friends, a plan you're both going to, shared interests, then the area. */
 function common(p: Person) {
+  if (p.friend === "friends") return "Friends";
+  if (p.mutual) return `${p.mutual} mutual ${p.mutual === 1 ? "friend" : "friends"}`;
   if (p.samePlan) return `Also going to ${p.samePlan}`;
   if (p.shared.length) return `Also into ${p.shared.slice(0, 2).join(" and ")}${p.shared.length > 2 ? ` and ${p.shared.length - 2} more` : ""}`;
   return p.sameArea ? "Lives in your area" : "";
 }
 
-function People({ people }: { people: Person[] | null }) {
+function People({
+  people,
+  setPeople,
+  offList,
+}: {
+  people: Person[] | null;
+  setPeople: React.Dispatch<React.SetStateAction<Person[] | null>>;
+  offList: number;
+}) {
   const router = useRouter();
   const [opening, setOpening] = useState<string | null>(null);
   const [msg, oops] = useOops();
+
+  const setStatus = (id: string, friend: FriendStatus) => setPeople((cur) => cur?.map((p) => (p.id === id ? { ...p, friend } : p)) ?? cur);
+
+  async function decline(p: Person) {
+    haptic("tick");
+    setStatus(p.id, "none");
+    try {
+      await friendAction(p.id, "decline");
+    } catch (e) {
+      setStatus(p.id, "received");
+      oops((e as Error).message);
+    }
+  }
 
   async function sayHi(targetId: string) {
     haptic("tap", "send");
@@ -278,14 +307,58 @@ function People({ people }: { people: Person[] | null }) {
     );
   if (!people.length) return <Empty icon={<Users size={22} />} text="Nobody new around you yet" action="Browse plans" href="/meet/plans" />;
 
+  // Requests waiting on you sit on top until you answer them.
+  const asks = people.filter((p) => p.friend === "received");
+  const rest = people.filter((p) => p.friend !== "received");
+  const friendCount = offList + people.filter((p) => p.friend === "friends").length;
+
   return (
     <>
       <Oops msg={msg} />
+      {asks.length > 0 && (
+        <section aria-label="Friend requests" className="mb-5 rounded-[28px] bg-mint-soft p-3">
+          <div className="flex items-center justify-between px-1.5 pb-2.5 pt-0.5">
+            <h2 className="font-display text-[18px] font-semibold text-mint-deep">
+              {asks.length} {asks.length === 1 ? "person wants" : "people want"} to be friends
+            </h2>
+          </div>
+          <ul className="space-y-2">
+            {asks.map((p) => (
+              <li key={p.id} className="flex items-center gap-3 rounded-3xl bg-surface p-2.5 pr-2.5">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={p.photo} alt="" loading="lazy" className="size-11 shrink-0 rounded-full object-cover" />
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-[15px] font-semibold text-ink">{p.name.split(" ")[0]}</p>
+                  <p className="truncate text-[12.5px] text-ink-soft">{p.mutual ? `${p.mutual} mutual · ` : ""}{p.neighborhood}</p>
+                </div>
+                <button
+                  onClick={() => decline(p)}
+                  aria-label={`Decline ${p.name}'s friend request`}
+                  className="press grid size-10 shrink-0 place-items-center rounded-full bg-surface-2 text-ink-soft"
+                >
+                  <X size={17} />
+                </button>
+                <FriendButton targetId={p.id} name={p.name} status={p.friend} onChange={(s) => setStatus(p.id, s)} onError={oops} />
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      <Link href="/meet/you/friends" className="press mb-3 flex items-center justify-between px-1 text-[13px] font-semibold text-mint-deep">
+        <span>
+          {friendCount > 0 ? `${friendCount} ${friendCount === 1 ? "friend" : "friends"}` : "Add people you've met at plans"}
+        </span>
+        <span className="flex items-center gap-0.5">
+          Your friends <ChevronRight size={15} />
+        </span>
+      </Link>
+
       <ul className="stagger space-y-2">
-        {people.map((p) => {
+        {rest.map((p) => {
           const why = common(p);
           return (
-            <li key={p.id} className="flex items-center gap-3 rounded-3xl bg-surface p-3 pr-3.5" style={{ boxShadow: "var(--shadow-card)" }}>
+            <li key={p.id} className="flex items-center gap-3 rounded-3xl bg-surface p-3 pr-3" style={{ boxShadow: "var(--shadow-card)" }}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={p.photo} alt="" loading="lazy" className="size-12 shrink-0 rounded-full object-cover" />
               <div className="min-w-0 flex-1">
@@ -298,11 +371,11 @@ function People({ people }: { people: Person[] | null }) {
                 onClick={() => sayHi(p.id)}
                 disabled={opening !== null}
                 aria-label={`Say hi to ${p.name}`}
-                className="press flex h-10 shrink-0 items-center gap-1.5 rounded-full bg-mint-soft px-3.5 text-[13.5px] font-semibold text-mint-deep transition-opacity duration-150 disabled:opacity-70"
+                className="press grid size-10 shrink-0 place-items-center rounded-full bg-surface-2 text-ink-soft transition-opacity duration-150 disabled:opacity-70"
               >
-                {opening === p.id ? <Loader2 size={16} className="animate-spin" /> : <HiIcon />}
-                Say hi
+                {opening === p.id ? <Loader2 size={16} className="animate-spin" /> : p.friend === "friends" ? <MessageCircle size={17} /> : <HiIcon />}
               </button>
+              <FriendButton targetId={p.id} name={p.name} status={p.friend} onChange={(s) => setStatus(p.id, s)} onError={oops} />
             </li>
           );
         })}

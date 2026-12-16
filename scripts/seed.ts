@@ -1,6 +1,6 @@
 /**
- * Seed living worlds in multiple cities (Bengaluru + Hyderabad) so every user
- * sees lively activity within ~25km of where they are. Run with: pnpm seed
+ * Seed a living Hyderabad: people, plans, crews, rooms and friendships spread across
+ * the city's neighbourhoods, from Gachibowli to the Old City. Run with: pnpm seed
  * Uses the native MongoDB driver directly (no @/ alias) so it runs under tsx.
  */
 import { ObjectId } from "mongodb";
@@ -41,24 +41,8 @@ const PEOPLE: { name: string; g: "male" | "female" }[] = [
   { name: "Naveen Teja", g: "male" }, { name: "Bhavana Rao", g: "female" }, { name: "Kiran Kumar", g: "male" }, { name: "Swathi Reddy", g: "female" },
 ];
 
+// Spot is Hyderabad-first: one city, many neighbourhoods.
 const CITY_DEFS = [
-  {
-    city: "Bengaluru",
-    nbs: [
-      { name: "HSR Layout", c: [77.6446, 12.9116] as [number, number] },
-      { name: "Koramangala", c: [77.6309, 12.9352] as [number, number] },
-      { name: "Indiranagar", c: [77.6408, 12.9719] as [number, number] },
-      { name: "Bellandur", c: [77.6762, 12.9259] as [number, number] },
-    ],
-    venues: [
-      { name: "Play Arena", type: "turf", nb: "HSR Layout" },
-      { name: "Padukone-Dravid Centre", type: "court", nb: "Koramangala" },
-      { name: "Agara Lake", type: "park", nb: "HSR Layout" },
-      { name: "Cult.fit HSR", type: "gym", nb: "HSR Layout" },
-      { name: "Third Wave Coffee, Indiranagar", type: "cafe", nb: "Indiranagar" },
-      { name: "Smaaash, Koramangala", type: "gaming", nb: "Koramangala" },
-    ],
-  },
   {
     city: "Hyderabad",
     nbs: [
@@ -67,14 +51,26 @@ const CITY_DEFS = [
       { name: "Hitech City", c: [78.3756, 17.4453] as [number, number] },
       { name: "Kondapur", c: [78.3618, 17.4615] as [number, number] },
       { name: "Jubilee Hills", c: [78.4072, 17.4316] as [number, number] },
+      { name: "Banjara Hills", c: [78.4376, 17.4156] as [number, number] },
+      { name: "Kukatpally", c: [78.4011, 17.4849] as [number, number] },
+      { name: "Begumpet", c: [78.4672, 17.4447] as [number, number] },
+      { name: "Secunderabad", c: [78.4983, 17.4399] as [number, number] },
+      { name: "Khairatabad", c: [78.4636, 17.4126] as [number, number] },
+      { name: "Charminar", c: [78.4747, 17.3616] as [number, number] },
     ],
     venues: [
       { name: "PlayPro Turf, Gachibowli", type: "turf", nb: "Gachibowli" },
+      { name: "Box Cricket Arena, Kondapur", type: "turf", nb: "Kondapur" },
       { name: "Pullela Gopichand Academy", type: "court", nb: "Gachibowli" },
+      { name: "Kukatpally Indoor Courts", type: "court", nb: "Kukatpally" },
       { name: "KBR National Park", type: "park", nb: "Jubilee Hills" },
+      { name: "Durgam Cheruvu Lake", type: "park", nb: "Madhapur" },
+      { name: "Necklace Road, Hussain Sagar", type: "park", nb: "Khairatabad" },
       { name: "Cult.fit Madhapur", type: "gym", nb: "Madhapur" },
-      { name: "Roastery Coffee House", type: "cafe", nb: "Madhapur" },
+      { name: "Roastery Coffee House", type: "cafe", nb: "Banjara Hills" },
+      { name: "Nimrah Cafe, Charminar", type: "cafe", nb: "Charminar" },
       { name: "Hash Gaming, Hitech City", type: "gaming", nb: "Hitech City" },
+      { name: "T-Hub, Raidurg", type: "cowork", nb: "Hitech City" },
     ],
   },
 ];
@@ -91,43 +87,51 @@ const CAT_DEF: Record<string, { cap: number; dur: number }> = {
 };
 
 const ACT_TEMPLATES: { title: string; cat: string; vt: string; day: number; hour: number; women?: boolean; rec?: string }[] = [
-  { title: "Sunday Box Cricket", cat: "box-cricket", vt: "turf", day: nextDow(0), hour: 8, rec: "weekly" },
+  { title: "Sunday Box Cricket", cat: "box-cricket", vt: "turf", day: nextDow(0), hour: 7, rec: "weekly" },
   { title: "Saturday 7s Football", cat: "football", vt: "turf", day: nextDow(6), hour: 17 },
   { title: "Evening Badminton Doubles", cat: "badminton", vt: "court", day: 1, hour: 19, rec: "weekly" },
   { title: "Women's Badminton Social", cat: "badminton", vt: "court", day: 2, hour: 18, women: true },
-  { title: "Sunrise Park Run", cat: "running", vt: "park", day: nextDow(0), hour: 6, rec: "weekly" },
-  { title: "Midweek Tempo Run", cat: "running", vt: "park", day: 3, hour: 6 },
-  { title: "Weekend Long Ride", cat: "cycling", vt: "park", day: nextDow(6), hour: 6 },
+  { title: "Durgam Cheruvu Sunrise Run", cat: "running", vt: "park", day: nextDow(0), hour: 6, rec: "weekly" },
+  { title: "KBR Park Tempo Run", cat: "running", vt: "park", day: 3, hour: 6 },
+  { title: "Necklace Road Night Ride", cat: "cycling", vt: "park", day: nextDow(6), hour: 21 },
   { title: "Leg Day Buddies", cat: "gym", vt: "gym", day: 1, hour: 7 },
   { title: "Pickleball Open Play", cat: "pickleball", vt: "court", day: 2, hour: 20 },
   { title: "Valorant LAN Night", cat: "esports", vt: "gaming", day: nextDow(5), hour: 19 },
-  { title: "Catan & Wingspan Night", cat: "board-games", vt: "cafe", day: nextDow(6), hour: 18, rec: "weekly" },
-  { title: "Coffee & Co-working", cat: "cafe", vt: "cafe", day: 0, hour: 9 },
-  { title: "Founders & Builders Meetup", cat: "networking", vt: "cafe", day: nextDow(4), hour: 18 },
+  { title: "Catan & Irani Chai Night", cat: "board-games", vt: "cafe", day: nextDow(6), hour: 18, rec: "weekly" },
+  { title: "Old City Photo Walk: Charminar to Laad Bazaar", cat: "photography-walk", vt: "cafe", day: nextDow(0), hour: 7 },
+  { title: "Coffee & Co-working", cat: "cafe", vt: "cafe", day: 0, hour: 10 },
+  { title: "Hitech City Founders Meetup", cat: "networking", vt: "cowork", day: nextDow(4), hour: 18 },
+  { title: "Ananthagiri Hills Day Trek", cat: "hiking", vt: "park", day: nextDow(6), hour: 5 },
+  { title: "Telugu & English Book Club", cat: "book-club", vt: "cafe", day: 4, hour: 19 },
 ];
 const GROUP_TEMPLATES = [
-  { name: "Sunday Box Cricket Crew", cat: "box-cricket", days: ["sun"], time: "08:00" },
-  { name: "Badminton Club", cat: "badminton", days: ["tue", "thu"], time: "19:00" },
-  { name: "Sunrise Runners", cat: "running", days: ["sun", "wed"], time: "06:00" },
+  { name: "Sunday Box Cricket Crew", cat: "box-cricket", days: ["sun"], time: "07:00", nb: "Gachibowli" },
+  { name: "Badminton Club", cat: "badminton", days: ["tue", "thu"], time: "19:00", nb: "Kukatpally" },
+  { name: "Lake Runners", cat: "running", days: ["sun", "wed"], time: "06:00", nb: "Madhapur" },
+  { name: "Board Game Adda", cat: "board-games", days: ["sat"], time: "18:00", nb: "Banjara Hills" },
 ];
 const POST_TEXTS = [
-  "Just moved here for a new job. Anyone up for badminton this week?",
-  "Knee acting up after football, good physio nearby?",
-  "Starting a small study circle. DM if you're prepping!",
-  "New in the city and don't know anyone yet. Where do people hang out on weekends?",
-  "Cafe hopping crew assemble, who's in?",
+  "Just moved to Gachibowli for a new job. Anyone up for badminton this week?",
+  "Knee acting up after football, good physio near Madhapur?",
+  "Best Irani chai + Osmania biscuit spot that isn't packed at 6pm? Go.",
+  "New in Hyderabad and don't know anyone yet. Where do people hang out on weekends?",
+  "Cafe hopping in Jubilee Hills this Saturday, who's in?",
+  "Durgam Cheruvu at sunrise is unreal. Running crew, I'm joining you next week.",
+  "Haleem season can't come soon enough. Old City food walk when it does?",
 ];
 const COMMENT_TEXTS = ["Count me in!", "What time exactly?", "Is it beginner friendly?", "Did this last week, loved it.", "Can I bring a +1?", "Where do we meet?", "I'm in.", "See you there.", "First timer, is that ok?", "How many spots left?"];
 const VIBE_DEFS = [
-  { title: "Newcomers", topic: "Just moved here" },
+  { title: "New to Hyderabad", topic: "Just moved here" },
   { title: "Tonight's cricket plans", topic: "box-cricket" },
   { title: "Weekend trek ideas", topic: "hiking" },
+  { title: "Biryani debates", topic: "Paradise vs Bawarchi vs Shah Ghouse" },
+  { title: "Hitech City after work", topic: "networking" },
 ];
 
 async function main() {
   const d = await getDb();
   console.log("Connected. Clearing collections…");
-  for (const n of ["users", "venues", "activities", "groups", "posts", "comments", "vibes", "vibeMessages", "recaps", "chats", "messages", "reports", "blocks", "flags", "config", "audit", "businesses", "sponsorships", "offers", "redemptions", "notifications"])
+  for (const n of ["users", "venues", "activities", "groups", "posts", "comments", "vibes", "vibeMessages", "recaps", "chats", "messages", "reports", "blocks", "flags", "config", "audit", "businesses", "sponsorships", "offers", "redemptions", "notifications", "friendships", "convos"])
     await d.collection(n).deleteMany({});
 
   const allUsers: any[] = [];
@@ -139,12 +143,12 @@ async function main() {
   const allRecaps: any[] = [];
   const allComments: any[] = [];
 
-  // Founder, Bengaluru HSR. Login: 9000000001 / 123456.
+  // Founder, Gachibowli. Login: 9000000001 / 123456.
   const founder = {
     _id: new ObjectId(), phone: "9000000001", name: "Tarun", username: "tarun",
     bio: "Founder of Spot. Building the place where weekend plans actually happen.",
-    gender: "male", avatarSeed: "tarun", neighborhood: "HSR Layout", city: "Bengaluru",
-    location: { type: "Point", coordinates: jitter([77.6446, 12.9116]) }, interests: ["box-cricket", "badminton", "gaming", "cafe"],
+    gender: "male", avatarSeed: "tarun", neighborhood: "Gachibowli", city: "Hyderabad",
+    location: { type: "Point", coordinates: jitter([78.3489, 17.4401]) }, interests: ["box-cricket", "badminton", "gaming", "cafe"],
     skills: [{ category: "box-cricket", level: "intermediate" }, { category: "badminton", level: "casual" }],
     availability: ["weekend-morning", "weekday-evening"], verification: "id", attended: 23, organized: 11, noShows: 0,
     hostRating: 4.9, ratingCount: 18, badges: ["founding-member", "captain"], streak: 7, cohorts: ["early-access"], roles: ["founder"],
@@ -154,7 +158,7 @@ async function main() {
 
   CITY_DEFS.forEach((cd, ci) => {
     const geo = (nb: string) => { const n = cd.nbs.find((x) => x.name === nb) ?? cd.nbs[0]; return { type: "Point" as const, coordinates: jitter(n.c) }; };
-    const people = PEOPLE.slice(ci * 18, ci * 18 + 18);
+    const people = PEOPLE; // one city, everyone in it
 
     const users = people.map((p, i) => {
       const nb = pick(cd.nbs).name;
@@ -192,7 +196,7 @@ async function main() {
     allActivities.push(...activities);
 
     const groups = GROUP_TEMPLATES.map((g) => {
-      const nb = cd.nbs[0].name;
+      const nb = g.nb;
       const memberUsers = sample(cityUsers, 8 + rand(28));
       return {
         _id: new ObjectId(), name: `${nb} ${g.name}`, slug: slug(`${cd.city}-${nb}-${g.name}`), category: g.cat, neighborhood: nb, city: cd.city,
@@ -232,6 +236,27 @@ async function main() {
   await d.collection("vibes").insertMany(allVibes);
   await d.collection("recaps").insertMany(allRecaps);
 
+  // Friendships: the founder has a few friends, a few requests waiting, and one sent.
+  // Everyone else gets a handful of friends too, so "mutual friends" means something.
+  const pair = (a: ObjectId, b: ObjectId) => [String(a), String(b)].sort();
+  type Who = { _id: ObjectId };
+  const friendships = new Map<string, Record<string, unknown>>();
+  const befriend = (a: Who, b: Who, status: "accepted" | "pending", requester: Who = a) => {
+    if (String(a._id) === String(b._id)) return;
+    const members = pair(a._id, b._id);
+    const k = members.join(":");
+    if (friendships.has(k)) return;
+    const createdAt = ago(rand(30 * 1440));
+    friendships.set(k, { _id: new ObjectId(), members, requesterId: String(requester._id), status, createdAt, ...(status === "accepted" ? { respondedAt: createdAt } : {}) });
+  };
+  const others = allUsers.filter((u) => u !== founder);
+  const [fFriends, fIncoming, fOutgoing] = [others.slice(0, 7), others.slice(7, 10), others.slice(10, 11)];
+  fFriends.forEach((u) => befriend(founder, u, "accepted"));
+  fIncoming.forEach((u) => befriend(u, founder, "pending", u));
+  fOutgoing.forEach((u) => befriend(founder, u, "pending", founder));
+  for (const u of others) for (const v of sample(others, 3)) befriend(u, v, "accepted");
+  await d.collection("friendships").insertMany([...friendships.values()]);
+
   // Link recurring activities to matching groups within the same city
   for (const a of allActivities) {
     if (a.recurrence !== "none") {
@@ -249,12 +274,12 @@ async function main() {
   // Food-first business taxonomy ids (matches BUSINESS_CATEGORIES in lib/marketing).
   const CAT2BIZ: Record<string, string> = { gym: "gym", cafe: "cafe", "box-cricket": "other", gaming: "other", badminton: "other", restaurant: "restaurant", pub: "pub" };
   const businesses = [
-    { name: "Third Wave Coffee, Indiranagar", category: "cafe", nb: "Indiranagar", city: "Bengaluru", tier: "premium" },
-    { name: "Truffles, Koramangala", category: "restaurant", nb: "Koramangala", city: "Bengaluru", tier: "pro" },
-    { name: "Toit Brewpub, Indiranagar", category: "pub", nb: "Indiranagar", city: "Bengaluru", tier: "pro" },
-    { name: "Cult.fit HSR", category: "gym", nb: "HSR Layout", city: "Bengaluru", tier: "pro" },
-    { name: "Roastery Coffee House", category: "cafe", nb: "Madhapur", city: "Hyderabad", tier: "premium" },
-    { name: "Bawarchi Restaurant, RTC X Roads", category: "restaurant", nb: "Hitech City", city: "Hyderabad", tier: "pro" },
+    { name: "Chutneys, Jubilee Hills", category: "restaurant", nb: "Jubilee Hills", city: "Hyderabad", tier: "premium" },
+    { name: "Concu, Jubilee Hills", category: "cafe", nb: "Jubilee Hills", city: "Hyderabad", tier: "pro" },
+    { name: "Nimrah Cafe, Charminar", category: "cafe", nb: "Charminar", city: "Hyderabad", tier: "pro" },
+    { name: "Cult.fit Kondapur", category: "gym", nb: "Kondapur", city: "Hyderabad", tier: "pro" },
+    { name: "Roastery Coffee House", category: "cafe", nb: "Banjara Hills", city: "Hyderabad", tier: "premium" },
+    { name: "Bawarchi Restaurant, RTC X Roads", category: "restaurant", nb: "Khairatabad", city: "Hyderabad", tier: "pro" },
     { name: "Prost Brew Pub, Gachibowli", category: "pub", nb: "Gachibowli", city: "Hyderabad", tier: "pro" },
     { name: "Cult.fit Madhapur", category: "gym", nb: "Madhapur", city: "Hyderabad", tier: "pro" },
   ].map((b) => ({ _id: new ObjectId(), name: b.name, category: b.category, bizType: CAT2BIZ[b.category] ?? "other", neighborhood: b.nb, city: b.city, ownerId: undefined as ObjectId | undefined, location: bizGeo(b.city, b.nb), walletBalanceCents: 0, verified: true, status: "approved" as const, contactName: "Manager", contactPhone: "90000 00000", photoSeed: slug(b.name), subscriptionTier: b.tier, appliedAt: ago(rand(40000)), reviewedAt: ago(rand(20000)), createdAt: ago(rand(40000)) }));
@@ -273,11 +298,11 @@ async function main() {
   });
   // Live offers (new pay-per-walk-in model): give a few businesses an owner + ad wallet.
   const OFFER_SEED = [
-    { name: "Truffles, Koramangala", title: "Free dessert with any main", deal: "Order any main course and the dessert is on us, all week.", rs: 30, cap: 100, claimed: 22, walkIns: 9 },
+    { name: "Chutneys, Jubilee Hills", title: "Free filter coffee with any dosa", deal: "Order any dosa and the filter coffee is on us, all week.", rs: 30, cap: 100, claimed: 22, walkIns: 9 },
     { name: "Roastery Coffee House", title: "Flat white + cookie Rs 149", deal: "Mon to Thu, 4 to 7pm. Show your code at the counter.", rs: 15, cap: 100, claimed: 26, walkIns: 12 },
     { name: "Bawarchi Restaurant, RTC X Roads", title: "Family biryani combo", deal: "Biryani for four + drinks at a friendly fixed price.", rs: 35, cap: 80, claimed: 17, walkIns: 8 },
-    { name: "Toit Brewpub, Indiranagar", title: "Happy window 4 to 7pm", deal: "House brews at happy-hour pricing, weekdays.", rs: 25, cap: 100, claimed: 14, walkIns: 6 },
-    { name: "Third Wave Coffee, Indiranagar", title: "20% off weekday mornings", deal: "Before 11am, Mon to Fri.", rs: 15, cap: 100, claimed: 31, walkIns: 15 },
+    { name: "Prost Brew Pub, Gachibowli", title: "Happy window 4 to 7pm", deal: "House brews at happy-hour pricing, weekdays.", rs: 25, cap: 100, claimed: 14, walkIns: 6 },
+    { name: "Nimrah Cafe, Charminar", title: "Irani chai + Osmania biscuits Rs 49", deal: "Before 11am, every day. Show your code at the counter.", rs: 15, cap: 100, claimed: 31, walkIns: 15 },
   ];
   const allOffers: any[] = [];
   const offerOwnerIds: ObjectId[] = [];
@@ -314,9 +339,10 @@ async function main() {
   await d.collection("groups").createIndex({ slug: 1 }, { unique: true });
   await d.collection("flags").createIndex({ key: 1 }, { unique: true });
   await d.collection("config").createIndex({ namespace: 1, version: -1 });
+  await d.collection("friendships").createIndex({ members: 1 }); // multikey; a pair is one doc, matched by its sorted members array
 
-  console.log("Seed complete (Bengaluru + Hyderabad):");
-  console.log(`   ${allUsers.length} users (login: 9000000001 / 123456 → founder, Bengaluru)`);
+  console.log("Seed complete (Hyderabad):");
+  console.log(`   ${allUsers.length} users (login: 9000000001 / 123456 → founder, Gachibowli)`);
   console.log(`   ${allVenues.length} venues, ${allActivities.length} activities, ${allGroups.length} groups`);
   console.log(`   ${allPosts.length} posts, ${allVibes.length} vibes, ${allRecaps.length} recaps, ${businesses.length + pendingBusinesses.length} businesses (${pendingBusinesses.length} pending), ${FLAG_DEFS.length} flags`);
   process.exit(0);

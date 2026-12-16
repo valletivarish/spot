@@ -4,7 +4,7 @@ import Link from "next/link";
 import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { CalendarDays, Check, ChevronRight, Building2, Plus, UsersRound } from "lucide-react";
+import { CalendarDays, Check, ChevronRight, Building2, Compass, List, Map as MapIcon, Plus, UsersRound } from "lucide-react";
 import { SponsoredPlan } from "@/components/SponsoredPlan";
 import { PlansMap } from "@/components/PlansMap";
 import { Skeleton } from "@/components/Skeleton";
@@ -15,10 +15,14 @@ import { haptic } from "@/lib/haptics";
 import { plansCache, type Group, type Plan, type You } from "./cache";
 import { Oops, errorOf, useOops } from "./oops";
 
+// Plans answers three different questions, so each gets its own tab:
+//   Going   what's on my calendar (plans I said yes to, and my crews' next meetups)
+//   Explore what's happening in the city I could join (as a list, or on the map)
+//   Crews   the recurring groups I belong to, and ones I could join
 const TABS = [
-  { k: "upcoming", label: "Upcoming" },
-  { k: "groups", label: "Groups" },
-  { k: "map", label: "Map" },
+  { k: "going", label: "Going" },
+  { k: "explore", label: "Explore" },
+  { k: "crews", label: "Crews" },
 ] as const;
 type TabKey = (typeof TABS)[number]["k"];
 
@@ -32,13 +36,20 @@ export default function PlansPage() {
   );
 }
 
+/** Old links (?tab=groups, ?tab=map, ?tab=upcoming) still land in the right place. */
+function readTab(q: string | null): { tab: TabKey; map: boolean } {
+  if (q === "crews" || q === "groups") return { tab: "crews", map: false };
+  if (q === "map") return { tab: "explore", map: true };
+  if (q === "explore" || q === "upcoming") return { tab: "explore", map: false };
+  return { tab: "going", map: false };
+}
+
 function Plans() {
   const router = useRouter();
   const path = usePathname();
   const params = useSearchParams();
   const reduce = useReducedMotion();
-  const q = params.get("tab");
-  const tab: TabKey = q === "groups" || q === "map" ? q : "upcoming";
+  const { tab, map } = readTab(params.get("tab"));
   // start from the last lists seen this session, so coming back to Plans never flashes a skeleton
   const [plans, setPlans] = useState<Plan[] | null>(plansCache.plans);
   const [groups, setGroupsState] = useState<Group[] | null>(plansCache.groups);
@@ -64,7 +75,7 @@ function Plans() {
       .catch(() => setPlans((p) => p ?? []));
   }, []);
 
-  // Groups load up front so switching tabs never shows an empty frame.
+  // Groups load up front: Going needs your crews' next meetups, and switching tabs never shows an empty frame.
   useEffect(() => {
     fetch("/api/meet/groups")
       .then((r) => r.json())
@@ -72,15 +83,23 @@ function Plans() {
       .catch(() => setGroups((g) => g ?? []));
   }, [setGroups]);
 
-  const setTab = (k: TabKey) => router.replace(k === "upcoming" ? path : `${path}?tab=${k}`, { scroll: false });
+  const go = (k: TabKey, asMap = false) => {
+    const q = k === "going" ? "" : k === "explore" && asMap ? "?tab=map" : `?tab=${k}`;
+    router.replace(`${path}${q}`, { scroll: false });
+  };
 
-  const mine = plans?.filter((p) => p.imIn).length ?? 0;
+  const mine = plans?.filter((p) => p.imIn) ?? [];
+  const myCrews = groups?.filter((g) => g.joined) ?? [];
   const week = weekCount ?? 0;
   const context = !plans
     ? "\u00a0"
-    : tab === "groups" && groups
-      ? `${groups.length} ${groups.length === 1 ? "crew meets" : "crews meet"} every week`
-      : `${week} ${week === 1 ? "plan" : "plans"} this week${mine ? ` · you're in ${mine}` : ""}`;
+    : tab === "going"
+      ? mine.length
+        ? `You're in ${mine.length} ${mine.length === 1 ? "plan" : "plans"}${myCrews.length ? ` · ${myCrews.length} ${myCrews.length === 1 ? "crew" : "crews"}` : ""}`
+        : "Nothing on your calendar yet"
+      : tab === "crews" && groups
+        ? `${groups.length} ${groups.length === 1 ? "crew meets" : "crews meet"} around ${you?.city || "you"} every week`
+        : `${week} ${week === 1 ? "plan" : "plans"} in ${you?.city || "your city"} this week`;
   // The map opens on the first pins it gets, so lead with the plans nearest you.
   const mapPlans = useMemo(() => {
     if (!plans || you?.lat == null || you.lng == null) return plans ?? [];
@@ -98,6 +117,7 @@ function Plans() {
       <div role="tablist" aria-label="Plans view" className="mx-4 mt-4 flex rounded-full bg-surface-2 p-1">
         {TABS.map((t) => {
           const on = tab === t.k;
+          const badge = t.k === "going" ? mine.length : t.k === "crews" ? myCrews.length : 0;
           return (
             <button
               key={t.k}
@@ -105,9 +125,9 @@ function Plans() {
               aria-selected={on}
               onClick={() => {
                 if (tab !== t.k) haptic("tick");
-                setTab(t.k);
+                go(t.k);
               }}
-              className={`press relative h-10 flex-1 rounded-full text-[14px] font-semibold transition-colors duration-200 ${on ? "text-ink" : "text-ink-soft"}`}
+              className={`press relative flex h-10 flex-1 items-center justify-center gap-1.5 rounded-full text-[14px] font-semibold transition-colors duration-200 ${on ? "text-ink" : "text-ink-soft"}`}
             >
               {on && (
                 <motion.span
@@ -118,6 +138,7 @@ function Plans() {
                 />
               )}
               <span className="relative">{t.label}</span>
+              {badge > 0 && <span className={`tnum relative text-[12px] ${on ? "text-mint-deep" : "text-ink-faint"}`}>{badge}</span>}
             </button>
           );
         })}
@@ -131,18 +152,16 @@ function Plans() {
           exit={{ opacity: 0, transition: { duration: 0.1 } }}
           transition={{ duration: 0.25, ease: EASE }}
         >
-          {tab === "groups" ? (
+          {tab === "crews" ? (
             <GroupsList groups={groups} setGroups={setGroups} />
           ) : !plans ? (
             <PlansListSkeleton />
+          ) : tab === "going" ? (
+            <Going plans={mine} crews={myCrews} onExplore={() => go("explore")} />
           ) : plans.length === 0 ? (
             <EmptyPlans />
-          ) : tab === "map" ? (
-            <div className="mt-4 px-4">
-              <PlansMap plans={mapPlans} onPick={openPlan} />
-            </div>
           ) : (
-            <Upcoming plans={plans} />
+            <Explore plans={plans} map={map} mapPlans={mapPlans} onPick={openPlan} setMap={(m) => go("explore", m)} />
           )}
         </motion.div>
       </AnimatePresence>
@@ -150,10 +169,229 @@ function Plans() {
   );
 }
 
-/* ---------- Upcoming ---------- */
+/* ---------- Going: your own agenda ---------- */
+
+type AgendaItem =
+  | { kind: "plan"; at: string; plan: Plan }
+  | { kind: "crew"; at: string; crew: Group };
+
+function Going({ plans, crews, onExplore }: { plans: Plan[]; crews: Group[]; onExplore: () => void }) {
+  // Your crews' next meetups join the agenda unless you already said yes to that session.
+  const items = useMemo<AgendaItem[]>(() => {
+    const inIds = new Set(plans.map((p) => p.id));
+    const crewItems = crews.flatMap<AgendaItem>((g) => {
+      if (g.next && inIds.has(g.next.id)) return [];
+      const at = g.next?.startAt ?? nextFromRhythm(g.recurringDays, g.recurringTime)?.toISOString();
+      return at ? [{ kind: "crew", at, crew: g }] : [];
+    });
+    return [...plans.map<AgendaItem>((p) => ({ kind: "plan", at: p.startAt, plan: p })), ...crewItems].sort((a, b) => +new Date(a.at) - +new Date(b.at));
+  }, [plans, crews]);
+
+  if (!items.length)
+    return (
+      <div className="pop-in mx-4 mt-6 overflow-hidden rounded-[28px] bg-mint-soft px-6 py-9 text-center">
+        <span className="mx-auto grid size-14 place-items-center rounded-2xl bg-mint text-white" style={{ boxShadow: "var(--shadow-mint)" }}>
+          <CalendarDays size={26} />
+        </span>
+        <p className="mx-auto mt-4 max-w-[26ch] font-display text-[20px] font-semibold leading-snug text-ink">Your week is wide open</p>
+        <p className="mx-auto mt-1.5 max-w-[30ch] text-[14px] text-ink-soft">Say yes to a plan or join a crew and it lands here.</p>
+        <div className="mt-5 flex justify-center gap-2">
+          <button onClick={onExplore} className="press flex items-center gap-1.5 rounded-full bg-mint px-5 py-2.5 text-[14px] font-semibold text-white" style={{ boxShadow: "var(--shadow-mint)" }}>
+            <Compass size={16} /> Explore plans
+          </button>
+          <Link href="/meet/create" className="press flex items-center gap-1.5 rounded-full bg-surface px-4 py-2.5 text-[14px] font-semibold text-ink">
+            <Plus size={16} /> Start one
+          </Link>
+        </div>
+      </div>
+    );
+
+  const [first, ...later] = items;
+  const sections = groupByDay(later, (i) => i.at);
+
+  return (
+    <div className="px-4">
+      <NextUp item={first} />
+      {sections.length > 0 && (
+        <ol className="mt-2" aria-label="Later on your calendar">
+          {sections.map((s) => (
+            <li key={s.day}>
+              <h2 className="sticky top-[56px] z-20 bg-bg/85 pb-2 pt-5 font-display text-[18px] font-semibold text-ink backdrop-blur-xl">{s.day}</h2>
+              <ol className="relative ml-[7px] space-y-3 border-l-2 border-dashed border-line-strong pl-5">
+                {s.items.map((i) => (
+                  <AgendaRow key={i.kind + (i.kind === "plan" ? i.plan.id : i.crew.id)} item={i} />
+                ))}
+              </ol>
+            </li>
+          ))}
+        </ol>
+      )}
+      <button onClick={onExplore} className="press mt-8 flex w-full items-center gap-3 rounded-2xl border border-dashed border-line-strong px-3.5 py-3 text-left">
+        <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-mint-soft text-mint-deep">
+          <Compass size={19} />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-[14px] font-semibold text-ink">Find more to do</span>
+          <span className="block text-[12.5px] text-ink-soft">Browse every plan in the city, or see them on the map</span>
+        </span>
+        <ChevronRight size={18} className="shrink-0 text-ink-faint" />
+      </button>
+    </div>
+  );
+}
+
+const clock = (iso: string) => new Date(iso).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit", hour12: true });
+
+/** The very next thing on your calendar, as a ticket: date stub on the left, the plan on the right. */
+function NextUp({ item }: { item: AgendaItem }) {
+  const isPlan = item.kind === "plan";
+  const d = new Date(item.at);
+  const href = isPlan ? `/meet/plans/${item.plan.id}` : item.crew.next ? `/meet/plans/${item.crew.next.id}` : `/meet/groups/${item.crew.id}`;
+  const cover = isPlan ? item.plan.cover : item.crew.cover;
+  const title = isPlan ? item.plan.title : item.crew.name;
+  const where = isPlan ? item.plan.venue || item.plan.neighborhood : item.crew.neighborhood;
+  const faces = isPlan ? item.plan.faces : item.crew.faces;
+  const going = isPlan ? item.plan.going : item.crew.next?.going ?? item.crew.memberCount;
+  return (
+    <Link href={href} className="press lift group mt-5 block">
+      <p className="mb-2 px-1 text-[12px] font-semibold uppercase tracking-[0.08em] text-mint-deep">Next up</p>
+      <div className="relative flex overflow-hidden rounded-[28px] bg-hero text-white" style={{ boxShadow: "var(--shadow-pop)" }}>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={cover} alt="" className="absolute inset-0 size-full object-cover opacity-45 transition-transform duration-500 [@media(hover:hover)]:group-hover:scale-[1.03]" />
+        <div className="absolute inset-0 bg-gradient-to-r from-hero via-hero/80 to-hero/30" />
+        {/* date stub */}
+        <div className="relative flex w-[84px] shrink-0 flex-col items-center justify-center border-r-2 border-dashed border-white/25 py-5">
+          <span className="text-[12px] font-semibold uppercase tracking-wide text-white/70">{d.toLocaleDateString("en-IN", { weekday: "short" })}</span>
+          <span className="tnum font-display text-[40px] font-semibold leading-none">{d.getDate()}</span>
+          <span className="mt-0.5 text-[12px] text-white/70">{d.toLocaleDateString("en-IN", { month: "short" })}</span>
+          {/* ticket notches */}
+          <span aria-hidden className="absolute -right-[9px] -top-[9px] size-4 rounded-full bg-bg" />
+          <span aria-hidden className="absolute -bottom-[9px] -right-[9px] size-4 rounded-full bg-bg" />
+        </div>
+        <div className="relative min-w-0 flex-1 p-4 pl-4">
+          <WhenChip start={item.at} durationMins={isPlan ? item.plan.durationMins : item.crew.next?.durationMins} />
+          <h3 className="mt-2.5 line-clamp-2 font-display text-[22px] font-semibold leading-tight">{title}</h3>
+          <p className="mt-1 truncate text-[13px] text-white/75">
+            {clock(item.at)} · {where}
+          </p>
+          <div className="mt-3 flex items-center gap-2">
+            {faces.length > 0 && <Avatars photos={faces} total={going} max={4} size={24} ring="ring-hero" />}
+            <span className="text-[12.5px] font-semibold text-white/85">
+              {isPlan ? (
+                <>
+                  <Tick n={going} /> going
+                </>
+              ) : (
+                "Your crew meets"
+              )}
+            </span>
+          </div>
+        </div>
+      </div>
+    </Link>
+  );
+}
+
+function AgendaRow({ item }: { item: AgendaItem }) {
+  const isPlan = item.kind === "plan";
+  const href = isPlan ? `/meet/plans/${item.plan.id}` : item.crew.next ? `/meet/plans/${item.crew.next.id}` : `/meet/groups/${item.crew.id}`;
+  const cover = isPlan ? item.plan.cover : item.crew.cover;
+  const title = isPlan ? item.plan.title : item.crew.name;
+  const where = isPlan ? item.plan.venue || item.plan.neighborhood : item.crew.neighborhood;
+  return (
+    <li className="relative">
+      {/* timeline dot: solid for plans you're in, hollow for a crew meetup you haven't said yes to */}
+      <span
+        aria-hidden
+        className={`absolute -left-[29px] top-1/2 size-3.5 -translate-y-1/2 rounded-full ring-4 ring-bg ${isPlan ? "bg-mint" : "border-2 border-mint bg-bg"}`}
+      />
+      <Link href={href} className="press flex items-center gap-3 rounded-3xl bg-surface p-2.5 pr-3.5" style={{ boxShadow: "var(--shadow-card)" }}>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={cover} alt="" loading="lazy" className="size-14 shrink-0 rounded-2xl object-cover" />
+        <div className="min-w-0 flex-1">
+          <p className="tnum text-[12.5px] font-semibold text-mint-deep">{clock(item.at)}</p>
+          <p className="truncate text-[15px] font-semibold text-ink">{title}</p>
+          <p className="truncate text-[12.5px] text-ink-soft">{where}</p>
+        </div>
+        {isPlan ? (
+          <span className="flex shrink-0 items-center gap-1 rounded-full bg-mint-soft px-2.5 py-1 text-[12px] font-semibold text-mint-deep">
+            <Check size={12} strokeWidth={3} /> In
+          </span>
+        ) : (
+          <span className="flex shrink-0 items-center gap-1 rounded-full bg-surface-2 px-2.5 py-1 text-[12px] font-semibold text-ink-soft">
+            <UsersRound size={12} /> Crew
+          </span>
+        )}
+      </Link>
+    </li>
+  );
+}
+
+/* ---------- Explore: everything in the city, as a list or a map ---------- */
 
 function dayKey(d: Date) {
   return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
+}
+
+function Explore({
+  plans,
+  map,
+  mapPlans,
+  onPick,
+  setMap,
+}: {
+  plans: Plan[];
+  map: boolean;
+  mapPlans: Plan[];
+  onPick: (id: string) => void;
+  setMap: (m: boolean) => void;
+}) {
+  const reduce = useReducedMotion();
+  return (
+    <div>
+      <div className="mx-4 mt-4 flex items-center justify-between">
+        <p className="text-[13px] font-semibold text-ink-soft">{map ? "Tap a photo to peek at the plan" : "Pick a day, or see them all"}</p>
+        <div role="group" aria-label="Show as" className="flex rounded-full border border-line bg-surface p-0.5">
+          {(
+            [
+              [false, "List", List],
+              [true, "Map", MapIcon],
+            ] as const
+          ).map(([m, label, Icon]) => {
+            const on = map === m;
+            return (
+              <button
+                key={label}
+                aria-pressed={on}
+                onClick={() => {
+                  if (!on) haptic("tick");
+                  setMap(m);
+                }}
+                className={`press relative flex h-8 items-center gap-1 rounded-full px-3 text-[12.5px] font-semibold transition-colors ${on ? "text-white" : "text-ink-soft"}`}
+              >
+                {on && (
+                  <motion.span
+                    layoutId="explore-view"
+                    className="absolute inset-0 rounded-full bg-ink"
+                    transition={reduce ? { duration: 0 } : { type: "spring", duration: 0.3, bounce: 0.15 }}
+                  />
+                )}
+                <Icon size={14} className="relative" />
+                <span className="relative">{label}</span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+      {map ? (
+        <div className="mt-3 px-4">
+          <PlansMap plans={mapPlans} onPick={onPick} />
+        </div>
+      ) : (
+        <Upcoming plans={plans} />
+      )}
+    </div>
+  );
 }
 
 function Upcoming({ plans }: { plans: Plan[] }) {
@@ -180,7 +418,7 @@ function Upcoming({ plans }: { plans: Plan[] }) {
 
   return (
     <div>
-      <div className="no-bar mt-2 flex snap-x scroll-px-4 gap-2 overflow-x-auto px-4 py-2" role="tablist" aria-label="Pick a day">
+      <div className="no-bar mt-1 flex snap-x scroll-px-4 gap-2 overflow-x-auto px-4 py-2" role="tablist" aria-label="Pick a day">
         <RailPill on={day === null} onClick={() => {
           haptic("tick");
           setDay(null);
@@ -238,7 +476,7 @@ function Upcoming({ plans }: { plans: Plan[] }) {
         </span>
         <span className="min-w-0 flex-1">
           <span className="block text-[14px] font-semibold text-ink">Spotlight in 3D</span>
-          <span className="block text-[12.5px] text-ink-soft">Tour sponsored spots across the city</span>
+          <span className="block text-[12.5px] text-ink-soft">Tour sponsored spots across Hyderabad</span>
         </span>
         <ChevronRight size={18} className="shrink-0 text-ink-faint" />
       </Link>
@@ -392,88 +630,112 @@ function GroupsList({ groups, setGroups }: { groups: Group[] | null; setGroups: 
       <Empty Icon={UsersRound} text="No crews meet near you yet." action={{ href: "/meet/create", label: "Start a plan" }} />
     );
 
+  const joined = groups.filter((g) => g.joined);
+  const open = groups.filter((g) => !g.joined);
   return (
     <>
       <Oops msg={msg} />
-      <div className="stagger mt-5 space-y-5 px-4">
-        {groups.map((g) => {
-          const nextAt = g.next?.startAt ?? nextFromRhythm(g.recurringDays, g.recurringTime)?.toISOString();
-          return (
-            <div key={g.id}>
-              <Link
-                href={`/meet/groups/${g.id}`}
-                className="press lift group block overflow-hidden rounded-[28px] bg-surface"
-                style={{ boxShadow: "var(--shadow-card)" }}
-              >
-                <div className="relative h-36 overflow-hidden">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={g.cover} alt="" loading="lazy" className="absolute inset-0 size-full object-cover" />
-                  <div className="absolute inset-0 bg-gradient-to-t from-surface via-surface/20 to-transparent" />
-                  <span className="absolute left-3 top-3 rounded-full bg-black/25 px-2.5 py-1 text-[12px] font-semibold text-white backdrop-blur-md">
-                    {g.womenOnly ? "Women only" : g.category}
-                  </span>
-                </div>
-                <div className="-mt-6 px-4 pb-4">
-                  <h3 className="relative font-display text-[20px] font-semibold leading-tight text-ink">{g.name}</h3>
-                  <div className="mt-2 flex items-center gap-2">
-                    {g.faces.length > 0 && <Avatars photos={g.faces} total={g.memberCount} max={4} size={24} />}
-                    <span className="text-[13px] text-ink-soft">
-                      <span className="font-semibold text-ink">
-                        <Tick n={g.memberCount} />
-                      </span>{" "}
-                      members · {g.neighborhood}
-                    </span>
-                  </div>
-                  <div className="mt-3.5 flex items-center justify-between gap-2 border-t border-line pt-3.5">
-                    <WeekDots days={g.recurringDays} size={20} />
-                    <button
-                      onClick={(e) => {
-                        e.preventDefault();
-                        joinToggle(g);
-                      }}
-                      aria-pressed={g.joined}
-                      className={`press grid h-9 min-w-[76px] place-items-center overflow-hidden rounded-full px-3.5 text-[13px] font-semibold transition-colors duration-200 ${
-                        g.joined ? "bg-mint-soft text-mint-deep" : "bg-mint text-white"
-                      }`}
-                    >
-                      <AnimatePresence mode="popLayout" initial={false}>
-                        <motion.span
-                          key={g.joined ? "joined" : "join"}
-                          initial={{ opacity: 0, y: reduce ? 0 : 8, filter: "blur(2px)" }}
-                          animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
-                          exit={{ opacity: 0, y: reduce ? 0 : -8, filter: "blur(2px)" }}
-                          transition={{ duration: 0.2, ease: EASE }}
-                          className="flex items-center gap-1"
-                        >
-                          {g.joined ? (
-                            <>
-                              <Check size={14} strokeWidth={3} /> Joined
-                            </>
-                          ) : (
-                            "Join"
-                          )}
-                        </motion.span>
-                      </AnimatePresence>
-                    </button>
-                  </div>
-                  {nextAt && (
-                    <p className="mt-3 flex items-center gap-2 text-[13px] text-ink-soft">
-                      <span className="text-ink-faint">Next</span>
-                      <WhenChip start={nextAt} durationMins={g.next?.durationMins} />
-                      {g.next && g.next.going > 0 && (
-                        <span>
-                          <span className="tnum font-semibold text-ink">{g.next.going}</span> going
-                        </span>
-                      )}
-                    </p>
-                  )}
-                </div>
-              </Link>
-            </div>
-          );
-        })}
-      </div>
+      {joined.length > 0 && (
+        <section aria-label="Your crews" className="mt-5 px-4">
+          <h2 className="px-1 pb-3 font-display text-[20px] font-semibold text-ink">
+            Your crews <span className="tnum text-[14px] font-medium text-ink-faint">{joined.length}</span>
+          </h2>
+          <div className="stagger space-y-5">
+            {joined.map((g) => (
+              <CrewCard key={g.id} g={g} onToggle={joinToggle} reduce={!!reduce} />
+            ))}
+          </div>
+        </section>
+      )}
+      {open.length > 0 && (
+        <section aria-label="Find a crew" className="mt-7 px-4">
+          <h2 className="px-1 font-display text-[20px] font-semibold text-ink">{joined.length ? "Find another crew" : "Find a crew"}</h2>
+          <p className="px-1 pb-3 pt-0.5 text-[13px] text-ink-soft">Same people, same time, every week</p>
+          <div className="stagger space-y-5">
+            {open.map((g) => (
+              <CrewCard key={g.id} g={g} onToggle={joinToggle} reduce={!!reduce} />
+            ))}
+          </div>
+        </section>
+      )}
     </>
+  );
+}
+
+function CrewCard({ g, onToggle, reduce }: { g: Group; onToggle: (g: Group) => void; reduce: boolean }) {
+  const nextAt = g.next?.startAt ?? nextFromRhythm(g.recurringDays, g.recurringTime)?.toISOString();
+  return (
+    <div key={g.id}>
+      <Link
+        href={`/meet/groups/${g.id}`}
+        className="press lift group block overflow-hidden rounded-[28px] bg-surface"
+        style={{ boxShadow: "var(--shadow-card)" }}
+      >
+        <div className="relative h-36 overflow-hidden">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={g.cover} alt="" loading="lazy" className="absolute inset-0 size-full object-cover" />
+          <div className="absolute inset-0 bg-gradient-to-t from-surface via-surface/20 to-transparent" />
+          <span className="absolute left-3 top-3 rounded-full bg-black/25 px-2.5 py-1 text-[12px] font-semibold text-white backdrop-blur-md">
+            {g.womenOnly ? "Women only" : g.category}
+          </span>
+        </div>
+        <div className="-mt-6 px-4 pb-4">
+          <h3 className="relative font-display text-[20px] font-semibold leading-tight text-ink">{g.name}</h3>
+          <div className="mt-2 flex items-center gap-2">
+            {g.faces.length > 0 && <Avatars photos={g.faces} total={g.memberCount} max={4} size={24} />}
+            <span className="text-[13px] text-ink-soft">
+              <span className="font-semibold text-ink">
+                <Tick n={g.memberCount} />
+              </span>{" "}
+              members · {g.neighborhood}
+            </span>
+          </div>
+          <div className="mt-3.5 flex items-center justify-between gap-2 border-t border-line pt-3.5">
+            <WeekDots days={g.recurringDays} size={20} />
+            <button
+              onClick={(e) => {
+                e.preventDefault();
+                onToggle(g);
+              }}
+              aria-pressed={g.joined}
+              className={`press grid h-9 min-w-[76px] place-items-center overflow-hidden rounded-full px-3.5 text-[13px] font-semibold transition-colors duration-200 ${
+                g.joined ? "bg-mint-soft text-mint-deep" : "bg-mint text-white"
+              }`}
+            >
+              <AnimatePresence mode="popLayout" initial={false}>
+                <motion.span
+                  key={g.joined ? "joined" : "join"}
+                  initial={{ opacity: 0, y: reduce ? 0 : 8, filter: "blur(2px)" }}
+                  animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
+                  exit={{ opacity: 0, y: reduce ? 0 : -8, filter: "blur(2px)" }}
+                  transition={{ duration: 0.2, ease: EASE }}
+                  className="flex items-center gap-1"
+                >
+                  {g.joined ? (
+                    <>
+                      <Check size={14} strokeWidth={3} /> Joined
+                    </>
+                  ) : (
+                    "Join"
+                  )}
+                </motion.span>
+              </AnimatePresence>
+            </button>
+          </div>
+          {nextAt && (
+            <p className="mt-3 flex items-center gap-2 text-[13px] text-ink-soft">
+              <span className="text-ink-faint">Next</span>
+              <WhenChip start={nextAt} durationMins={g.next?.durationMins} />
+              {g.next && g.next.going > 0 && (
+                <span>
+                  <span className="tnum font-semibold text-ink">{g.next.going}</span> going
+                </span>
+              )}
+            </p>
+          )}
+        </div>
+      </Link>
+    </div>
   );
 }
 

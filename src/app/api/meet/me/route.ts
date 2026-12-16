@@ -16,7 +16,9 @@ export async function GET() {
   const d = await getDb();
   const myId = String(me._id);
 
-  const [groupsJoined, plansJoined, postDocs] = await Promise.all([
+  const [friendCount, requestCount, groupsJoined, plansJoined, postDocs] = await Promise.all([
+    d.collection("friendships").countDocuments({ members: myId, status: "accepted" }),
+    d.collection("friendships").countDocuments({ members: myId, status: "pending", requesterId: { $ne: myId } }),
     d.collection("groups").countDocuments({ "members.userId": myId }),
     d.collection("activities").countDocuments({ rsvps: { $elemMatch: { userId: myId, status: "in" } } }),
     d.collection("posts").find({ authorId: myId }).sort({ createdAt: -1 }).limit(12).toArray(),
@@ -43,6 +45,8 @@ export async function GET() {
     streak: me.streak ?? 0,
     groupsJoined,
     plansJoined,
+    friendCount,
+    requestCount,
     posts: postDocs.map((p) => ({
       id: String(p._id),
       text: (p.text as string) ?? "",

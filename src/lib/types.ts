@@ -35,8 +35,8 @@ export interface User {
   bio?: string;
   gender?: "female" | "male" | "nonbinary" | "unspecified";
   avatarSeed: string; // deterministic avatar colour seed
-  neighborhood?: string; // e.g. "HSR Layout"
-  city?: string; // e.g. "Bengaluru"
+  neighborhood?: string; // e.g. "Gachibowli"
+  city?: string; // e.g. "Hyderabad"
   location?: GeoPoint;
   interests: string[]; // category ids
   skills: UserSkill[];

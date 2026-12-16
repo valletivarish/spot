@@ -22,7 +22,7 @@ export function groupRooms(rooms: Room[]): RoomGroup[] {
     .sort((a, b) => b.live - a.live);
 }
 
-/** "HSR Layout", "HSR Layout and Hitech City", "HSR Layout, Hitech City and 2 more" */
+/** "Gachibowli", "Gachibowli and Hitech City", "Gachibowli, Hitech City and 2 more" */
 export function placesLabel(places: string[]): string {
   if (places.length <= 1) return places[0] ?? "";
   if (places.length === 2) return `${places[0]} and ${places[1]}`;

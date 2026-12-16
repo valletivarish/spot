@@ -7,7 +7,7 @@ import { animate, useReducedMotion } from "framer-motion";
 import { Skeleton } from "@/components/Skeleton";
 import { coverFor } from "@/lib/covers";
 import { switchWorld } from "@/lib/worldSwitch";
-import { MapPin, CalendarDays, UsersRound, Flame, ArrowLeftRight, LogOut, Settings, Heart, PenLine, ChevronRight, ImageIcon } from "lucide-react";
+import { MapPin, CalendarDays, UsersRound, Flame, ArrowLeftRight, LogOut, Settings, Heart, PenLine, ChevronRight, ImageIcon, UserRoundPlus } from "lucide-react";
 
 type Post = { id: string; text: string; image: string | null; likeCount: number; ago: string };
 type Me = {
@@ -19,6 +19,8 @@ type Me = {
   streak: number;
   groupsJoined: number;
   plansJoined: number;
+  friendCount: number;
+  requestCount: number;
   posts: Post[];
 };
 
@@ -113,6 +115,27 @@ export default function You() {
         </div>
         <Stat Icon={PenLine} value={posts.length} label={posts.length === 1 ? "Post" : "Posts"} />
       </div>
+
+      <Link
+        href="/meet/you/friends"
+        className="press mt-3 flex items-center gap-3 rounded-3xl border border-line bg-surface p-3.5"
+      >
+        <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-mint text-white">
+          <UserRoundPlus size={20} />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-[15px] font-semibold text-ink">
+            <span className="tnum">{me.friendCount ?? 0}</span> {(me.friendCount ?? 0) === 1 ? "friend" : "friends"}
+          </span>
+          <span className="block text-[12.5px] text-ink-soft">
+            {me.requestCount ? `${me.requestCount} waiting for your answer` : "See friends and requests"}
+          </span>
+        </span>
+        {me.requestCount > 0 && (
+          <span className="pop-in tnum grid h-6 min-w-6 place-items-center rounded-full bg-rose px-1.5 text-[12px] font-semibold text-white">{me.requestCount}</span>
+        )}
+        <ChevronRight size={18} className="shrink-0 text-ink-faint" />
+      </Link>
 
       {me.interests.length > 0 && (
         <section className="mt-7">
