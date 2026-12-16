@@ -69,7 +69,8 @@ export async function GET() {
         capacity,
         spotsLeft: Math.max(0, capacity - going),
         womenOnly: Boolean(a.womenOnly),
-        recurring: a.recurrence && a.recurrence !== "once",
+        // one-off plans are saved as "once" by the app and "none" by older data
+        recurring: typeof a.recurrence === "string" && !["once", "none"].includes(a.recurrence),
         lat: coords ? coords[1] : null,
         lng: coords ? coords[0] : null,
       };
