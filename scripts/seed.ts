@@ -131,7 +131,7 @@ const VIBE_DEFS = [
 async function main() {
   const d = await getDb();
   console.log("Connected. Clearing collections…");
-  for (const n of ["users", "venues", "activities", "groups", "posts", "comments", "vibes", "vibeMessages", "recaps", "chats", "messages", "reports", "blocks", "flags", "config", "audit", "businesses", "sponsorships", "offers", "redemptions", "notifications", "friendships", "convos"])
+  for (const n of ["users", "venues", "activities", "groups", "posts", "comments", "vibes", "vibeMessages", "recaps", "chats", "messages", "reports", "blocks", "flags", "config", "audit", "businesses", "sponsorships", "offers", "redemptions", "notifications", "friendships", "convos", "planMessages"])
     await d.collection(n).deleteMany({});
 
   const allUsers: any[] = [];
@@ -235,6 +235,23 @@ async function main() {
   if (allComments.length) await d.collection("comments").insertMany(allComments);
   await d.collection("vibes").insertMany(allVibes);
   await d.collection("recaps").insertMany(allRecaps);
+
+  // Plan chats: a few plans already have people sorting out the details.
+  const CHAT_LINES = ["Where exactly do we meet?", "Main gate, I'll be in a blue tee.", "Running 5 min late, start without me!", "Anyone coming from Kondapur? Can share an auto.", "Bringing an extra racket if someone needs one.", "See you all there."];
+  const planMessages: Record<string, unknown>[] = [];
+  for (const a of sample(allActivities, 6)) {
+    const going = (a.rsvps as { userId: string }[]).map((r) => r.userId);
+    CHAT_LINES.slice(0, 2 + rand(4)).forEach((text, k) =>
+      planMessages.push({ planId: String(a._id), fromId: pick(going), text, createdAt: ago(240 - k * 30) }),
+    );
+  }
+  if (planMessages.length) await d.collection("planMessages").insertMany(planMessages);
+  // One plan where the host keeps the chat to announcements.
+  const announce = allActivities.find((a) => a.category === "hiking");
+  if (announce) {
+    await d.collection("activities").updateOne({ _id: announce._id }, { $set: { chatMode: "host" } });
+    await d.collection("planMessages").insertOne({ planId: String(announce._id), fromId: String(announce.organizerId), text: "Bus leaves Lingampally 5:15 sharp. Carry 2L water and good shoes.", createdAt: ago(90) });
+  }
 
   // Friendships: the founder has a few friends, a few requests waiting, and one sent.
   // Everyone else gets a handful of friends too, so "mutual friends" means something.
@@ -340,6 +357,7 @@ async function main() {
   await d.collection("flags").createIndex({ key: 1 }, { unique: true });
   await d.collection("config").createIndex({ namespace: 1, version: -1 });
   await d.collection("friendships").createIndex({ members: 1 }); // multikey; a pair is one doc, matched by its sorted members array
+  await d.collection("planMessages").createIndex({ planId: 1, createdAt: 1 });
 
   console.log("Seed complete (Hyderabad):");
   console.log(`   ${allUsers.length} users (login: 9000000001 / 123456 → founder, Gachibowli)`);
