@@ -16,13 +16,13 @@ import { plansCache, type Group, type Plan, type You } from "./cache";
 import { Oops, errorOf, useOops } from "./oops";
 
 // Plans answers three different questions, so each gets its own tab:
-//   Going   what's on my calendar (plans I said yes to, and my crews' next meetups)
+//   Going   what's on my calendar (plans I said yes to, and my groups' next meetups)
 //   Explore what's happening in the city I could join (as a list, or on the map)
-//   Crews   the recurring groups I belong to, and ones I could join
+//   Groups  the weekly groups I belong to, and ones I could join
 const TABS = [
   { k: "going", label: "Going" },
   { k: "explore", label: "Explore" },
-  { k: "crews", label: "Crews" },
+  { k: "groups", label: "Groups" },
 ] as const;
 type TabKey = (typeof TABS)[number]["k"];
 
@@ -38,7 +38,7 @@ export default function PlansPage() {
 
 /** Old links (?tab=groups, ?tab=map, ?tab=upcoming) still land in the right place. */
 function readTab(q: string | null): { tab: TabKey; map: boolean } {
-  if (q === "crews" || q === "groups") return { tab: "crews", map: false };
+  if (q === "groups" || q === "crews") return { tab: "groups", map: false };
   if (q === "map") return { tab: "explore", map: true };
   if (q === "explore" || q === "upcoming") return { tab: "explore", map: false };
   return { tab: "going", map: false };
@@ -75,7 +75,7 @@ function Plans() {
       .catch(() => setPlans((p) => p ?? []));
   }, []);
 
-  // Groups load up front: Going needs your crews' next meetups, and switching tabs never shows an empty frame.
+  // Groups load up front: Going needs your groups' next meetups, and switching tabs never shows an empty frame.
   useEffect(() => {
     fetch("/api/meet/groups")
       .then((r) => r.json())
@@ -95,10 +95,10 @@ function Plans() {
     ? "\u00a0"
     : tab === "going"
       ? mine.length
-        ? `You're in ${mine.length} ${mine.length === 1 ? "plan" : "plans"}${myCrews.length ? ` · ${myCrews.length} ${myCrews.length === 1 ? "crew" : "crews"}` : ""}`
+        ? `You're in ${mine.length} ${mine.length === 1 ? "plan" : "plans"}${myCrews.length ? ` · ${myCrews.length} ${myCrews.length === 1 ? "group" : "groups"}` : ""}`
         : "Nothing on your calendar yet"
-      : tab === "crews" && groups
-        ? `${groups.length} ${groups.length === 1 ? "crew meets" : "crews meet"} around ${you?.city || "you"} every week`
+      : tab === "groups" && groups
+        ? `${groups.length} ${groups.length === 1 ? "group meets" : "groups meet"} around ${you?.city || "you"} every week`
         : `${week} ${week === 1 ? "plan" : "plans"} in ${you?.city || "your city"} this week`;
   // The map opens on the first pins it gets, so lead with the plans nearest you.
   const mapPlans = useMemo(() => {
@@ -117,7 +117,7 @@ function Plans() {
       <div role="tablist" aria-label="Plans view" className="mx-4 mt-4 flex rounded-full bg-surface-2 p-1">
         {TABS.map((t) => {
           const on = tab === t.k;
-          const badge = t.k === "going" ? mine.length : t.k === "crews" ? myCrews.length : 0;
+          const badge = t.k === "going" ? mine.length : t.k === "groups" ? myCrews.length : 0;
           return (
             <button
               key={t.k}
@@ -152,7 +152,7 @@ function Plans() {
           exit={{ opacity: 0, transition: { duration: 0.1 } }}
           transition={{ duration: 0.25, ease: EASE }}
         >
-          {tab === "crews" ? (
+          {tab === "groups" ? (
             <GroupsList groups={groups} setGroups={setGroups} />
           ) : !plans ? (
             <PlansListSkeleton />
@@ -176,7 +176,7 @@ type AgendaItem =
   | { kind: "crew"; at: string; crew: Group };
 
 function Going({ plans, crews, onExplore }: { plans: Plan[]; crews: Group[]; onExplore: () => void }) {
-  // Your crews' next meetups join the agenda unless you already said yes to that session.
+  // Your groups' next meetups join the agenda unless you already said yes to that session.
   const items = useMemo<AgendaItem[]>(() => {
     const inIds = new Set(plans.map((p) => p.id));
     const crewItems = crews.flatMap<AgendaItem>((g) => {
@@ -194,7 +194,7 @@ function Going({ plans, crews, onExplore }: { plans: Plan[]; crews: Group[]; onE
           <CalendarDays size={26} />
         </span>
         <p className="mx-auto mt-4 max-w-[26ch] font-display text-[20px] font-semibold leading-snug text-ink">Your week is wide open</p>
-        <p className="mx-auto mt-1.5 max-w-[30ch] text-[14px] text-ink-soft">Say yes to a plan or join a crew and it lands here.</p>
+        <p className="mx-auto mt-1.5 max-w-[30ch] text-[14px] text-ink-soft">Say yes to a plan or join a group and it lands here.</p>
         <div className="mt-5 flex justify-center gap-2">
           <button onClick={onExplore} className="press flex items-center gap-1.5 rounded-full bg-mint px-5 py-2.5 text-[14px] font-semibold text-white" style={{ boxShadow: "var(--shadow-mint)" }}>
             <Compass size={16} /> Explore plans
@@ -282,7 +282,7 @@ function NextUp({ item }: { item: AgendaItem }) {
                   <Tick n={going} /> going
                 </>
               ) : (
-                "Your crew meets"
+                "Your group meets"
               )}
             </span>
           </div>
@@ -300,7 +300,7 @@ function AgendaRow({ item }: { item: AgendaItem }) {
   const where = isPlan ? item.plan.venue || item.plan.neighborhood : item.crew.neighborhood;
   return (
     <li className="relative">
-      {/* timeline dot: solid for plans you're in, hollow for a crew meetup you haven't said yes to */}
+      {/* timeline dot: solid for plans you're in, hollow for a group meetup you haven't said yes to */}
       <span
         aria-hidden
         className={`absolute -left-[29px] top-1/2 size-3.5 -translate-y-1/2 rounded-full ring-4 ring-bg ${isPlan ? "bg-mint" : "border-2 border-mint bg-bg"}`}
@@ -319,7 +319,7 @@ function AgendaRow({ item }: { item: AgendaItem }) {
           </span>
         ) : (
           <span className="flex shrink-0 items-center gap-1 rounded-full bg-surface-2 px-2.5 py-1 text-[12px] font-semibold text-ink-soft">
-            <UsersRound size={12} /> Crew
+            <UsersRound size={12} /> Group
           </span>
         )}
       </Link>
@@ -627,7 +627,7 @@ function GroupsList({ groups, setGroups }: { groups: Group[] | null; setGroups: 
 
   if (!groups.length)
     return (
-      <Empty Icon={UsersRound} text="No crews meet near you yet." action={{ href: "/meet/create", label: "Start a plan" }} />
+      <Empty Icon={UsersRound} text="No groups meet near you yet." action={{ href: "/meet/create", label: "Start a plan" }} />
     );
 
   const joined = groups.filter((g) => g.joined);
@@ -636,9 +636,9 @@ function GroupsList({ groups, setGroups }: { groups: Group[] | null; setGroups: 
     <>
       <Oops msg={msg} />
       {joined.length > 0 && (
-        <section aria-label="Your crews" className="mt-5 px-4">
+        <section aria-label="Your groups" className="mt-5 px-4">
           <h2 className="px-1 pb-3 font-display text-[20px] font-semibold text-ink">
-            Your crews <span className="tnum text-[14px] font-medium text-ink-faint">{joined.length}</span>
+            Your groups <span className="tnum text-[14px] font-medium text-ink-faint">{joined.length}</span>
           </h2>
           <div className="stagger space-y-5">
             {joined.map((g) => (
@@ -648,8 +648,8 @@ function GroupsList({ groups, setGroups }: { groups: Group[] | null; setGroups: 
         </section>
       )}
       {open.length > 0 && (
-        <section aria-label="Find a crew" className="mt-7 px-4">
-          <h2 className="px-1 font-display text-[20px] font-semibold text-ink">{joined.length ? "Find another crew" : "Find a crew"}</h2>
+        <section aria-label="Find a group" className="mt-7 px-4">
+          <h2 className="px-1 font-display text-[20px] font-semibold text-ink">{joined.length ? "Find another group" : "Find a group"}</h2>
           <p className="px-1 pb-3 pt-0.5 text-[13px] text-ink-soft">Same people, same time, every week</p>
           <div className="stagger space-y-5">
             {open.map((g) => (
