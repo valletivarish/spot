@@ -8,23 +8,13 @@ import { seekingOf, wants, ageRangeOf } from "@/lib/utils";
 import { portraitFor } from "@/lib/photos";
 import { coverFor, ACTIVITY_COVERS } from "@/lib/covers";
 import { YOUR_TURN_LIMIT, yourTurnFor, hiddenFor, datingAgeOf } from "@/lib/dating";
+import { distanceKm, latLngOf } from "@/lib/geo";
 
 const CAT_LABEL: Record<string, string> = Object.fromEntries(
   (DEFAULT_CATEGORIES as { id: string; label: string }[]).map((c) => [c.id, c.label])
 );
 const pretty = (id: string) =>
   CAT_LABEL[id] ?? id.replace(/-/g, " ").replace(/\b\w/g, (m) => m.toUpperCase());
-
-function haversineKm(a?: { lat: number; lng: number }, b?: { lat: number; lng: number }) {
-  if (!a || !b) return null;
-  const R = 6371;
-  const dLat = ((b.lat - a.lat) * Math.PI) / 180;
-  const dLng = ((b.lng - a.lng) * Math.PI) / 180;
-  const s =
-    Math.sin(dLat / 2) ** 2 +
-    Math.cos((a.lat * Math.PI) / 180) * Math.cos((b.lat * Math.PI) / 180) * Math.sin(dLng / 2) ** 2;
-  return Math.round(2 * R * Math.asin(Math.sqrt(s)) * 10) / 10;
-}
 
 export async function GET() {
   const me = await getCurrentUser();
@@ -59,7 +49,7 @@ export async function GET() {
     .limit(200)
     .toArray();
 
-  const myLoc = (me.location as { lat: number; lng: number } | undefined) ?? undefined;
+  const myLoc = latLngOf(me.location);
 
   const eligibleAll = rawDocs.filter(
     (u) =>
@@ -81,7 +71,7 @@ export async function GET() {
     .map((u) => {
       const seed: string = u.avatarSeed ?? String(u._id);
       const age = datingAgeOf(u)!; // eligibleAll guarantees a real (or seed) age of 18+
-      const dist = haversineKm(myLoc, u.location as { lat: number; lng: number } | undefined);
+      const dist = distanceKm(myLoc, latLngOf(u.location));
       const interestIds: string[] = (u.interests ?? []).slice(0, 4);
       const interests: string[] = interestIds.map(pretty);
       const away = myCity && u.city && u.city !== myCity ? (u.city as string) : "";

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { CalendarDays, Check, ChevronRight, Building2, Compass, List, Map as MapIcon, Plus, UsersRound } from "lucide-react";
+import { CalendarDays, Check, ChevronRight, Building2, Compass, List, Loader2, LocateFixed, Map as MapIcon, MapPin, Plus, UsersRound } from "lucide-react";
 import { SponsoredPlan } from "@/components/SponsoredPlan";
 import { PlansMap } from "@/components/PlansMap";
 import { Skeleton } from "@/components/Skeleton";
@@ -12,6 +12,7 @@ import { Avatars, Tick, WhenChip } from "@/components/ui";
 import { dayBucket, groupByDay } from "@/lib/when";
 import { WeekDots, nextFromRhythm } from "../groups/rhythm";
 import { haptic } from "@/lib/haptics";
+import { locateMe } from "@/lib/locate";
 import { plansCache, type Group, type Plan, type You } from "./cache";
 import { Oops, errorOf, useOops } from "./oops";
 
@@ -60,10 +61,17 @@ function Plans() {
   }, []);
   // stable so PlansMap doesn't tear down and rebuild the map on every render
   const openPlan = useCallback((id: string) => router.push(`/meet/plans/${id}`), [router]);
+  // How far Explore looks around you: 5 or 10 km, remembered on this device.
+  // (only read once plans have loaded, so the server render never depends on it)
+  const [radius, setRadiusState] = useState<5 | 10>(() =>
+    typeof window !== "undefined" && localStorage.getItem("spot_radius") === "5" ? 5 : (plansCache.you?.radius ?? 10),
+  );
+  const [locating, setLocating] = useState(false);
+  const [locErr, setLocErr] = useState("");
 
-  useEffect(() => {
-    fetch("/api/meet/plans")
-      .then((r) => r.json())
+  const load = useCallback((r: 5 | 10) => {
+    return fetch(`/api/meet/plans?radius=${r}`)
+      .then((res) => res.json())
       .then((d) => {
         plansCache.plans = d.plans ?? [];
         plansCache.weekCount = d.weekCount ?? null;
@@ -74,6 +82,35 @@ function Plans() {
       })
       .catch(() => setPlans((p) => p ?? []));
   }, []);
+
+  useEffect(() => {
+    load(radius);
+    // first visit only; changing the radius loads on its own
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [load]);
+
+  const setRadius = (r: 5 | 10) => {
+    if (r === radius) return;
+    haptic("tick");
+    localStorage.setItem("spot_radius", String(r));
+    setRadiusState(r);
+    load(r);
+  };
+
+  const relocate = async () => {
+    setLocating(true);
+    setLocErr("");
+    try {
+      await locateMe();
+      await load(radius);
+      haptic("success");
+    } catch (e) {
+      setLocErr((e as Error).message);
+      haptic("warning");
+    } finally {
+      setLocating(false);
+    }
+  };
 
   // Groups load up front: Going needs your groups' next meetups, and switching tabs never shows an empty frame.
   useEffect(() => {
@@ -99,13 +136,13 @@ function Plans() {
         : "Nothing on your calendar yet"
       : tab === "groups" && groups
         ? `${groups.length} ${groups.length === 1 ? "group meets" : "groups meet"} around ${you?.city || "you"} every week`
-        : `${week} ${week === 1 ? "plan" : "plans"} in ${you?.city || "your city"} this week`;
+        : you?.located
+          ? `${week} ${week === 1 ? "plan" : "plans"} within ${radius} km this week`
+          : `${week} ${week === 1 ? "plan" : "plans"} in ${you?.city || "your city"} this week`;
   // The map opens on the first pins it gets, so lead with the plans nearest you.
-  const mapPlans = useMemo(() => {
-    if (!plans || you?.lat == null || you.lng == null) return plans ?? [];
-    const far = (p: Plan) => (p.lat == null || p.lng == null ? Infinity : Math.hypot(p.lat - you.lat!, p.lng - you.lng!));
-    return [...plans].sort((a, b) => far(a) - far(b));
-  }, [plans, you]);
+  // Explore only shows what's inside the radius; your far-off plans still live in Going.
+  const nearPlans = useMemo(() => plans?.filter((p) => p.near) ?? [], [plans]);
+  const mapPlans = useMemo(() => [...nearPlans].sort((a, b) => (a.km ?? Infinity) - (b.km ?? Infinity)), [nearPlans]);
 
   return (
     <div className="pt-3">
@@ -158,10 +195,15 @@ function Plans() {
             <PlansListSkeleton />
           ) : tab === "going" ? (
             <Going plans={mine} crews={myCrews} onExplore={() => go("explore")} />
-          ) : plans.length === 0 ? (
-            <EmptyPlans />
           ) : (
-            <Explore plans={plans} map={map} mapPlans={mapPlans} onPick={openPlan} setMap={(m) => go("explore", m)} />
+            <>
+              <NearBar you={you} radius={radius} setRadius={setRadius} locating={locating} locErr={locErr} onLocate={relocate} />
+              {nearPlans.length === 0 ? (
+                <EmptyPlans radius={you?.located ? radius : null} onWiden={radius === 5 ? () => setRadius(10) : undefined} />
+              ) : (
+                <Explore plans={nearPlans} map={map} mapPlans={mapPlans} onPick={openPlan} setMap={(m) => go("explore", m)} />
+              )}
+            </>
           )}
         </motion.div>
       </AnimatePresence>
@@ -327,7 +369,85 @@ function AgendaRow({ item }: { item: AgendaItem }) {
   );
 }
 
-/* ---------- Explore: everything in the city, as a list or a map ---------- */
+/* ---------- Explore: what's happening near you, as a list or a map ---------- */
+
+/** Where Explore is looking: your area, 5 or 10 km around it, and a way to update your location. */
+function NearBar({
+  you,
+  radius,
+  setRadius,
+  locating,
+  locErr,
+  onLocate,
+}: {
+  you: You | null;
+  radius: 5 | 10;
+  setRadius: (r: 5 | 10) => void;
+  locating: boolean;
+  locErr: string;
+  onLocate: () => void;
+}) {
+  const reduce = useReducedMotion();
+  if (you && !you.located) {
+    return (
+      <div className="mx-4 mt-4 rounded-3xl bg-mint-soft p-4">
+        <p className="text-[15px] font-semibold text-ink">See plans within 10 km of you</p>
+        <p className="mt-0.5 text-[13px] text-ink-soft">Share your location and Explore shows what&apos;s close. Until then you see all of {you.city || "your city"}.</p>
+        <button
+          onClick={onLocate}
+          disabled={locating}
+          className="press mt-3 flex h-10 items-center gap-1.5 rounded-full bg-mint px-4 text-[13.5px] font-semibold text-white disabled:opacity-70"
+          style={{ boxShadow: "var(--shadow-mint)" }}
+        >
+          {locating ? <Loader2 size={15} className="animate-spin" /> : <LocateFixed size={15} />} Use my location
+        </button>
+        {locErr && <p role="alert" className="mt-2 text-[12.5px] font-semibold text-rose">{locErr}</p>}
+      </div>
+    );
+  }
+  return (
+    <div className="mx-4 mt-4">
+      <div className="flex items-center gap-2">
+        <button
+          onClick={onLocate}
+          disabled={locating}
+          aria-label="Update my location"
+          className="press flex min-w-0 flex-1 items-center gap-1.5 text-left text-[13px] text-ink-soft"
+        >
+          {locating ? <Loader2 size={14} className="shrink-0 animate-spin text-mint-deep" /> : <MapPin size={14} className="shrink-0 text-mint-deep" />}
+          <span className="truncate">
+            Near <span className="font-semibold text-ink">{you?.place || "you"}</span>
+          </span>
+          <LocateFixed size={12} className="shrink-0 text-ink-faint" />
+        </button>
+        <div role="radiogroup" aria-label="How far" className="flex shrink-0 rounded-full border border-line bg-surface p-0.5">
+          {([5, 10] as const).map((r) => {
+            const on = radius === r;
+            return (
+              <button
+                key={r}
+                role="radio"
+                aria-checked={on}
+                onClick={() => setRadius(r)}
+                className={`press relative h-8 rounded-full px-3 text-[12.5px] font-semibold transition-colors ${on ? "text-white" : "text-ink-soft"}`}
+              >
+                {on && (
+                  <motion.span
+                    layoutId="explore-radius"
+                    className="absolute inset-0 rounded-full bg-mint"
+                    transition={reduce ? { duration: 0 } : { type: "spring", duration: 0.3, bounce: 0.15 }}
+                  />
+                )}
+                <span className="tnum relative">{r} km</span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+      {locErr && <p role="alert" className="mt-1.5 text-[12.5px] font-semibold text-rose">{locErr}</p>}
+    </div>
+  );
+}
 
 function dayKey(d: Date) {
   return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
@@ -568,6 +688,9 @@ function PlanCard({ p }: { p: Plan }) {
         <p className="mt-1 flex min-w-0 items-center gap-1.5 text-[13.5px] text-ink-soft">
           <span className="truncate">{where}</span>
           {p.venue && p.neighborhood && <span className="shrink-0 text-ink-faint">· {p.neighborhood}</span>}
+          {p.km != null && (
+            <span className="tnum shrink-0 text-ink-faint">· {p.km < 1 ? "<1" : p.km.toFixed(p.km < 10 ? 1 : 0)} km</span>
+          )}
           <span className="shrink-0 text-ink-faint">·</span>
           <span className={`tnum shrink-0 ${nearlyFull ? "font-semibold text-[#b45309]" : p.spotsLeft === 0 ? "text-ink-faint" : ""}`}>
             {p.spotsLeft === 0 ? "Full" : `${p.spotsLeft} ${p.spotsLeft === 1 ? "spot" : "spots"} left`}
@@ -792,6 +915,18 @@ function Empty({ Icon, text, action }: { Icon: typeof CalendarDays; text: string
   );
 }
 
-function EmptyPlans() {
-  return <Empty Icon={CalendarDays} text="Nothing on the calendar this week. Post a plan and people nearby can jump in." action={{ href: "/meet/create", label: "Start a plan" }} />;
+function EmptyPlans({ radius, onWiden }: { radius: number | null; onWiden?: () => void }) {
+  const text = radius
+    ? `Nothing within ${radius} km this week. Post a plan and people nearby can jump in.`
+    : "Nothing on the calendar this week. Post a plan and people nearby can jump in.";
+  return (
+    <>
+      <Empty Icon={CalendarDays} text={text} action={{ href: "/meet/create", label: "Start a plan" }} />
+      {onWiden && (
+        <button onClick={onWiden} className="press mx-auto -mt-4 block text-[13.5px] font-semibold text-mint-deep">
+          Look within 10 km instead
+        </button>
+      )}
+    </>
+  );
 }

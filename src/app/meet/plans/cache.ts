@@ -20,6 +20,8 @@ export type Plan = {
   cover: string;
   faces: string[];
   imIn: boolean;
+  km: number | null;
+  near: boolean;
 };
 
 export type Group = {
@@ -37,7 +39,7 @@ export type Group = {
   next: { id: string; startAt: string; durationMins: number; going: number } | null;
 };
 
-export type You = { city: string; lat: number | null; lng: number | null };
+export type You = { city: string; place: string; lat: number | null; lng: number | null; located: boolean; radius: 5 | 10 };
 
 export const plansCache: { plans: Plan[] | null; groups: Group[] | null; weekCount: number | null; you: You | null } = {
   plans: null,

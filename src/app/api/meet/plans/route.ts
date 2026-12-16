@@ -6,6 +6,7 @@ import { DEFAULT_CATEGORIES } from "@/lib/config";
 import { coverFor } from "@/lib/covers";
 import { portraitFor } from "@/lib/photos";
 import { clashLabel, findClash } from "@/lib/clash";
+import { RADII, distanceKm, latLngOf, toPoint, type Radius } from "@/lib/geo";
 
 const CAT: Record<string, string> = Object.fromEntries(
   (DEFAULT_CATEGORIES as { id: string; label: string }[]).map((c) => [c.id, c.label])
@@ -18,21 +19,30 @@ function whenLabel(d: Date) {
   return `${day}, ${time}`;
 }
 
-export async function GET() {
+export async function GET(req: Request) {
   const me = await getCurrentUser();
   if (!me?._id) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   const d = await getDb();
   const now = Date.now();
   const meId = String(me._id);
-  // Plans in your city, plus any plan you are in wherever it is. Ended plans drop off after 2 h.
+  // ?radius=5|10 km around where you are (10 by default). Without a location we fall back to your city.
+  const asked = Number(new URL(req.url).searchParams.get("radius"));
+  const radius: Radius = (RADII as readonly number[]).includes(asked) ? (asked as Radius) : 10;
+  const here = latLngOf(me.location);
+  // Plans near you, plus any plan you are in wherever it is. Ended plans drop off after 2 h.
   const live = { startAt: { $gte: new Date(now - 2 * 3600 * 1000) } };
-  const inCity = me.city ? { ...live, city: me.city } : live;
+  const inCity = here
+    ? { ...live, location: { $geoWithin: { $centerSphere: [[here.lng, here.lat], radius / 6378.1] } } }
+    : me.city
+      ? { ...live, city: me.city }
+      : live;
   const [cityActs, myActs, weekCount] = await Promise.all([
-    d.collection("activities").find(inCity).sort({ startAt: 1 }).limit(20).toArray(),
+    d.collection("activities").find(inCity).sort({ startAt: 1 }).limit(40).toArray(),
     d.collection("activities").find({ ...live, rsvps: { $elemMatch: { userId: meId, status: "in" } } }).toArray(),
     d.collection("activities").countDocuments({ ...inCity, startAt: { $gte: new Date(now), $lt: new Date(now + 7 * 864e5) } }),
   ]);
   const seen = new Set(cityActs.map((a) => String(a._id)));
+  const near = new Set(seen);
   const upcoming = [...cityActs, ...myActs.filter((a) => !seen.has(String(a._id)))]
     .map((a) => ({ a, start: new Date(a.startAt as string | Date) }))
     .sort((x, y) => x.start.getTime() - y.start.getTime());
@@ -73,11 +83,17 @@ export async function GET() {
         recurring: a.recurrence && a.recurrence !== "once",
         lat: coords ? coords[1] : null,
         lng: coords ? coords[0] : null,
+        // how far from you, and whether it's inside the radius (your own far-off plans still come back for Going)
+        km: here && coords ? distanceKm(here, { lat: coords[1], lng: coords[0] }) : null,
+        near: near.has(String(a._id)),
       };
     });
 
-  const home = (me.location as { coordinates?: number[] } | undefined)?.coordinates;
-  return NextResponse.json({ plans, weekCount, you: { city: me.city ?? "", lat: home?.[1] ?? null, lng: home?.[0] ?? null } });
+  return NextResponse.json({
+    plans,
+    weekCount,
+    you: { city: me.city ?? "", place: me.neighborhood ?? "", lat: here?.lat ?? null, lng: here?.lng ?? null, located: !!here, radius },
+  });
 }
 
 export async function POST(req: Request) {
@@ -106,7 +122,10 @@ export async function POST(req: Request) {
   const lat = Number(b.lat);
   const lng = Number(b.lng);
   const location =
-    Number.isFinite(lat) && Number.isFinite(lng) ? { type: "Point", coordinates: [lng, lat] } : me.location ?? null;
+    Number.isFinite(lat) && Number.isFinite(lng) ? toPoint({ lat, lng }) : (() => {
+      const mine = latLngOf(me.location);
+      return mine ? toPoint(mine) : null;
+    })();
   const doc = {
     title: String(b.title).trim().slice(0, 120),
     description: String(b.description ?? "").slice(0, 600),
