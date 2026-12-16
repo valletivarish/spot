@@ -5,7 +5,7 @@ import { LikeBurst } from "@/components/LikeBurst";
 import { useCallback, useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { ArrowLeft, MapPin, CalendarDays, Check, CalendarX, Share2, Users, Gauge, UsersRound, ArrowUpRight, CalendarClock, Loader2 } from "lucide-react";
+import { ArrowLeft, MapPin, CalendarDays, Check, CalendarX, Share2, Users, Gauge, UsersRound, ArrowUpRight, CalendarClock, Loader2, ChevronRight, Lock, Megaphone, MessagesSquare } from "lucide-react";
 import { Skeleton } from "@/components/Skeleton";
 import { Tick, WhenChip } from "@/components/ui";
 import { haptic } from "@/lib/haptics";
@@ -37,6 +37,9 @@ type Detail = {
   attendees: Person[];
   joinBlock: "full" | "women" | "started" | "ended" | "clash" | null;
   clash: { id: string; title: string; startAt: string; durationMins: number } | null;
+  isHost: boolean;
+  chatMode: "everyone" | "host" | "off";
+  chatCount: number;
 };
 
 const BLOCKED: Record<string, string> = { full: "Plan is full", women: "Women only", started: "Already started", ended: "Plan has ended", clash: "Time clash" };
@@ -293,6 +296,8 @@ export default function PlanDetail() {
           )}
         </AnimatePresence>
 
+        <ChatEntry p={p} />
+
         <div className="mt-4 divide-y divide-line rounded-3xl bg-surface px-4" style={{ boxShadow: "var(--shadow-card)" }}>
           <Fact Icon={CalendarDays} label={dateLong} sub={`${clock(start)} to ${clock(end)} · ${p.durationMins} min`} />
           <Fact
@@ -518,6 +523,49 @@ function ClashCard({ clash, leaving, onLeave }: { clash: NonNullable<Detail["cla
         </button>
       </div>
     </div>
+  );
+}
+
+/** The plan's group chat: open for people going (and the host), a locked preview for everyone else. */
+function ChatEntry({ p }: { p: Detail }) {
+  const member = p.imIn || p.isHost;
+  if (p.chatMode === "off" && !p.isHost) return null;
+  if (!member) {
+    return (
+      <div className="mt-4 flex items-center gap-3 rounded-3xl border border-dashed border-line-strong px-4 py-3.5">
+        <span className="grid size-10 shrink-0 place-items-center rounded-full bg-surface-2 text-ink-soft">
+          <Lock size={17} />
+        </span>
+        <p className="min-w-0 flex-1 text-[13.5px] text-ink-soft">
+          <span className="font-semibold text-ink">Group chat</span> opens once you&apos;re in. Sort out where to meet with the people going.
+        </p>
+      </div>
+    );
+  }
+  const Icon = p.chatMode === "host" ? Megaphone : MessagesSquare;
+  const sub =
+    p.chatMode === "off"
+      ? "Off for everyone. Tap to change"
+      : p.chatMode === "host"
+        ? p.isHost ? "Announcements: only you post" : "Updates from the host"
+        : p.chatCount
+          ? `${p.chatCount} ${p.chatCount === 1 ? "message" : "messages"} so far`
+          : `Say hi to the ${Math.max(0, p.going - 1)} others going`;
+  return (
+    <Link
+      href={`/plan-chat/${p.id}`}
+      className="press mt-4 flex items-center gap-3 rounded-3xl bg-mint px-4 py-3.5 text-white"
+      style={{ boxShadow: "var(--shadow-mint)" }}
+    >
+      <span className="grid size-10 shrink-0 place-items-center rounded-full bg-white/20">
+        <Icon size={18} />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-[15px] font-semibold">Group chat</span>
+        <span className="block truncate text-[12.5px] text-white/80">{sub}</span>
+      </span>
+      <ChevronRight size={18} className="shrink-0 text-white/80" />
+    </Link>
   );
 }
 

@@ -39,6 +39,7 @@ const KIND: Record<string, { Icon: typeof Heart; cls: string }> = {
   rsvp: { Icon: CalendarCheck, cls: "bg-mint text-white" },
   join: { Icon: UserPlus, cls: "bg-mint text-white" },
   wave: { Icon: Hand, cls: "bg-ember text-white" },
+  "plan-chat": { Icon: MessageSquare, cls: "bg-mint text-white" },
   friend: { Icon: UserPlus, cls: "bg-mint text-white" },
 };
 
@@ -70,6 +71,7 @@ function Inbox() {
   const reduce = useReducedMotion();
 
   const [convos, setConvos] = useState<Convo[] | null>(null);
+  const [planChats, setPlanChats] = useState<PlanChat[]>([]);
   const [notes, setNotes] = useState<Note[] | null>(null);
   const [unread, setUnread] = useState(0);
 
@@ -78,6 +80,10 @@ function Inbox() {
       .then((r) => r.json())
       .then((d) => setConvos(d.convos ?? []))
       .catch(() => setConvos([]));
+    fetch("/api/meet/plan-chats")
+      .then((r) => (r.ok ? r.json() : { chats: [] }))
+      .then((d) => setPlanChats(d.chats ?? []))
+      .catch(() => {});
     fetch("/api/me/notifications")
       .then((r) => (r.ok ? r.json() : { items: [], unread: 0 }))
       .then((d) => {
@@ -164,7 +170,14 @@ function Inbox() {
           transition={{ duration: 0.22, ease: EASE }}
           className="mt-4"
         >
-          {tab === "chats" ? <Chats convos={convos} /> : <Activity notes={notes} />}
+          {tab === "chats" ? (
+            <>
+              <PlanChats chats={planChats} />
+              <Chats convos={convos} />
+            </>
+          ) : (
+            <Activity notes={notes} />
+          )}
         </motion.div>
       </AnimatePresence>
     </div>
@@ -199,6 +212,35 @@ function Empty({ Icon, line, action, href }: { Icon: typeof Bell; line: string; 
         {action}
       </Link>
     </div>
+  );
+}
+
+type PlanChat = { id: string; title: string; startAt: string; cover: string; lastText: string; lastMine: boolean; lastAt: string | null };
+
+/** Group chats for the plans you're going to, as a row of covers above your one-to-one chats. */
+function PlanChats({ chats }: { chats: PlanChat[] }) {
+  if (!chats.length) return null;
+  return (
+    <section aria-label="Plan chats" className="mb-4">
+      <h2 className="px-4 pb-2 text-[12px] font-semibold uppercase tracking-[0.08em] text-ink-faint">Plan chats</h2>
+      <ul className="no-bar flex snap-x scroll-px-4 gap-2.5 overflow-x-auto px-4 pb-1">
+        {chats.map((c) => (
+          <li key={c.id} className="w-[180px] shrink-0 snap-start">
+            <Link href={`/plan-chat/${c.id}`} className="press block overflow-hidden rounded-3xl bg-surface" style={{ boxShadow: "var(--shadow-card)" }}>
+              <span className="relative block h-16">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={c.cover} alt="" className="absolute inset-0 size-full object-cover" />
+                <span className="absolute inset-0 bg-gradient-to-t from-black/55 to-transparent" />
+                <span className="absolute bottom-1.5 left-2.5 right-2.5 truncate text-[13px] font-semibold text-white">{c.title}</span>
+              </span>
+              <span className="block truncate px-3 py-2 text-[12.5px] text-ink-soft">
+                {c.lastText ? `${c.lastMine ? "You: " : ""}${c.lastText}` : "No messages yet"}
+              </span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 

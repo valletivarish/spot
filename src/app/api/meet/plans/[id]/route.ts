@@ -7,6 +7,7 @@ import { DEFAULT_CATEGORIES } from "@/lib/config";
 import { portraitFor } from "@/lib/photos";
 import { coverFor } from "@/lib/covers";
 import { clashLabel, findClash } from "@/lib/clash";
+import { chatModeOf } from "@/lib/planChat";
 
 const CAT: Record<string, string> = Object.fromEntries(
   (DEFAULT_CATEGORIES as { id: string; label: string }[]).map((c) => [c.id, c.label])
@@ -55,6 +56,8 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   const coords = (a.location as { coordinates?: number[] } | undefined)?.coordinates;
   const imIn = rsvps.some((r) => String(r.userId) === myId && r.status === "in");
   const block = imIn ? null : joinBlock(a, me.gender);
+  const isHost = String(a.organizerId ?? "") === myId;
+  const chatCount = imIn || isHost ? await d.collection("planMessages").countDocuments({ planId: id, system: { $ne: true } }) : 0;
   // another plan of yours at the same time: you have to leave it before you can join this one
   const clash = imIn || block ? null : await findClash(d, myId, new Date(a.startAt as string | Date), Number(a.durationMins) || 60, id);
   // keep RSVP order so the newest arrival lands at the end of the faces row
@@ -84,6 +87,9 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
     going: goingIds.length,
     spotsLeft: Math.max(0, capacity - goingIds.length),
     imIn,
+    isHost,
+    chatMode: chatModeOf(a),
+    chatCount,
     // why you can't join, so the button can say so before you tap: "full" | "women" | "started" | "ended" | "clash"
     joinBlock: block?.code ?? (clash ? "clash" : null),
     clash,
