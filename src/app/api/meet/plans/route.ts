@@ -5,6 +5,7 @@ import { getCurrentUser } from "@/lib/session";
 import { DEFAULT_CATEGORIES } from "@/lib/config";
 import { coverFor } from "@/lib/covers";
 import { portraitFor } from "@/lib/photos";
+import { clashLabel, findClash } from "@/lib/clash";
 
 const CAT: Record<string, string> = Object.fromEntries(
   (DEFAULT_CATEGORIES as { id: string; label: string }[]).map((c) => [c.id, c.label])
@@ -91,6 +92,11 @@ export async function POST(req: Request) {
   if (+startAt < Date.now() - 60_000) return NextResponse.json({ error: "Pick a time that hasn't passed yet" }, { status: 400 });
   if (+startAt > Date.now() + 365 * 864e5) return NextResponse.json({ error: "Pick a time within the next year" }, { status: 400 });
   const d = await getDb();
+  // Hosting puts you in the plan, so it can't sit on top of one you're already going to.
+  const clash = await findClash(d, String(me._id), startAt, Number(b.durationMins) || 60);
+  if (clash) {
+    return NextResponse.json({ error: `You're already going to ${clashLabel(clash)} then. Pick another time or leave that plan.`, code: "clash", clash }, { status: 409 });
+  }
   // Posting a session for a group you are in links the plan to it.
   const group =
     typeof b.groupId === "string" && ObjectId.isValid(b.groupId)

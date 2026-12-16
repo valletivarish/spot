@@ -6,6 +6,7 @@ import { notify } from "@/lib/notify";
 import { DEFAULT_CATEGORIES } from "@/lib/config";
 import { portraitFor } from "@/lib/photos";
 import { coverFor } from "@/lib/covers";
+import { clashLabel, findClash } from "@/lib/clash";
 
 const CAT: Record<string, string> = Object.fromEntries(
   (DEFAULT_CATEGORIES as { id: string; label: string }[]).map((c) => [c.id, c.label])
@@ -54,6 +55,8 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   const coords = (a.location as { coordinates?: number[] } | undefined)?.coordinates;
   const imIn = rsvps.some((r) => String(r.userId) === myId && r.status === "in");
   const block = imIn ? null : joinBlock(a, me.gender);
+  // another plan of yours at the same time: you have to leave it before you can join this one
+  const clash = imIn || block ? null : await findClash(d, myId, new Date(a.startAt as string | Date), Number(a.durationMins) || 60, id);
   // keep RSVP order so the newest arrival lands at the end of the faces row
   const order = new Map(goingIds.map((g, i) => [String(g), i]));
   users.sort((x, y) => (order.get(String(x._id)) ?? 0) - (order.get(String(y._id)) ?? 0));
@@ -81,8 +84,9 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
     going: goingIds.length,
     spotsLeft: Math.max(0, capacity - goingIds.length),
     imIn,
-    // why you can't join, so the button can say so before you tap: "full" | "women" | "started" | "ended"
-    joinBlock: block?.code ?? null,
+    // why you can't join, so the button can say so before you tap: "full" | "women" | "started" | "ended" | "clash"
+    joinBlock: block?.code ?? (clash ? "clash" : null),
+    clash,
     attendees: users.map((u) => ({
       id: String(u._id),
       name: u.name as string,
@@ -111,6 +115,13 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   if (rsvps.some((r) => r.userId === myId && r.status === "in")) return NextResponse.json({ imIn: true });
   const block = joinBlock(plan, me.gender);
   if (block) return NextResponse.json({ error: block.error, code: block.code }, { status: 409 });
+  const clash = await findClash(d, myId, new Date(plan.startAt as string | Date), Number(plan.durationMins) || 60, id);
+  if (clash) {
+    return NextResponse.json(
+      { error: `You're already going to ${clashLabel(clash)} at that time. Leave it first.`, code: "clash", clash },
+      { status: 409 },
+    );
+  }
   // The capacity check is repeated in the filter so two last-second joins can't both get the final spot.
   const cap = Number(plan.capacity) || 0;
   const r = await d.collection("activities").updateOne(

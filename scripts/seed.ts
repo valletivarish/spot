@@ -180,12 +180,18 @@ async function main() {
     allVenues.push(...venues);
     const venueByType = (t: string) => venues.filter((v) => v.type === t);
 
+    // Nobody can be at two plans at once (the app enforces it), so seed attendees the same way.
+    const busy = new Map<string, [number, number][]>();
+    const free = (u: { _id: ObjectId }, s0: number, e0: number) => !(busy.get(String(u._id)) ?? []).some(([s1, e1]) => s0 < e1 && s1 < e0);
     const activities = ACT_TEMPLATES.map((s) => {
       const def = CAT_DEF[s.cat] ?? { cap: 8, dur: 90 };
       const venue = pick(venueByType(s.vt).length ? venueByType(s.vt) : venues);
       const organizer = pick(cityUsers);
       const goingCount = Math.min(def.cap, Math.max(2, Math.round(def.cap * (0.45 + Math.random() * 0.6))));
-      const attendees = sample(cityUsers, goingCount);
+      const s0 = +at(s.day, s.hour);
+      const e0 = s0 + def.dur * 60e3;
+      const attendees = sample(cityUsers.filter((u) => free(u, s0, e0)), goingCount);
+      for (const u of attendees) busy.set(String(u._id), [...(busy.get(String(u._id)) ?? []), [s0, e0]]);
       return {
         _id: new ObjectId(), title: s.title, description: pick(["All welcome, friendly and on time.", "Regular crew + new faces. Come say hi!", "We split teams fairly. Bring your energy.", "Beginners encouraged. We'll show you the ropes."]),
         category: s.cat, organizerId: organizer._id, venueId: venue._id, venueName: venue.name, neighborhood: venue.neighborhood, city: cd.city, location: venue.location,
