@@ -16,7 +16,7 @@ export async function GET() {
   if (!me?._id) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   const d = await getDb();
   const myId = String(me._id);
-  // Crews in your city, plus any you are in elsewhere.
+  // Groups in your city, plus any you are in elsewhere.
   const docs = await d
     .collection("groups")
     .find(me.city ? { $or: [{ city: me.city }, { "members.userId": myId }] } : {})

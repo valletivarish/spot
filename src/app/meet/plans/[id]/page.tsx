@@ -5,7 +5,7 @@ import { LikeBurst } from "@/components/LikeBurst";
 import { useCallback, useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { ArrowLeft, MapPin, CalendarDays, Check, CalendarX, Share2, Users, Gauge, UsersRound, ArrowUpRight } from "lucide-react";
+import { ArrowLeft, MapPin, CalendarDays, Check, CalendarX, Share2, Users, Gauge, UsersRound, ArrowUpRight, CalendarClock, Loader2, ChevronRight, Lock, Megaphone, MessagesSquare } from "lucide-react";
 import { Skeleton } from "@/components/Skeleton";
 import { Tick, WhenChip } from "@/components/ui";
 import { haptic } from "@/lib/haptics";
@@ -35,10 +35,14 @@ type Detail = {
   host: Person | null;
   group: { id: string; name: string } | null;
   attendees: Person[];
-  joinBlock: "full" | "women" | "started" | "ended" | null;
+  joinBlock: "full" | "women" | "started" | "ended" | "clash" | null;
+  clash: { id: string; title: string; startAt: string; durationMins: number } | null;
+  isHost: boolean;
+  chatMode: "everyone" | "host" | "off";
+  chatCount: number;
 };
 
-const BLOCKED: Record<string, string> = { full: "Plan is full", women: "Women only", started: "Already started", ended: "Plan has ended" };
+const BLOCKED: Record<string, string> = { full: "Plan is full", women: "Women only", started: "Already started", ended: "Plan has ended", clash: "Time clash" };
 
 const EASE = [0.16, 1, 0.3, 1] as const;
 const MAX_FACES = 12;
@@ -119,6 +123,28 @@ export default function PlanDetail() {
       oops(fail);
     } finally {
       setBusy(false);
+    }
+  }
+
+  // Leaving the plan that clashes is a deliberate step; after it, this plan's button opens up.
+  const [leaving, setLeaving] = useState(false);
+  async function leaveClash() {
+    if (!p || p === "missing" || !p.clash) return;
+    haptic("tick");
+    setLeaving(true);
+    try {
+      const r = await fetch(`/api/meet/plans/${p.clash.id}`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ action: "out" }),
+      });
+      if (!r.ok) oops(await errorOf(r, "Couldn't leave that plan. Try again."));
+      plansCache.plans = null; // the Plans lists change too
+      await load();
+    } catch {
+      oops("Couldn't leave that plan. Try again.");
+    } finally {
+      setLeaving(false);
     }
   }
 
@@ -251,6 +277,10 @@ export default function PlanDetail() {
       <div className="stagger px-4">
         {left !== null && <Countdown secs={left} />}
 
+        {blocked === "clash" && p.clash && (
+          <ClashCard clash={p.clash} leaving={leaving} onLeave={leaveClash} />
+        )}
+
         <AnimatePresence initial={false}>
           {p.imIn && (
             <motion.div
@@ -265,6 +295,8 @@ export default function PlanDetail() {
             </motion.div>
           )}
         </AnimatePresence>
+
+        <ChatEntry p={p} />
 
         <div className="mt-4 divide-y divide-line rounded-3xl bg-surface px-4" style={{ boxShadow: "var(--shadow-card)" }}>
           <Fact Icon={CalendarDays} label={dateLong} sub={`${clock(start)} to ${clock(end)} · ${p.durationMins} min`} />
@@ -456,6 +488,84 @@ export default function PlanDetail() {
         </div>
       </div>
     </div>
+  );
+}
+
+/** You're already going to something at this time: say what, and offer the way out. */
+function ClashCard({ clash, leaving, onLeave }: { clash: NonNullable<Detail["clash"]>; leaving: boolean; onLeave: () => void }) {
+  const s = new Date(clash.startAt);
+  const e = new Date(+s + clash.durationMins * 6e4);
+  const day = s.toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short" });
+  return (
+    <div role="alert" className="mt-4 rounded-3xl border border-[#f2c48d] bg-[#fff6ea] p-4">
+      <div className="flex items-start gap-3">
+        <span className="grid size-10 shrink-0 place-items-center rounded-full bg-[#fde3c2] text-[#b45309]">
+          <CalendarClock size={19} />
+        </span>
+        <div className="min-w-0 flex-1">
+          <p className="text-[15px] font-semibold text-ink">You have another plan then</p>
+          <p className="mt-0.5 text-[13.5px] leading-snug text-ink-soft">
+            You&apos;re going to <span className="font-semibold text-ink">{clash.title}</span>, {day}, {clock(s)} to {clock(e)}. Leave it to join this one.
+          </p>
+        </div>
+      </div>
+      <div className="mt-3.5 flex gap-2 pl-[52px]">
+        <Link href={`/meet/plans/${clash.id}`} className="press flex h-9 items-center rounded-full bg-surface px-3.5 text-[13px] font-semibold text-ink" style={{ boxShadow: "var(--shadow-card)" }}>
+          View that plan
+        </Link>
+        <button
+          onClick={onLeave}
+          disabled={leaving}
+          className="press flex h-9 items-center gap-1.5 rounded-full bg-[#b45309] px-3.5 text-[13px] font-semibold text-white disabled:opacity-70"
+        >
+          {leaving && <Loader2 size={14} className="animate-spin" />}
+          Leave that plan
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/** The plan's group chat: open for people going (and the host), a locked preview for everyone else. */
+function ChatEntry({ p }: { p: Detail }) {
+  const member = p.imIn || p.isHost;
+  if (p.chatMode === "off" && !p.isHost) return null;
+  if (!member) {
+    return (
+      <div className="mt-4 flex items-center gap-3 rounded-3xl border border-dashed border-line-strong px-4 py-3.5">
+        <span className="grid size-10 shrink-0 place-items-center rounded-full bg-surface-2 text-ink-soft">
+          <Lock size={17} />
+        </span>
+        <p className="min-w-0 flex-1 text-[13.5px] text-ink-soft">
+          <span className="font-semibold text-ink">Group chat</span> opens once you&apos;re in. Sort out where to meet with the people going.
+        </p>
+      </div>
+    );
+  }
+  const Icon = p.chatMode === "host" ? Megaphone : MessagesSquare;
+  const sub =
+    p.chatMode === "off"
+      ? "Off for everyone. Tap to change"
+      : p.chatMode === "host"
+        ? p.isHost ? "Announcements: only you post" : "Updates from the host"
+        : p.chatCount
+          ? `${p.chatCount} ${p.chatCount === 1 ? "message" : "messages"} so far`
+          : `Say hi to the ${Math.max(0, p.going - 1)} others going`;
+  return (
+    <Link
+      href={`/plan-chat/${p.id}`}
+      className="press mt-4 flex items-center gap-3 rounded-3xl bg-mint px-4 py-3.5 text-white"
+      style={{ boxShadow: "var(--shadow-mint)" }}
+    >
+      <span className="grid size-10 shrink-0 place-items-center rounded-full bg-white/20">
+        <Icon size={18} />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-[15px] font-semibold">Group chat</span>
+        <span className="block truncate text-[12.5px] text-white/80">{sub}</span>
+      </span>
+      <ChevronRight size={18} className="shrink-0 text-white/80" />
+    </Link>
   );
 }
 

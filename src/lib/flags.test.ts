@@ -18,23 +18,23 @@ describe("resolveFlag, hierarchical precedence", () => {
     const flag = {
       key: "x", defaultEnabled: false,
       rules: [
-        { scope: "city" as const, value: "Bengaluru", enabled: true },
+        { scope: "city" as const, value: "Hyderabad", enabled: true },
         { scope: "user" as const, value: "u1", enabled: false },
       ],
     };
-    expect(resolveFlag(flag, { userId: "u1", city: "Bengaluru" })).toBe(false); // user rule wins
-    expect(resolveFlag(flag, { userId: "u2", city: "Bengaluru" })).toBe(true); // falls to city
+    expect(resolveFlag(flag, { userId: "u1", city: "Hyderabad" })).toBe(false); // user rule wins
+    expect(resolveFlag(flag, { userId: "u2", city: "Hyderabad" })).toBe(true); // falls to city
   });
 
   it("neighborhood beats city", () => {
     const flag = {
       key: "x", defaultEnabled: false,
       rules: [
-        { scope: "city" as const, value: "Bengaluru", enabled: false },
-        { scope: "neighborhood" as const, value: "HSR Layout", enabled: true },
+        { scope: "city" as const, value: "Hyderabad", enabled: false },
+        { scope: "neighborhood" as const, value: "Gachibowli", enabled: true },
       ],
     };
-    expect(resolveFlag(flag, { city: "Bengaluru", neighborhood: "HSR Layout" })).toBe(true);
+    expect(resolveFlag(flag, { city: "Hyderabad", neighborhood: "Gachibowli" })).toBe(true);
   });
 
   it("cohort targeting works", () => {

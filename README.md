@@ -1,6 +1,6 @@
 # Spot — *Plans, not posts.*
 
-A hyperlocal activity & community app: discover real-world activities nearby, RSVP, build recurring communities, and gather your people — **participation over passive scrolling**. The opposite of a doomscroll feed.
+A hyperlocal activity & community app for **Hyderabad**: discover real-world activities nearby, RSVP, build recurring communities, and gather your people — **participation over passive scrolling**. The opposite of a doomscroll feed.
 
 > Strategy & full product analysis: `~/.claude/plans/you-are-a-multi-agent-moonlit-harbor.md`
 
@@ -14,10 +14,10 @@ A hyperlocal activity & community app: discover real-world activities nearby, RS
 ```bash
 # MongoDB must be running locally (mongodb://localhost:27017/spot)
 pnpm install
-pnpm seed     # seeds a living HSR Layout, Bengaluru world
+pnpm seed     # seeds a living Hyderabad: Gachibowli to the Old City
 pnpm dev      # http://localhost:3000
 ```
-**Log in:** phone `9000000001`, OTP `123456` → signs in as the **founder** (Tarun).
+**Log in:** phone `9000000001`, OTP `123456` → signs in as the **founder** (Tarun, Gachibowli).
 Any other number runs the full onboarding (phone → OTP → profile).
 
 ## What's here

@@ -3,11 +3,15 @@ import { getDb } from "@/lib/db";
 import { getCurrentUser } from "@/lib/session";
 import { DEFAULT_CATEGORIES } from "@/lib/config";
 import { portraitFor } from "@/lib/photos";
+import { friendMap, friendsOf, mutualCount } from "@/lib/friends";
 
 const CAT: Record<string, string> = Object.fromEntries(
   (DEFAULT_CATEGORIES as { id: string; label: string }[]).map((c) => [c.id, c.label])
 );
 const pretty = (id: string) => CAT[id] ?? id.replace(/-/g, " ").replace(/\b\w/g, (m) => m.toUpperCase());
+
+const RANK = { received: 0, none: 1, sent: 1, friends: 2 } as const;
+const rank = (s: keyof typeof RANK) => RANK[s];
 
 export async function GET() {
   const me = await getCurrentUser();
@@ -31,14 +35,16 @@ export async function GET() {
     for (const r of (a.rsvps as { userId: string; status: string }[]) ?? [])
       if (r.status === "in" && !samePlan.has(r.userId)) samePlan.set(r.userId, a.title as string);
   const blocked = new Set((me.blockedIds ?? []).map((x) => String(x)));
+  const visible = docs.filter(
+    (u) =>
+      String(u._id) !== String(me._id) &&
+      !blocked.has(String(u._id)) &&
+      !((u.blockedIds as string[]) ?? []).map(String).includes(String(me._id))
+  );
+  const [mine, theirFriends] = await Promise.all([friendMap(d, myId), friendsOf(d, visible.map((u) => String(u._id)))]);
+  const myFriends = new Set([...mine].filter(([, s]) => s === "friends").map(([id]) => id));
 
-  const people = docs
-    .filter(
-      (u) =>
-        String(u._id) !== String(me._id) &&
-        !blocked.has(String(u._id)) &&
-        !((u.blockedIds as string[]) ?? []).map(String).includes(String(me._id))
-    )
+  const people = visible
     .map((u) => {
       const interests: string[] = u.interests ?? [];
       const shared = interests.filter((i) => myInterests.has(i));
@@ -52,10 +58,13 @@ export async function GET() {
         shared: shared.map(pretty),
         sharedCount: shared.length,
         photo: portraitFor(seed, u.gender as string),
+        friend: mine.get(String(u._id)) ?? "none",
+        mutual: mutualCount(myFriends, theirFriends.get(String(u._id))),
       };
     })
-    .sort((a, b) => Number(!!b.samePlan) - Number(!!a.samePlan) || b.sharedCount - a.sharedCount || Number(b.sameArea) - Number(a.sameArea))
-    .slice(0, 18);
+    // requests waiting on you first, then new people (most in common first), friends you already have last
+    .sort((a, b) => rank(a.friend) - rank(b.friend) || b.mutual - a.mutual || Number(!!b.samePlan) - Number(!!a.samePlan) || b.sharedCount - a.sharedCount || Number(b.sameArea) - Number(a.sameArea))
+    .slice(0, 24);
 
-  return NextResponse.json({ people, you: { neighborhood: myNbhd ?? "your area" } });
+  return NextResponse.json({ people, friendCount: myFriends.size, you: { neighborhood: myNbhd ?? "your area" } });
 }

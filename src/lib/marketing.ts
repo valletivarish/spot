@@ -211,9 +211,9 @@ export const INFLUENCERS: { handle: string; platform: "instagram" | "youtube"; f
   { handle: "@hyderabadi_foodie", platform: "instagram", followers: 42000, engagementRate: 6.2, neighborhood: "Madhapur", city: "Hyderabad", cuisineTags: ["biryani", "cafe"], rateBandRupees: 8000, barterOk: true },
   { handle: "@cafehopper.hyd", platform: "instagram", followers: 18500, engagementRate: 7.8, neighborhood: "Gachibowli", city: "Hyderabad", cuisineTags: ["cafe", "brunch"], rateBandRupees: 4000, barterOk: true },
   { handle: "@spice.diaries", platform: "instagram", followers: 31000, engagementRate: 5.1, neighborhood: "Jubilee Hills", city: "Hyderabad", cuisineTags: ["fine-dine", "pub"], rateBandRupees: 12000, barterOk: false },
-  { handle: "@blr.bites", platform: "instagram", followers: 47000, engagementRate: 4.9, neighborhood: "Indiranagar", city: "Bengaluru", cuisineTags: ["pub", "cafe"], rateBandRupees: 10000, barterOk: false },
-  { handle: "@koramangala.eats", platform: "instagram", followers: 22000, engagementRate: 8.3, neighborhood: "Koramangala", city: "Bengaluru", cuisineTags: ["cafe", "dessert"], rateBandRupees: 5000, barterOk: true },
-  { handle: "@hsr.foodwalk", platform: "instagram", followers: 13000, engagementRate: 9.1, neighborhood: "HSR Layout", city: "Bengaluru", cuisineTags: ["street", "cafe"], rateBandRupees: 3000, barterOk: true },
+  { handle: "@hyd.bites", platform: "instagram", followers: 47000, engagementRate: 4.9, neighborhood: "Banjara Hills", city: "Hyderabad", cuisineTags: ["pub", "cafe"], rateBandRupees: 10000, barterOk: false },
+  { handle: "@kondapur.eats", platform: "instagram", followers: 22000, engagementRate: 8.3, neighborhood: "Kondapur", city: "Hyderabad", cuisineTags: ["cafe", "dessert"], rateBandRupees: 5000, barterOk: true },
+  { handle: "@oldcity.foodwalk", platform: "instagram", followers: 13000, engagementRate: 9.1, neighborhood: "Charminar", city: "Hyderabad", cuisineTags: ["street", "cafe"], rateBandRupees: 3000, barterOk: true },
 ];
 
 export const rs = (paise: number) => `₹${Math.round(paise / 100).toLocaleString("en-IN")}`;

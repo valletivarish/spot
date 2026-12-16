@@ -3,6 +3,7 @@
 import { useEffect, useState, useCallback } from "react";
 import { MapPin, Loader2, LocateFixed } from "lucide-react";
 import { AnimatePresence, motion } from "framer-motion";
+import { locateMe } from "@/lib/locate";
 
 const swap = { initial: { opacity: 0, scale: 0.9 }, animate: { opacity: 1, scale: 1 }, exit: { opacity: 0, scale: 0.9 }, transition: { duration: 0.16, ease: [0.16, 1, 0.3, 1] as const } };
 
@@ -17,36 +18,18 @@ export function LocationPill() {
       .catch(() => {});
   }, []);
 
-  const detect = useCallback(
-    (reloadOnChange: boolean) => {
-      if (typeof navigator === "undefined" || !("geolocation" in navigator)) return;
-      setBusy(true);
-      navigator.geolocation.getCurrentPosition(
-        async (pos) => {
-          try {
-            const { latitude, longitude } = pos.coords;
-            const g = await fetch(`/api/geocode?lat=${latitude}&lng=${longitude}`).then((r) => r.json());
-            const neighborhood = g.neighborhood || "Nearby";
-            const city = g.city || "";
-            await fetch("/api/me/location", {
-              method: "POST",
-              headers: { "content-type": "application/json" },
-              body: JSON.stringify({ lat: latitude, lng: longitude, city, neighborhood }),
-            });
-            setPlace((prev) => {
-              if (reloadOnChange && prev && neighborhood !== prev) setTimeout(() => window.location.reload(), 250);
-              return neighborhood;
-            });
-          } finally {
-            setBusy(false);
-          }
-        },
-        () => setBusy(false),
-        { enableHighAccuracy: true, timeout: 8000, maximumAge: 60000 }
-      );
-    },
-    []
-  );
+  const detect = useCallback((reloadOnChange: boolean) => {
+    setBusy(true);
+    locateMe()
+      .then(({ neighborhood }) =>
+        setPlace((prev) => {
+          if (reloadOnChange && prev && neighborhood !== prev) setTimeout(() => window.location.reload(), 250);
+          return neighborhood;
+        }),
+      )
+      .catch(() => {})
+      .finally(() => setBusy(false));
+  }, []);
 
   // Take the real device location once, automatically, then on demand.
   useEffect(() => {

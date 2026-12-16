@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/session";
+import { latLngOf } from "@/lib/geo";
 
 // Forward place search (typeahead) via OpenStreetMap/Nominatim, biased to the
 // user's area so hyperlocal venues surface first. Server-side to set a proper
@@ -11,10 +12,10 @@ export async function GET(req: Request) {
   const q = (url.searchParams.get("q") ?? "").trim();
   if (q.length < 2) return NextResponse.json({ places: [] });
 
-  const coords = (me.location as { coordinates?: number[] } | undefined)?.coordinates;
+  const here = latLngOf(me.location);
   let viewbox = "";
-  if (coords && coords.length === 2) {
-    const [lng, lat] = coords;
+  if (here) {
+    const { lat, lng } = here;
     const d = 0.18; // ~18km bias box around the user
     viewbox = `&viewbox=${lng - d},${lat - d},${lng + d},${lat + d}`;
   }

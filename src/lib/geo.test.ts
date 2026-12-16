@@ -1,0 +1,29 @@
+import { describe, expect, it } from "vitest";
+import { distanceKm, latLngOf, toPoint } from "./geo";
+
+describe("latLngOf", () => {
+  it("reads GeoJSON points", () => {
+    expect(latLngOf({ type: "Point", coordinates: [78.35, 17.44] })).toEqual({ lat: 17.44, lng: 78.35 });
+  });
+  it("reads the older { lat, lng } shape", () => {
+    expect(latLngOf({ lat: 17.44, lng: 78.35 })).toEqual({ lat: 17.44, lng: 78.35 });
+  });
+  it("gives null for nothing usable", () => {
+    expect(latLngOf(undefined)).toBeNull();
+    expect(latLngOf({ coordinates: ["a", 1] })).toBeNull();
+  });
+  it("round-trips through toPoint", () => {
+    expect(latLngOf(toPoint({ lat: 17.4, lng: 78.4 }))).toEqual({ lat: 17.4, lng: 78.4 });
+  });
+});
+
+describe("distanceKm", () => {
+  it("measures Gachibowli to Charminar at roughly 15 km", () => {
+    const km = distanceKm({ lat: 17.4401, lng: 78.3489 }, { lat: 17.3616, lng: 78.4747 })!;
+    expect(km).toBeGreaterThan(14);
+    expect(km).toBeLessThan(17);
+  });
+  it("is zero for the same place", () => {
+    expect(distanceKm({ lat: 17.4, lng: 78.4 }, { lat: 17.4, lng: 78.4 })).toBe(0);
+  });
+});

@@ -65,9 +65,9 @@ export default function Welcome() {
         </motion.div>
 
         <motion.h1 initial={{ opacity: 0, y: reduce ? 0 : 14 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, delay: 0.08, ease: EASE }} className="mt-14 max-w-[14ch] font-display text-[3rem] font-light leading-[1.02] tracking-tight text-ink text-balance">
-          Meet your <span className="italic text-rose">city</span>.
+          Meet <span className="italic text-rose">Hyderabad</span>.
         </motion.h1>
-        <motion.p initial={{ opacity: 0, y: reduce ? 0 : 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.55, delay: 0.18, ease: EASE }} className="mt-3 max-w-[28ch] text-[15px] leading-relaxed text-ink-soft">Friends and dating, in one place, around where you actually are.</motion.p>
+        <motion.p initial={{ opacity: 0, y: reduce ? 0 : 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.55, delay: 0.18, ease: EASE }} className="mt-3 max-w-[28ch] text-[15px] leading-relaxed text-ink-soft">Friends and dating, in one place, from Gachibowli to the Old City.</motion.p>
       </div>
 
       <motion.div initial={{ opacity: 0, y: reduce ? 0 : 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.55, delay: 0.28, ease: EASE }}>
