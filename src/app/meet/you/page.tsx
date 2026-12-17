@@ -62,7 +62,7 @@ export default function You() {
           <img src={coverFor("neighbourhood", me.neighborhood, 900)} alt="" className="h-full w-full object-cover" />
           <div aria-hidden className="absolute inset-0 bg-gradient-to-t from-[#06301b]/85 via-[#0a8b4b]/35 to-transparent" />
           <p className="absolute bottom-4 right-4 flex items-center gap-1.5 rounded-full bg-white/20 px-2.5 py-1 text-[12px] font-semibold text-white backdrop-blur-md">
-            <MapPin size={12} /> {me.neighborhood}
+            <MapPin size={12} /> {me.neighborhood || me.city}
           </p>
           <Link
             href="/settings"
