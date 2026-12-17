@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { motion } from "framer-motion";
-import { Home, CalendarDays, Compass, Inbox, Users, ArrowLeftRight, Plus, Bell } from "lucide-react";
+import { Home, CalendarDays, Compass, Inbox, Users, ArrowLeftRight, Plus, Bell, Search } from "lucide-react";
 import { haptic } from "@/lib/haptics";
 import { switchWorld, growTo } from "@/lib/worldSwitch";
 import { AdStrip } from "@/components/AdStrip";
@@ -70,6 +70,14 @@ export default function MeetLayout({ children }: { children: React.ReactNode }) 
           <span className="font-display text-[19px] font-semibold tracking-tight text-ink">Friends</span>
         </Link>
         <div className="flex items-center gap-2">
+          <Link
+            href="/meet/search"
+            aria-label="Search"
+            className="press grid size-9 place-items-center rounded-full bg-surface text-ink-soft"
+            style={{ boxShadow: "var(--shadow-card)" }}
+          >
+            <Search size={17} />
+          </Link>
           <Link
             href="/meet/chats?tab=activity"
             aria-label={unread ? `Activity, ${unread} unread` : "Activity"}
