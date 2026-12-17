@@ -6,7 +6,7 @@ import { portraitFor } from "@/lib/photos";
 import { coverFor } from "@/lib/covers";
 import { hiddenFor } from "@/lib/dating";
 import { notify } from "@/lib/notify";
-import { CHAT_MODES, canPost, chatModeOf, type ChatMode } from "@/lib/planChat";
+import { CHAT_MODES, canPost, chatModeOf, visibleTo, type ChatMode } from "@/lib/planChat";
 
 type Me = NonNullable<Awaited<ReturnType<typeof getCurrentUser>>>;
 
@@ -21,7 +21,8 @@ async function access(d: Db, id: string, me: Me) {
   if (!isHost && !going.includes(myId)) {
     return { error: NextResponse.json({ error: "Join the plan to see its chat", code: "not-going" }, { status: 403 }) };
   }
-  return { plan, isHost, going, mode: chatModeOf(plan) };
+  const silenced = ((plan.chatSilenced as string[]) ?? []).map(String);
+  return { plan, isHost, going, mode: chatModeOf(plan), silenced, mayPost: canPost(chatModeOf(plan), isHost) && !silenced.includes(myId) };
 }
 
 export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -31,13 +32,15 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   const d = await getDb();
   const a = await access(d, id, me);
   if ("error" in a) return a.error;
-  const { plan, isHost, going, mode } = a;
+  const { plan, isHost, going, mode, silenced, mayPost } = a;
+  const myId = String(me._id);
 
   const hidden = await hiddenFor(d, me);
-  const msgs = (await d.collection("planMessages").find({ planId: id }).sort({ createdAt: 1 }).limit(300).toArray()).filter(
-    (m) => m.system || !hidden.has(String(m.fromId)),
+  const muted = new Set((await d.collection("planMutes").find({ planId: id, userId: myId }).toArray()).map((m) => String(m.mutedId)));
+  const msgs = (await d.collection("planMessages").find({ planId: id }).sort({ createdAt: 1 }).limit(300).toArray()).filter((m) =>
+    visibleTo(m as never, myId, isHost, muted, hidden),
   );
-  const ids = [...new Set([...msgs.map((m) => String(m.fromId)), ...going.slice(0, 6)])].filter((x) => ObjectId.isValid(x));
+  const ids = [...new Set([...msgs.map((m) => String(m.fromId)), ...going.slice(0, 6), ...muted, ...silenced])].filter((x) => ObjectId.isValid(x));
   const users = await d
     .collection("users")
     .find({ _id: { $in: ids.map((x) => new ObjectId(x)) } }, { projection: { name: 1, avatarSeed: 1, gender: 1, photo: 1 } })
@@ -53,7 +56,11 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
     meId: String(me._id),
     isHost,
     mode,
-    canPost: canPost(mode, isHost),
+    canPost: mayPost,
+    silencedMe: silenced.includes(myId),
+    muted: [...muted].map((u) => ({ id: u, name: ((byId.get(u)?.name as string) ?? "Someone").split(" ")[0] })),
+    silenced: isHost ? silenced.map((u) => ({ id: u, name: ((byId.get(u)?.name as string) ?? "Someone").split(" ")[0] })) : [],
+    womenOnly: Boolean(plan.womenOnly),
     plan: {
       id,
       title: plan.title as string,
@@ -72,7 +79,9 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
         name: m.system ? "" : ((byId.get(from)?.name as string) ?? "Someone"),
         photo: m.system ? "" : photo(from),
         host: from === hostId,
-        text: m.text as string,
+        removed: Boolean(m.removed),
+        flagged: isHost && Boolean(m.hidden),
+        text: m.removed ? "" : (m.text as string),
         createdAt: new Date(m.createdAt as Date).toISOString(),
       };
     }),
@@ -89,8 +98,8 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   const d = await getDb();
   const a = await access(d, id, me);
   if ("error" in a) return a.error;
-  if (!canPost(a.mode, a.isHost)) {
-    const error = a.mode === "off" ? "The host turned this chat off" : "Only the host can post here";
+  if (!a.mayPost) {
+    const error = a.silenced.includes(String(me._id)) ? "The host stopped you posting here" : a.mode === "off" ? "The host turned this chat off" : "Only the host can post here";
     return NextResponse.json({ error, code: a.mode }, { status: 403 });
   }
   const now = new Date();

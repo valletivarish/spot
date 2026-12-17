@@ -5,7 +5,7 @@ import { LikeBurst } from "@/components/LikeBurst";
 import { useCallback, useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { ArrowLeft, MapPin, CalendarDays, Check, CalendarX, Share2, Users, Gauge, UsersRound, ArrowUpRight, CalendarClock, Loader2, ChevronRight, Lock, MapPinCheck, Megaphone, MessagesSquare } from "lucide-react";
+import { ArrowLeft, MapPin, CalendarDays, Check, CalendarX, Share2, Users, Gauge, UsersRound, ArrowUpRight, CalendarClock, Loader2, ChevronRight, Lock, MapPinCheck, Megaphone, MessagesSquare, ShieldCheck } from "lucide-react";
 import { Skeleton } from "@/components/Skeleton";
 import { Tick, WhenChip } from "@/components/ui";
 import { haptic } from "@/lib/haptics";
@@ -299,6 +299,15 @@ export default function PlanDetail() {
         </AnimatePresence>
 
         <CheckinCard p={p} onDone={(mine) => setP({ ...p, checkin: { ...p.checkin, mine, here: p.checkin.here + 1 } })} />
+        {p.womenOnly && (
+          <div className="mt-4 flex items-start gap-3 rounded-3xl border border-rose/20 bg-rose-soft/60 p-4">
+            <ShieldCheck size={20} className="mt-0.5 shrink-0 text-rose" />
+            <div className="text-[13.5px] leading-snug text-ink">
+              <p className="font-semibold">A women-only plan</p>
+              <p className="mt-0.5 text-ink-soft">Only women can join. Meet somewhere public, share the plan with someone you trust, and report anything that feels off in the chat.</p>
+            </div>
+          </div>
+        )}
         <ChatEntry p={p} />
 
         <div className="mt-4 divide-y divide-line rounded-3xl bg-surface px-4" style={{ boxShadow: "var(--shadow-card)" }}>
