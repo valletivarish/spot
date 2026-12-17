@@ -7,6 +7,9 @@ import "maplibre-gl/dist/maplibre-gl.css";
 import { ArrowLeft, Loader2 } from "lucide-react";
 
 type Ad = { id: string; headline: string; body: string; ctaLabel: string; ctaHref: string; cover: string; business: { name: string; verified: boolean } };
+type PerkLite = { id: string; title: string; photo: string; lat: number | null; lng: number | null; neighborhood: string; business: { name: string; verified: boolean } };
+// A stop on the tour: a paid ad over a landmark, or a partner perk at the business's real spot.
+type Stop = Ad & { kind: "ad" | "perk"; at: { name: string; lng: number; lat: number; bearing: number } };
 
 // Famous, genuinely built-up Hyderabad places so the 3D skyline reads at each stop.
 // Per-stop bearing gives the camera a fresh angle on every fly.
@@ -38,7 +41,7 @@ async function recordClick(ad: Ad) {
 
 // MapLibre positions a marker by setting `transform` on its element, so the
 // pop-in animation runs on an inner wrapper, never on the marker element itself.
-function billboardEl(ad: Ad): HTMLElement {
+function billboardEl(ad: Stop, onPerk: (id: string) => void): HTMLElement {
   const el = document.createElement("div");
   el.style.cssText = "cursor:pointer;width:188px";
   el.innerHTML = `
@@ -46,16 +49,16 @@ function billboardEl(ad: Ad): HTMLElement {
       <div style="position:relative;border-radius:18px;overflow:hidden;background:#fff;box-shadow:0 24px 46px -12px rgba(8,20,14,.45);border:1px solid rgba(8,20,14,.08)">
         <img src="${hi(ad.cover)}" alt="" style="width:100%;height:108px;object-fit:cover;display:block"/>
         <div style="padding:10px 12px 12px;font-family:var(--font-sans)">
-          <div style="font-size:11px;font-weight:500;color:#5c6b63">Sponsored · ${ad.business.name}</div>
+          <div style="font-size:11px;font-weight:600;color:${ad.kind === "perk" ? "#8a5a00" : "#5c6b63"}">${ad.kind === "perk" ? "Partner perk" : "Sponsored"} · ${ad.business.name}</div>
           <div style="font-family:var(--font-display);font-size:16px;font-weight:600;line-height:1.18;color:#13201a;margin-top:3px">${ad.headline}</div>
-          <div style="margin-top:10px;text-align:center;background:#0a8447;color:#fff;font-size:12px;font-weight:600;padding:8px;border-radius:999px">${ad.ctaLabel || "Open"}</div>
+          <div style="margin-top:10px;text-align:center;background:${ad.kind === "perk" ? "#f5b52e" : "#0a8447"};color:${ad.kind === "perk" ? "#3d2600" : "#fff"};font-size:12px;font-weight:600;padding:8px;border-radius:999px">${ad.ctaLabel || "Open"}</div>
         </div>
       </div>
       <div style="width:4px;height:34px;margin:0 auto;background:linear-gradient(#7d978d,#cbd8d2)"></div>
       <div style="width:40px;height:7px;margin:-2px auto 0;background:rgba(8,20,14,.22);border-radius:50%;filter:blur(3px)"></div>
     </div>
   `;
-  el.addEventListener("click", () => recordClick(ad));
+  el.addEventListener("click", () => (ad.kind === "perk" ? onPerk(ad.id) : recordClick(ad)));
   return el;
 }
 
@@ -70,10 +73,10 @@ export function CitySpotlight() {
   const ref = useRef<HTMLDivElement>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
   const billboardRef = useRef<maplibregl.Marker | null>(null);
-  const adsRef = useRef<Ad[]>([]);
+  const adsRef = useRef<Stop[]>([]);
   const pausedRef = useRef(false);
   const advanceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const [ads, setAds] = useState<Ad[]>([]);
+  const [ads, setAds] = useState<Stop[]>([]);
   const [active, setActive] = useState(0);
   const [ready, setReady] = useState(false);
 
@@ -83,14 +86,14 @@ export function CitySpotlight() {
     if (!map || !list.length) return;
     const n = list.length;
     const idx = ((i % n) + n) % n;
-    const L = LANDMARKS[idx % LANDMARKS.length];
+    const L = list[idx].at;
     if (billboardRef.current) billboardRef.current.remove();
     billboardRef.current = null;
     map.flyTo({ center: [L.lng, L.lat], zoom: 15.7, pitch: 62, bearing: L.bearing, duration: 2600, offset: [0, 70], essential: true });
     // The billboard rises when the camera lands, so its entrance is seen.
     map.once("moveend", () => {
       if (billboardRef.current) billboardRef.current.remove();
-      billboardRef.current = new maplibregl.Marker({ element: billboardEl(list[idx]), anchor: "bottom" }).setLngLat([L.lng, L.lat]).addTo(map);
+      billboardRef.current = new maplibregl.Marker({ element: billboardEl(list[idx], (pid) => router.push(`/meet/perks/${pid}`)), anchor: "bottom" }).setLngLat([L.lng, L.lat]).addTo(map);
     });
   }
 
@@ -130,8 +133,27 @@ export function CitySpotlight() {
         new maplibregl.Marker({ element: dotEl(), anchor: "center" }).setLngLat([L.lng, L.lat]).addTo(map);
       });
       try {
-        const r = await fetch("/api/ads/feed").then((x) => x.json());
-        const list: Ad[] = (r.ads ?? []).slice(0, LANDMARKS.length);
+        const [r, k] = await Promise.all([
+          fetch("/api/ads/feed").then((x) => x.json()).catch(() => ({})),
+          fetch("/api/meet/perks").then((x) => x.json()).catch(() => ({})),
+        ]);
+        const adStops: Stop[] = ((r.ads ?? []) as Ad[]).slice(0, LANDMARKS.length).map((a, i) => ({ ...a, kind: "ad", at: LANDMARKS[i] }));
+        // perks fly to where the business really is, so the billboard marks the place itself
+        const perkStops: Stop[] = ((k.perks ?? []) as PerkLite[])
+          .filter((p) => p.lat != null && p.lng != null)
+          .slice(0, 6)
+          .map((p, i) => ({
+            id: p.id,
+            headline: p.title,
+            body: "",
+            ctaLabel: "Get my code",
+            ctaHref: "",
+            cover: p.photo,
+            business: p.business,
+            kind: "perk",
+            at: { name: p.neighborhood || p.business.name, lng: p.lng!, lat: p.lat!, bearing: [-24, 30, -14, 18, -32, 12][i] },
+          }));
+        const list = [...perkStops, ...adStops];
         adsRef.current = list;
         setAds(list);
         setReady(true); // the [active, ready] effect flies to the first spot
@@ -161,7 +183,7 @@ export function CitySpotlight() {
     };
   }, [active, ready, ads.length]);
 
-  const place = LANDMARKS[active % LANDMARKS.length]?.name ?? "";
+  const place = ads[active]?.at.name ?? LANDMARKS[0].name;
 
   return (
     <div className="fixed inset-0 z-[60] mx-auto max-w-[440px] overflow-hidden bg-bg">
@@ -183,7 +205,7 @@ export function CitySpotlight() {
 
       <div className="absolute inset-x-0 bottom-0 pb-[max(1rem,env(safe-area-inset-bottom))] pt-12">
         <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-bg/55 to-transparent" />
-        <p className="relative mb-2 px-4 text-[13px] font-semibold text-ink-soft">Sponsored spots near you</p>
+        <p className="relative mb-2 px-4 text-[13px] font-semibold text-ink-soft">{ads.length ? "Perks and sponsored spots" : "No sponsored spots right now"}</p>
         <div className="no-bar relative flex gap-2 overflow-x-auto px-4">
           {ads.map((ad, i) => (
             <button
@@ -195,7 +217,8 @@ export function CitySpotlight() {
               className={`press flex shrink-0 items-center gap-2 rounded-full py-1.5 pl-1.5 pr-3.5 transition-colors ${i === active ? "bg-mint text-white" : "bg-surface text-ink"}`}
               style={{ boxShadow: "var(--shadow-pop)" }}
             >
-              <img src={hi(ad.cover)} alt="" className="size-7 rounded-full object-cover" />
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={hi(ad.cover)} alt="" className={`size-7 rounded-full object-cover ${ad.kind === "perk" ? "ring-2 ring-[#f5b52e]" : ""}`} />
               <span className="text-[12px] font-semibold">{ad.business.name}</span>
             </button>
           ))}
