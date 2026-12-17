@@ -4,18 +4,23 @@ import Link from "next/link";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { ArrowLeft, Check, Lock, Megaphone, MessageCircleOff, MessagesSquare, Send, Settings2 } from "lucide-react";
+import { ArrowLeft, Check, Flag, Lock, Megaphone, MessageCircleOff, MessagesSquare, Send, Settings2, ShieldCheck, Trash2, VolumeX, Volume2 } from "lucide-react";
 import { Skeleton } from "@/components/Skeleton";
 import { Avatars, WhenChip } from "@/components/ui";
 import { haptic } from "@/lib/haptics";
-import { MODE_LABEL, type ChatMode } from "@/lib/planChat";
+import { MODE_LABEL, REASON_LABEL, REPORT_REASONS, type ChatMode, type ReportReason } from "@/lib/planChat";
 
-type Msg = { id: string; fromId: string; system: boolean; name: string; photo: string; host: boolean; text: string; createdAt: string };
+type Msg = { id: string; fromId: string; system: boolean; name: string; photo: string; host: boolean; text: string; createdAt: string; removed?: boolean; flagged?: boolean };
+type Who = { id: string; name: string };
 type Room = {
   meId: string;
   isHost: boolean;
   mode: ChatMode;
   canPost: boolean;
+  silencedMe: boolean;
+  muted: Who[];
+  silenced: Who[];
+  womenOnly: boolean;
   plan: { id: string; title: string; startAt: string; durationMins: number; cover: string; going: number; faces: string[] };
   messages: Msg[];
 };
@@ -38,6 +43,9 @@ export default function PlanChat() {
   const [text, setText] = useState("");
   const [sendErr, setSendErr] = useState("");
   const [settings, setSettings] = useState(false);
+  const [act, setAct] = useState<Msg | null>(null); // the message whose actions are open
+  const [reporting, setReporting] = useState(false);
+  const [note, setNote] = useState("");
   const scrollRef = useRef<HTMLDivElement>(null);
   const atBottom = useRef(true);
   const firstScroll = useRef(true);
@@ -120,6 +128,26 @@ export default function PlanChat() {
     load();
   }
 
+  async function moderate(action: string, extra: Record<string, string>, done: string) {
+    setAct(null);
+    setReporting(false);
+    const r = await fetch(`/api/meet/plans/${id}/chat/moderate`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ action, ...extra }),
+    }).catch(() => null);
+    const d = await r?.json().catch(() => null);
+    if (!r?.ok) {
+      haptic("warning");
+      setSendErr(d?.error ?? "Couldn't do that. Try again");
+      return;
+    }
+    haptic("success");
+    setNote(done);
+    setTimeout(() => setNote(""), 3200);
+    load();
+  }
+
   if (blocked && !room) {
     return (
       <div className="theme-day flex h-dvh flex-col items-center justify-center bg-bg px-6 text-center">
@@ -153,7 +181,9 @@ export default function PlanChat() {
 
   const { plan } = room;
   const placeholder = room.canPost ? (room.mode === "host" ? "Post an update for everyone going" : "Message everyone going") : "";
-  const lockedWhy = room.mode === "off" ? "The host turned this chat off" : "Only the host can post here";
+  const lockedWhy = room.silencedMe ? "The host stopped you posting here" : room.mode === "off" ? "The host turned this chat off" : "Only the host can post here";
+  const actFirst = act?.name.split(" ")[0] ?? "";
+  const actSilenced = !!act && room.silenced.some((s) => s.id === act.fromId);
 
   return (
     <div className="theme-day flex h-dvh flex-col bg-bg text-ink">
@@ -212,6 +242,14 @@ export default function PlanChat() {
               </div>
             </div>
           )}
+          {room.womenOnly && (
+            <p className="mb-4 flex items-start gap-2 rounded-2xl bg-mint-soft px-3.5 py-2.5 text-[12.5px] leading-snug text-ink">
+              <ShieldCheck size={16} className="mt-px shrink-0 text-mint-deep" />
+              <span>
+                <b className="font-semibold">Women-only plan.</b> Meet somewhere public, share the plan with a friend, and tap any message to report it.
+              </span>
+            </p>
+          )}
           <div className="mt-auto space-y-3">
             <AnimatePresence initial={false}>
               {room.messages.map((m, i) => {
@@ -247,12 +285,23 @@ export default function PlanChat() {
                           {m.host && <span className="rounded-full bg-mint-soft px-1.5 py-px text-[10.5px] font-semibold text-mint-deep">Host</span>}
                         </p>
                       )}
-                      <span
-                        className={`block rounded-[20px] px-3.5 py-2 text-[15px] leading-snug ${mine ? "rounded-br-md bg-mint text-white" : "rounded-bl-md bg-surface text-ink"}`}
-                        style={{ boxShadow: mine ? "var(--shadow-mint)" : "var(--shadow-card)" }}
-                      >
-                        {m.text}
-                      </span>
+                      {m.removed ? (
+                        <span className="block rounded-[20px] border border-dashed border-line-strong px-3.5 py-2 text-[13.5px] italic text-ink-faint">
+                          Message removed by the host
+                        </span>
+                      ) : (
+                        <button
+                          type="button"
+                          disabled={mine || m.id.startsWith("tmp-")}
+                          onClick={() => (haptic("tick"), setAct(m))}
+                          aria-label={mine ? undefined : `Message from ${m.name}. Tap for options`}
+                          className={`block w-full rounded-[20px] px-3.5 py-2 text-left text-[15px] leading-snug ${mine ? "rounded-br-md bg-mint text-white" : "press rounded-bl-md bg-surface text-ink"} ${m.flagged ? "ring-2 ring-rose/50" : ""}`}
+                          style={{ boxShadow: mine ? "var(--shadow-mint)" : "var(--shadow-card)" }}
+                        >
+                          {m.text}
+                          {m.flagged && <span className="mt-1 block text-[11px] font-semibold text-rose">Reported by several people, hidden from others</span>}
+                        </button>
+                      )}
                     </div>
                   </motion.div>
                 );
@@ -262,6 +311,17 @@ export default function PlanChat() {
         </div>
 
         <div className="shrink-0 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2">
+          {note && <p role="status" className="px-3 pb-1.5 text-[12.5px] font-semibold text-mint-deep">{note}</p>}
+          {room.muted.length > 0 && (
+            <p className="flex flex-wrap items-center gap-1.5 px-3 pb-2 text-[12px] text-ink-faint">
+              <VolumeX size={13} /> Muted:
+              {room.muted.map((u) => (
+                <button key={u.id} onClick={() => moderate("unmute", { userId: u.id }, `${u.name} unmuted`)} className="press rounded-full bg-surface-2 px-2 py-0.5 font-semibold text-ink-soft">
+                  {u.name} · Unmute
+                </button>
+              ))}
+            </p>
+          )}
           {sendErr && <p role="alert" className="px-3 pb-1.5 text-[12.5px] font-semibold text-rose">{sendErr}</p>}
           {room.canPost ? (
             <div className="flex items-center gap-2 rounded-full bg-surface p-1.5 pl-4" style={{ boxShadow: "var(--shadow-pop)" }}>
@@ -292,6 +352,60 @@ export default function PlanChat() {
       </div>
 
       <AnimatePresence>
+        {act && (
+          <>
+            <motion.button
+              key="act-scrim"
+              aria-label="Close"
+              className="fixed inset-0 z-40 bg-black/35"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              onClick={() => (setAct(null), setReporting(false))}
+            />
+            <motion.div
+              key="act-sheet"
+              role="dialog"
+              aria-label={`Options for ${actFirst}'s message`}
+              className="fixed inset-x-0 bottom-0 z-50 mx-auto max-w-[440px] rounded-t-[28px] bg-bg px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3"
+              initial={{ y: reduce ? 0 : "100%" }}
+              animate={{ y: 0 }}
+              exit={{ y: reduce ? 0 : "100%" }}
+              transition={{ type: "spring", duration: 0.4, bounce: 0.1 }}
+            >
+              <span aria-hidden className="mx-auto mb-3 block h-1 w-10 rounded-full bg-line-strong" />
+              <p className="line-clamp-2 rounded-2xl bg-surface-2 px-3.5 py-2.5 text-[14px] text-ink-soft">
+                <b className="font-semibold text-ink">{actFirst}:</b> {act.text}
+              </p>
+              {reporting ? (
+                <div className="mt-3 space-y-2">
+                  <p className="px-1 text-[13px] text-ink-soft">What&apos;s wrong with it? {actFirst} won&apos;t know who reported it.</p>
+                  {REPORT_REASONS.map((r: ReportReason) => (
+                    <button key={r} onClick={() => moderate("report", { messageId: act.id, reason: r }, "Reported. Thanks for keeping it friendly.")} className="press flex w-full items-center rounded-2xl border border-line bg-surface p-3.5 text-left text-[15px] font-semibold text-ink">
+                      {REASON_LABEL[r]}
+                    </button>
+                  ))}
+                </div>
+              ) : (
+                <div className="mt-3 space-y-2">
+                  <SheetRow Icon={Flag} tone="rose" title="Report message" sub="It disappears for you; enough reports hide it for everyone" onClick={() => setReporting(true)} />
+                  <SheetRow Icon={VolumeX} title={`Mute ${actFirst}`} sub="Hide their messages in this chat, just for you" onClick={() => moderate("mute", { userId: act.fromId }, `${actFirst} muted`)} />
+                  {room.isHost && (
+                    <>
+                      <SheetRow Icon={Trash2} tone="rose" title="Remove message" sub="Everyone sees it was removed by the host" onClick={() => moderate("remove", { messageId: act.id }, "Message removed")} />
+                      <SheetRow
+                        Icon={actSilenced ? Volume2 : Lock}
+                        title={actSilenced ? `Let ${actFirst} post again` : `Stop ${actFirst} posting`}
+                        sub={actSilenced ? "They can chat again" : "They can still read and still go to the plan"}
+                        onClick={() => moderate(actSilenced ? "unsilence" : "silence", { userId: act.fromId }, actSilenced ? `${actFirst} can post again` : `${actFirst} can't post now`)}
+                      />
+                    </>
+                  )}
+                </div>
+              )}
+            </motion.div>
+          </>
+        )}
         {settings && (
           <>
             <motion.button
@@ -343,5 +457,19 @@ export default function PlanChat() {
         )}
       </AnimatePresence>
     </div>
+  );
+}
+
+function SheetRow({ Icon, title, sub, onClick, tone }: { Icon: typeof Flag; title: string; sub: string; onClick: () => void; tone?: "rose" }) {
+  return (
+    <button onClick={onClick} className="press flex w-full items-center gap-3 rounded-2xl border border-line bg-surface p-3 text-left">
+      <span className={`grid size-10 shrink-0 place-items-center rounded-xl ${tone === "rose" ? "bg-rose-soft text-rose" : "bg-surface-2 text-ink-soft"}`}>
+        <Icon size={18} />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className={`block text-[15px] font-semibold ${tone === "rose" ? "text-rose" : "text-ink"}`}>{title}</span>
+        <span className="block text-[12.5px] text-ink-soft">{sub}</span>
+      </span>
+    </button>
   );
 }
