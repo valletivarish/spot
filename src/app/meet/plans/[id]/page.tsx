@@ -5,10 +5,11 @@ import { LikeBurst } from "@/components/LikeBurst";
 import { useCallback, useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { ArrowLeft, MapPin, CalendarDays, Check, CalendarX, Share2, Users, Gauge, UsersRound, ArrowUpRight, CalendarClock, Loader2, ChevronRight, Lock, MapPinCheck, Megaphone, MessagesSquare, ShieldCheck } from "lucide-react";
+import { ArrowLeft, MapPin, CalendarDays, Check, CalendarX, Link2, Send, Share2, Users, Gauge, UsersRound, ArrowUpRight, CalendarClock, Loader2, ChevronRight, Lock, MapPinCheck, Megaphone, MessagesSquare, ShieldCheck } from "lucide-react";
 import { Skeleton } from "@/components/Skeleton";
 import { Tick, WhenChip } from "@/components/ui";
 import { haptic } from "@/lib/haptics";
+import { planLink, shareText, whatsappHref } from "@/lib/share";
 import { plansCache } from "../cache";
 import { Oops, errorOf, useOops } from "../oops";
 
@@ -150,16 +151,17 @@ export default function PlanDetail() {
     }
   }
 
-  async function share() {
+  const [sharing, setSharing] = useState(false);
+  function share() {
     if (!p || p === "missing") return;
-    const url = window.location.href;
+    haptic("tap");
+    setSharing(true);
+  }
+  async function copyLink(url: string) {
     try {
-      if (navigator.share) await navigator.share({ title: p.title, url });
-      else {
-        await navigator.clipboard.writeText(url);
-        setShared(true);
-        setTimeout(() => setShared(false), 1600);
-      }
+      await navigator.clipboard.writeText(url);
+      setShared(true);
+      setTimeout(() => setShared(false), 1600);
     } catch {}
   }
 
@@ -307,6 +309,18 @@ export default function PlanDetail() {
               <p className="mt-0.5 text-ink-soft">Only women can join. Meet somewhere public, share the plan with someone you trust, and report anything that feels off in the chat.</p>
             </div>
           </div>
+        )}
+        {(p.imIn || p.isHost) && blocked !== "ended" && (
+          <button onClick={share} className="press mt-4 flex w-full items-center gap-3 rounded-3xl border border-line bg-surface p-4 text-left" style={{ boxShadow: "var(--shadow-card)" }}>
+            <span className="grid size-10 shrink-0 place-items-center rounded-full bg-[#25d366] text-white">
+              <Send size={17} />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-[15px] font-semibold text-ink">Bring a friend</span>
+              <span className="block text-[13px] text-ink-soft">Send the plan on WhatsApp. It opens even if they&apos;re not on Spot.</span>
+            </span>
+            <ChevronRight size={18} className="shrink-0 text-ink-faint" />
+          </button>
         )}
         <ChatEntry p={p} />
 
@@ -507,7 +521,61 @@ export default function PlanDetail() {
           </motion.button>
         </div>
       </div>
+      <AnimatePresence>
+        {sharing && (
+          <ShareSheet
+            p={p}
+            copied={shared}
+            onCopy={copyLink}
+            onClose={() => setSharing(false)}
+            when={`${start.toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short" })}, ${start.toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" })}`}
+          />
+        )}
+      </AnimatePresence>
     </div>
+  );
+}
+
+/** WhatsApp first (that's where plans get made in Hyderabad), then copy, then the phone's own share sheet. */
+function ShareSheet({ p, when, copied, onCopy, onClose }: { p: Detail; when: string; copied: boolean; onCopy: (url: string) => void; onClose: () => void }) {
+  const url = planLink(window.location.origin, p.id);
+  const text = shareText({ title: p.title, when, where: p.venue || p.neighborhood }, url);
+  return (
+    <>
+      <motion.button key="share-scrim" aria-label="Close" className="fixed inset-0 z-40 bg-black/35" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onClose} />
+      <motion.div
+        key="share-sheet"
+        role="dialog"
+        aria-label="Share this plan"
+        className="fixed inset-x-0 bottom-0 z-50 mx-auto max-w-[440px] rounded-t-[28px] bg-bg px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3"
+        initial={{ y: "100%" }}
+        animate={{ y: 0 }}
+        exit={{ y: "100%" }}
+        transition={{ type: "spring", duration: 0.4, bounce: 0.1 }}
+      >
+        <span aria-hidden className="mx-auto mb-3 block h-1 w-10 rounded-full bg-line-strong" />
+        <h2 className="px-1 font-display text-[20px] font-semibold text-ink">Invite someone</h2>
+        <p className="mt-1 rounded-2xl bg-surface-2 px-3.5 py-2.5 text-[13.5px] text-ink-soft">{text}</p>
+        <div className="mt-3 space-y-2">
+          <a href={whatsappHref(text)} target="_blank" rel="noopener noreferrer" onClick={onClose} className="press flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-[#25d366] text-[15px] font-semibold text-white">
+            <Send size={17} /> Send on WhatsApp
+          </a>
+          <div className="flex gap-2">
+            <button onClick={() => onCopy(url)} className="press flex h-12 flex-1 items-center justify-center gap-2 rounded-2xl border border-line bg-surface text-[15px] font-semibold text-ink">
+              {copied ? <Check size={17} strokeWidth={3} className="text-mint-deep" /> : <Link2 size={17} />} {copied ? "Copied" : "Copy link"}
+            </button>
+            {typeof navigator !== "undefined" && "share" in navigator && (
+              <button
+                onClick={() => navigator.share({ title: p.title, text, url }).then(onClose).catch(() => {})}
+                className="press flex h-12 flex-1 items-center justify-center gap-2 rounded-2xl border border-line bg-surface text-[15px] font-semibold text-ink"
+              >
+                <Share2 size={17} /> More
+              </button>
+            )}
+          </div>
+        </div>
+      </motion.div>
+    </>
   );
 }
 

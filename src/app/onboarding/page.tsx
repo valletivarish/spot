@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { haptic } from "@/lib/haptics";
 import { useRouter } from "next/navigation";
+import { takeNext } from "@/lib/nextPath";
 import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import { Loader2, Check, ArrowRight, ArrowLeft, LocateFixed, MapPin } from "lucide-react";
 import { DEFAULT_CATEGORIES } from "@/lib/config";
@@ -106,7 +107,7 @@ export default function Onboarding() {
         return;
       }
       sessionStorage.removeItem(DRAFT);
-      router.replace("/");
+      router.replace(takeNext("/"));
     } finally {
       setBusy(false);
     }
