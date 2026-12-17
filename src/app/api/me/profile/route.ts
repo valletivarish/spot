@@ -22,6 +22,7 @@ export async function GET() {
     age: datingAgeOf(me), // null until they tell us; never made up for real people
     neighborhood: placeName(me.neighborhood),
     city: me.city ?? "",
+    datingOff: Boolean((me as { datingOff?: boolean }).datingOff),
     bio: me.datingBio || me.bio || "",
     seeking: seekingOf(me),
     ageRange: ageRangeOf(me),

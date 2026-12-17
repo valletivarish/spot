@@ -35,12 +35,19 @@ export default function MeetLayout({ children }: { children: React.ReactNode }) 
   const showStrip = path !== "/meet" && TABS.some((t) => !t.center && t.href === path);
   const router = useRouter();
   const [photo, setPhoto] = useState("");
+  const [datingOff, setDatingOff] = useState(false);
   const [unread, setUnread] = useState(0);
   const [chatUnread, setChatUnread] = useState(0);
   const [pending, setPending] = useState(false); // a tab was tapped and its screen is still on the way
 
   useEffect(() => {
-    fetch("/api/me/profile").then((r) => r.json()).then((d) => d?.photo && setPhoto(d.photo)).catch(() => {});
+    fetch("/api/me/profile")
+      .then((r) => r.json())
+      .then((d) => {
+        if (d?.photo) setPhoto(d.photo);
+        setDatingOff(Boolean(d?.datingOff));
+      })
+      .catch(() => {});
   }, []);
 
   // Unread activity badge; refreshes on every navigation so it clears after the inbox is read.
@@ -70,7 +77,7 @@ export default function MeetLayout({ children }: { children: React.ReactNode }) 
             </span>
           )}
         </Link>
-        <WorldToggle world="meet" />
+        <WorldToggle world="meet" datingOff={datingOff} />
         </div>
         <div className="flex items-center gap-2">
           <Link
