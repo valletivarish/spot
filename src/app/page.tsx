@@ -53,7 +53,11 @@ export default function Entry() {
         }
         return r.json();
       })
-      .then((d) => d?.city && setCity(d.city))
+      .then((d) => {
+        // Dating turned off: there's only one side, so go straight there
+        if (d?.datingOff) return router.replace("/meet");
+        if (d?.city) setCity(d.city);
+      })
       .catch(() => {});
   }, [router]);
 

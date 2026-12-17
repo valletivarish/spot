@@ -8,8 +8,10 @@ import { switchWorld } from "@/lib/worldSwitch";
  * Friends | Dating, in the same place at the top of both sides of the app,
  * so you always see which one you're in and switch with one tap.
  */
-export function WorldToggle({ world }: { world: "meet" | "dating" }) {
+export function WorldToggle({ world, datingOff = false }: { world: "meet" | "dating"; datingOff?: boolean }) {
   const router = useRouter();
+  // Dating turned off in Settings: no switch, just where you are
+  if (datingOff) return <span className="font-display text-[19px] font-semibold tracking-tight text-ink">Spot</span>;
   const day = world === "meet";
 
   const side = (key: "meet" | "dating") => {

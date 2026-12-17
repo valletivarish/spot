@@ -3,13 +3,13 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
-import { ArrowLeft, Bell, Ban, LogOut, MapPin, ShieldCheck, Vibrate, Volume2 } from "lucide-react";
+import { ArrowLeft, Bell, Ban, Heart, LogOut, MapPin, ShieldCheck, Vibrate, Volume2 } from "lucide-react";
 import { Skeleton } from "@/components/Skeleton";
 import { haptic, hapticsEnabled, setHapticsEnabled, subscribeHaptics } from "@/lib/haptics";
 import { setSoundEnabled, soundEnabled, subscribeSound } from "@/lib/sound";
 
 type Blocked = { id: string; name: string; photo: string };
-type Me = { name: string; neighborhood: string; city: string; photo: string; verified: boolean };
+type Me = { name: string; neighborhood: string; city: string; photo: string; verified: boolean; datingOff?: boolean };
 
 export default function Settings() {
   const router = useRouter();
@@ -27,6 +27,15 @@ export default function Settings() {
     setBlocked((cur) => cur?.filter((b) => b.id !== id) ?? cur);
     await fetch("/api/safety/block", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ targetId: id, action: "unblock" }) }).catch(() => {});
   }
+  // Dating on/off lives on the account, so it follows you to other devices
+  async function setDating(on: boolean) {
+    if (!me) return;
+    const before = me;
+    setMe({ ...me, datingOff: !on });
+    const r = await fetch("/api/me/dating", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ off: !on }) }).catch(() => null);
+    if (!r?.ok) setMe(before);
+  }
+
   async function logout() {
     await fetch("/api/auth/logout", { method: "POST" }).catch(() => {});
     router.push("/");
@@ -67,6 +76,18 @@ export default function Settings() {
               </div>
             )}
           </section>
+
+          <Group title="Sides of Spot">
+            <Toggle
+              label="Dating"
+              hint={me?.datingOff ? "Off: only Friends, and you're hidden from Discover" : "Show the Dating side and your card in Discover"}
+              Icon={Heart}
+              tile="bg-rose"
+              on={!me?.datingOff}
+              set={setDating}
+              last
+            />
+          </Group>
 
           <Group title="Feel">
             <Toggle label="Haptics" hint="A light buzz on phones that support it, when you join, like or switch" Icon={Vibrate} tile="bg-mint" on={hapticsOn} set={setHapticsEnabled} />

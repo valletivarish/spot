@@ -45,7 +45,7 @@ export async function GET() {
 
   const rawDocs = await d
     .collection("users")
-    .find({ ...genderFilter, ...(cityOnly ? { city: myCity } : {}) })
+    .find({ ...genderFilter, ...(cityOnly ? { city: myCity } : {}), datingOff: { $ne: true } })
     .limit(200)
     .toArray();
 
