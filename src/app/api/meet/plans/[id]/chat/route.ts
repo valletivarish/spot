@@ -6,6 +6,7 @@ import { portraitFor } from "@/lib/photos";
 import { coverFor } from "@/lib/covers";
 import { hiddenFor } from "@/lib/dating";
 import { notify } from "@/lib/notify";
+import { publish, roomKey } from "@/lib/liveBus";
 import { CHAT_MODES, canPost, chatModeOf, visibleTo, type ChatMode } from "@/lib/planChat";
 
 type Me = NonNullable<Awaited<ReturnType<typeof getCurrentUser>>>;
@@ -105,6 +106,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   const now = new Date();
   const r = await d.collection("planMessages").insertOne({ planId: id, fromId: String(me._id), text: clean, createdAt: now });
   await d.collection("activities").updateOne({ _id: a.plan._id }, { $set: { chatLastAt: now } });
+  publish(roomKey(id));
   // An announcement from the host reaches everyone going; regular chatter stays in the chat.
   if (a.isHost && a.mode === "host") {
     await Promise.all(a.going.map((g) => notify(g, "plan-chat", `${me.name} posted in ${a.plan.title}`, `/plan-chat/${id}`, me._id)));
@@ -128,6 +130,7 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
     const first = String(me.name ?? "The host").split(" ")[0];
     const note = mode === "off" ? `${first} turned the chat off` : mode === "host" ? `${first} made this chat announcements only` : `${first} opened the chat to everyone`;
     await d.collection("planMessages").insertOne({ planId: id, system: true, text: note, createdAt: new Date() });
+    publish(roomKey(id));
   }
   return NextResponse.json({ mode });
 }
