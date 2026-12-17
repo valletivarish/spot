@@ -21,7 +21,8 @@ type Room = {
 };
 
 const EASE = [0.23, 1, 0.32, 1] as const;
-const POLL_MS = 4000;
+// Live updates arrive over Server-Sent Events; this slow refresh only covers a dropped connection.
+const SAFETY_REFRESH_MS = 20000;
 
 const MODES: { mode: ChatMode; title: string; sub: string; Icon: typeof Megaphone }[] = [
   { mode: "everyone", title: "Everyone going", sub: "Anyone in the plan can chat", Icon: MessagesSquare },
@@ -57,14 +58,18 @@ export default function PlanChat() {
 
   useEffect(() => {
     load();
-    const t = setInterval(() => !document.hidden && load(), POLL_MS);
+    // the server pings "changed" the moment someone posts; we then fetch the room as usual
+    const live = typeof EventSource !== "undefined" ? new EventSource(`/api/meet/plans/${id}/chat/live`) : null;
+    live?.addEventListener("changed", () => load());
+    const t = setInterval(() => !document.hidden && load(), SAFETY_REFRESH_MS);
     const onVis = () => !document.hidden && load();
     document.addEventListener("visibilitychange", onVis);
     return () => {
+      live?.close();
       clearInterval(t);
       document.removeEventListener("visibilitychange", onVis);
     };
-  }, [load]);
+  }, [load, id]);
 
   const count = room?.messages.length ?? 0;
   useLayoutEffect(() => {
