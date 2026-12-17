@@ -2,12 +2,12 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { motion } from "framer-motion";
-import { Flame, Heart, User, ArrowLeftRight } from "lucide-react";
+import { Flame, Heart, User } from "lucide-react";
 import { haptic } from "@/lib/haptics";
-import { switchWorld } from "@/lib/worldSwitch";
 import { TabIcon } from "@/components/TabIcon";
+import { WorldToggle } from "@/components/WorldToggle";
 import { RouteSkeleton, PendingFlag } from "@/components/RouteSkeleton";
 
 const TABS = [
@@ -19,7 +19,6 @@ const TABS = [
 export default function DatingLayout({ children }: { children: React.ReactNode }) {
   const path = usePathname();
   const [pending, setPending] = useState(false); // a tab was tapped and its screen is still on the way
-  const router = useRouter();
   // a chat opened from here loads in the night theme (read by the chat skeleton)
   useEffect(() => {
     try {
@@ -29,6 +28,9 @@ export default function DatingLayout({ children }: { children: React.ReactNode }
 
   return (
     <div className="relative z-10 flex min-h-dvh flex-col">
+      <header className="[view-transition-name:worldbar] sticky top-0 z-30 flex items-center bg-bg/85 px-4 backdrop-blur-xl pb-1.5 pt-[max(0.625rem,env(safe-area-inset-top))]">
+        <WorldToggle world="dating" />
+      </header>
       <div className="flex-1 pb-24">{pending ? <RouteSkeleton /> : children}</div>
 
       <nav data-tabbar className="[view-transition-name:tabbar] fixed inset-x-0 bottom-0 z-40 mx-auto max-w-[440px] px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2">
@@ -62,13 +64,6 @@ export default function DatingLayout({ children }: { children: React.ReactNode }
               </Link>
             );
           })}
-          <button
-            onClick={(e) => switchWorld("meet", e.currentTarget, router)}
-            className="press flex flex-1 flex-col items-center gap-0.5 rounded-2xl py-1.5 text-[10px] font-semibold text-mint"
-          >
-            <ArrowLeftRight size={20} strokeWidth={1.8} />
-            Friends
-          </button>
         </div>
       </nav>
     </div>

@@ -280,7 +280,7 @@ function Glass({ children }: { children: React.ReactNode }) {
 // Loading state shaped like the deck: a stacked card plus the action row.
 function DeckSkeleton() {
   return (
-    <div role="status" aria-label="Loading people near you" className="flex flex-col px-4 pt-[max(1rem,env(safe-area-inset-top))]">
+    <div role="status" aria-label="Loading people near you" className="flex flex-col px-4 pt-2">
       <div className="flex items-center justify-between pb-3">
         <div className="flex items-center gap-2">
           <Skeleton className="size-7 rounded-full!" />
@@ -663,7 +663,7 @@ export default function DatingDiscover() {
 
   return (
     // fills the screen above the tab bar; the card takes what is left, so the buttons always fit
-    <div className="flex h-[calc(100dvh-6rem-env(safe-area-inset-bottom))] min-h-[30rem] flex-col px-4 pt-[max(1rem,env(safe-area-inset-top))]">
+    <div className="flex h-[calc(100dvh-9rem-env(safe-area-inset-bottom)-env(safe-area-inset-top))] min-h-[30rem] flex-col px-4 pt-2">
       <header className="flex shrink-0 items-end justify-between pb-3">
         <div>
           <h1 className="font-display text-[30px] font-semibold leading-none text-ink">Discover</h1>

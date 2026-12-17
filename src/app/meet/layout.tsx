@@ -4,9 +4,10 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { motion } from "framer-motion";
-import { Home, CalendarDays, Compass, Inbox, Users, ArrowLeftRight, Plus, Bell, Search } from "lucide-react";
+import { Home, CalendarDays, Compass, Inbox, Users, Plus, Bell, Search } from "lucide-react";
 import { haptic } from "@/lib/haptics";
-import { switchWorld, growTo } from "@/lib/worldSwitch";
+import { growTo } from "@/lib/worldSwitch";
+import { WorldToggle } from "@/components/WorldToggle";
 import { AdStrip } from "@/components/AdStrip";
 import { TabIcon } from "@/components/TabIcon";
 import { RouteSkeleton, PendingFlag } from "@/components/RouteSkeleton";
@@ -58,7 +59,8 @@ export default function MeetLayout({ children }: { children: React.ReactNode }) 
   return (
     <div className="theme-day relative z-10 flex min-h-dvh flex-col bg-bg text-ink">
       <header className="[view-transition-name:worldbar] sticky top-0 z-30 flex items-center justify-between bg-bg/92 px-4 py-2.5 backdrop-blur-xl pt-[max(0.625rem,env(safe-area-inset-top))]">
-        <Link href="/meet/you" className="press flex items-center gap-2">
+        <div className="flex items-center gap-2.5">
+        <Link href="/meet/you" aria-label="Your profile" className="press">
           {photo ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img src={photo} alt="You" className="size-8 rounded-full object-cover ring-2 ring-mint/40" />
@@ -67,8 +69,9 @@ export default function MeetLayout({ children }: { children: React.ReactNode }) 
               <Users size={15} strokeWidth={2.5} />
             </span>
           )}
-          <span className="font-display text-[19px] font-semibold tracking-tight text-ink">Friends</span>
         </Link>
+        <WorldToggle world="meet" />
+        </div>
         <div className="flex items-center gap-2">
           <Link
             href="/meet/search"
@@ -91,12 +94,6 @@ export default function MeetLayout({ children }: { children: React.ReactNode }) 
               </span>
             )}
           </Link>
-          <button
-            onClick={(e) => switchWorld("dating", e.currentTarget, router)}
-            className="press flex items-center gap-1.5 rounded-full border border-rose/30 bg-rose-soft px-3 py-1.5 text-xs font-semibold text-rose"
-          >
-            <ArrowLeftRight size={13} /> Dating
-          </button>
         </div>
       </header>
 
