@@ -8,6 +8,7 @@ import { portraitFor } from "@/lib/photos";
 import { coverFor } from "@/lib/covers";
 import { clashLabel, findClash } from "@/lib/clash";
 import { chatModeOf } from "@/lib/planChat";
+import { friendsGoingLine, friendsOf } from "@/lib/friends";
 
 const CAT: Record<string, string> = Object.fromEntries(
   (DEFAULT_CATEGORIES as { id: string; label: string }[]).map((c) => [c.id, c.label])
@@ -60,9 +61,11 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   const chatCount = imIn || isHost ? await d.collection("planMessages").countDocuments({ planId: id, system: { $ne: true } }) : 0;
   // another plan of yours at the same time: you have to leave it before you can join this one
   const clash = imIn || block ? null : await findClash(d, myId, new Date(a.startAt as string | Date), Number(a.durationMins) || 60, id);
-  // keep RSVP order so the newest arrival lands at the end of the faces row
+  // your friends first, then RSVP order so the newest arrival lands at the end of the faces row
+  const myFriends = (await friendsOf(d, [myId])).get(myId) ?? new Set<string>();
   const order = new Map(goingIds.map((g, i) => [String(g), i]));
-  users.sort((x, y) => (order.get(String(x._id)) ?? 0) - (order.get(String(y._id)) ?? 0));
+  const isFriend = (u: { _id: unknown }) => myFriends.has(String(u._id));
+  users.sort((x, y) => Number(isFriend(y)) - Number(isFriend(x)) || (order.get(String(x._id)) ?? 0) - (order.get(String(y._id)) ?? 0));
 
   return NextResponse.json({
     startAt: new Date(a.startAt as string | Date).toISOString(),
@@ -94,10 +97,12 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
     // why you can't join, so the button can say so before you tap: "full" | "women" | "started" | "ended" | "clash"
     joinBlock: block?.code ?? (clash ? "clash" : null),
     clash,
+    friendsGoing: friendsGoingLine(users.filter(isFriend).map((u) => String(u.name ?? "").split(" ")[0])),
     attendees: users.map((u) => ({
       id: String(u._id),
       name: u.name as string,
       photo: photoOf(u),
+      friend: isFriend(u),
     })),
   });
 }

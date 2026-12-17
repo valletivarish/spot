@@ -19,6 +19,7 @@ export type Plan = {
   lng: number | null;
   cover: string;
   faces: string[];
+  friendsGoing: string | null; // "Meera + 2 friends going"
   imIn: boolean;
   km: number | null;
   near: boolean;

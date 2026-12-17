@@ -12,7 +12,7 @@ import { haptic } from "@/lib/haptics";
 import { plansCache } from "../cache";
 import { Oops, errorOf, useOops } from "../oops";
 
-type Person = { id: string; name: string; photo: string };
+type Person = { id: string; name: string; photo: string; friend?: boolean };
 type Detail = {
   id: string;
   title: string;
@@ -35,6 +35,7 @@ type Detail = {
   host: Person | null;
   group: { id: string; name: string } | null;
   attendees: Person[];
+  friendsGoing: string | null;
   joinBlock: "full" | "women" | "started" | "ended" | "clash" | null;
   clash: { id: string; title: string; startAt: string; durationMins: number } | null;
   isHost: boolean;
@@ -376,6 +377,11 @@ export default function PlanDetail() {
               <Tick n={p.going} /> people
             </span>
           </div>
+          {p.friendsGoing && (
+            <p className="mb-3 inline-flex items-center gap-1.5 rounded-full bg-mint-soft px-3 py-1.5 text-[13px] font-semibold text-mint-deep">
+              <UsersRound size={14} /> {p.friendsGoing}
+            </p>
+          )}
           {faces.length === 0 ? (
             <p className="px-1 text-[14px] text-ink-soft">Nobody yet. Be the first in.</p>
           ) : (
@@ -395,9 +401,12 @@ export default function PlanDetail() {
                     <img
                       src={a.photo}
                       alt=""
-                      className={`mx-auto size-16 rounded-full object-cover ${a.id === p.host?.id ? "ring-2 ring-mint ring-offset-2 ring-offset-bg" : ""}`}
+                      className={`mx-auto size-16 rounded-full object-cover ${a.id === p.host?.id || a.friend ? "ring-2 ring-mint ring-offset-2 ring-offset-bg" : ""}`}
                     />
-                    <p className="mt-1.5 truncate text-[12px] font-medium text-ink-soft">{a.name.split(" ")[0]}</p>
+                    <p className={`mt-1.5 truncate text-[12px] font-medium ${a.friend ? "text-mint-deep" : "text-ink-soft"}`}>{a.name.split(" ")[0]}</p>
+                    {(a.id === p.host?.id || a.friend) && (
+                      <p className="text-[10.5px] font-semibold text-ink-faint">{a.id === p.host?.id ? "Host" : "Friend"}</p>
+                    )}
                   </motion.div>
                 ))}
                 {extra > 0 && (

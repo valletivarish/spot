@@ -665,8 +665,12 @@ function PlanCard({ p }: { p: Plan }) {
         </div>
         <div className="absolute inset-x-3.5 bottom-3 flex items-center gap-2">
           {p.faces.length > 0 && <Avatars photos={p.faces} total={p.going} max={4} size={28} ring="ring-black/30" />}
-          <span className="text-[13px] font-semibold text-white">
-            <Tick n={p.going} /> going
+          <span className="min-w-0 truncate text-[13px] font-semibold text-white">
+            {p.friendsGoing ?? (
+              <>
+                <Tick n={p.going} /> going
+              </>
+            )}
           </span>
         </div>
       </div>
