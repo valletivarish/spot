@@ -4,6 +4,7 @@ import { getDb } from "@/lib/db";
 import { getCurrentUser } from "@/lib/session";
 import { DEFAULT_CATEGORIES } from "@/lib/config";
 import { portraitFor } from "@/lib/photos";
+import { placeName } from "@/lib/geo";
 
 const CAT: Record<string, string> = Object.fromEntries(
   (DEFAULT_CATEGORIES as { id: string; label: string }[]).map((c) => [c.id, c.label])
@@ -34,7 +35,7 @@ export async function GET() {
 
   return NextResponse.json({
     name: me.name,
-    neighborhood: me.neighborhood ?? "Nearby",
+    neighborhood: placeName(me.neighborhood),
     city: me.city ?? "",
     photo: portraitFor(me.avatarSeed ?? myId, me.gender),
     interests: (me.interests ?? []).map(pretty),

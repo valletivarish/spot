@@ -61,6 +61,20 @@ export function distanceKm(a: LatLng | null | undefined, b: LatLng | null | unde
   return Math.round(2 * R * Math.asin(Math.sqrt(s)) * 10) / 10;
 }
 
+/** The known neighbourhood whose centre is closest, if one is within maxKm. */
+export function nearestNeighborhood(p: LatLng | null | undefined, maxKm = 5): Neighborhood | undefined {
+  let best: Neighborhood | undefined;
+  let bestKm = Infinity;
+  for (const n of NEIGHBORHOODS) {
+    const km = distanceKm(p, { lng: n.center[0], lat: n.center[1] });
+    if (km != null && km < bestKm) [best, bestKm] = [n, km];
+  }
+  return bestKm <= maxKm ? best : undefined;
+}
+
+/** "Nearby" was saved as a stand-in when a place had no name; it is not a place. */
+export const placeName = (s: unknown) => (typeof s === "string" && s.trim() && s !== "Nearby" ? s.trim() : "");
+
 /** The search radius choices for Explore, in km. */
 export const RADII = [5, 10] as const;
 export type Radius = (typeof RADII)[number];

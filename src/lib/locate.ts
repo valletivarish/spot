@@ -1,5 +1,7 @@
 "use client";
 
+import { nearestNeighborhood } from "./geo";
+
 export type Located = { lat: number; lng: number; neighborhood: string; city: string };
 
 /**
@@ -19,7 +21,8 @@ export function locateMe(): Promise<Located> {
           const g = await fetch(`/api/geocode?lat=${lat}&lng=${lng}`)
             .then((r) => r.json())
             .catch(() => ({}));
-          const neighborhood = g.neighborhood || "Nearby";
+          // the map's name for the area, else the closest neighbourhood we know; never a placeholder
+          const neighborhood = g.neighborhood || nearestNeighborhood({ lat, lng })?.name || "";
           const city = g.city || "";
           const r = await fetch("/api/me/location", {
             method: "POST",

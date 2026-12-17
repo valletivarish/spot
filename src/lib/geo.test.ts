@@ -27,3 +27,24 @@ describe("distanceKm", () => {
     expect(distanceKm({ lat: 17.4, lng: 78.4 }, { lat: 17.4, lng: 78.4 })).toBe(0);
   });
 });
+
+describe("nearestNeighborhood", () => {
+  it("names the closest known area", async () => {
+    const { nearestNeighborhood } = await import("./geo");
+    expect(nearestNeighborhood({ lat: 17.4215, lng: 78.3291 })?.name).toBe("Gachibowli");
+    expect(nearestNeighborhood({ lat: 17.3618, lng: 78.4749 })?.name).toBe("Charminar");
+  });
+  it("names nothing when you're far from all of them", async () => {
+    const { nearestNeighborhood } = await import("./geo");
+    expect(nearestNeighborhood({ lat: 12.97, lng: 77.59 })).toBeUndefined();
+  });
+});
+
+describe("placeName", () => {
+  it("drops the old 'Nearby' stand-in", async () => {
+    const { placeName } = await import("./geo");
+    expect(placeName("Nearby")).toBe("");
+    expect(placeName(undefined)).toBe("");
+    expect(placeName(" Kondapur ")).toBe("Kondapur");
+  });
+});
