@@ -4,8 +4,10 @@ import { useEffect, useState } from "react";
 import { haptic } from "@/lib/haptics";
 import { useRouter } from "next/navigation";
 import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
-import { Loader2, Check, ArrowRight, ArrowLeft } from "lucide-react";
+import { Loader2, Check, ArrowRight, ArrowLeft, LocateFixed, MapPin } from "lucide-react";
 import { DEFAULT_CATEGORIES } from "@/lib/config";
+import { NEIGHBORHOODS } from "@/lib/geo";
+import { locateMe } from "@/lib/locate";
 
 const cats = (DEFAULT_CATEGORIES as { id: string; label: string }[]) ?? [];
 const GENDERS = [
@@ -19,6 +21,7 @@ const DRAFT = "spot:onboarding";
 const STEPS = [
   { title: "About you", line: "This shapes who and what you see, in both worlds." },
   { title: "What are you into?", line: "Pick up to 8. We use these to find plans and people for you." },
+  { title: "Where are you?", line: "So plans, groups and people near you show up first. Only your area is shown to others." },
 ];
 
 export default function Onboarding() {
@@ -39,9 +42,42 @@ export default function Onboarding() {
   const [busy, setBusy] = useState(false);
   const [step, setStep] = useState(0);
   const [dir, setDir] = useState(1);
+  const [place, setPlace] = useState(""); // the area you're in, once found or picked
+  const [finding, setFinding] = useState(false);
+  const [placeErr, setPlaceErr] = useState("");
   const reduce = useReducedMotion();
   const slide = reduce ? 0 : 40;
   const go = (n: number) => { setDir(n > step ? 1 : -1); setStep(n); };
+
+  async function useMyLocation() {
+    setFinding(true);
+    setPlaceErr("");
+    try {
+      const at = await locateMe();
+      setPlace(at.neighborhood || at.city || "your area");
+    } catch (e) {
+      setPlaceErr((e as Error).message + " Or pick your area below.");
+    } finally {
+      setFinding(false);
+    }
+  }
+
+  // no GPS? the middle of the area you pick is close enough for "near you"
+  async function pickArea(name: string) {
+    const n = NEIGHBORHOODS.find((x) => x.name === name);
+    if (!n) return;
+    setPlace(name);
+    setPlaceErr("");
+    const r = await fetch("/api/me/location", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ lat: n.center[1], lng: n.center[0], city: n.city, neighborhood: n.name }),
+    }).catch(() => null);
+    if (!r?.ok) {
+      setPlace("");
+      setPlaceErr("Couldn't save that. Try again.");
+    }
+  }
 
   const toggle = (id: string) =>
     setInterests((cur) => (cur.includes(id) ? cur.filter((x) => x !== id) : cur.length < 8 ? [...cur, id] : cur));
@@ -83,7 +119,7 @@ export default function Onboarding() {
           {step > 0 && (
             <motion.button
               key="back"
-              onClick={() => go(0)}
+              onClick={() => go(step - 1)}
               aria-label="Back"
               initial={{ opacity: 0, scale: 0.9 }}
               animate={{ opacity: 1, scale: 1 }}
@@ -95,7 +131,7 @@ export default function Onboarding() {
             </motion.button>
           )}
         </AnimatePresence>
-        <div className="flex flex-1 items-center gap-1.5" role="progressbar" aria-valuemin={1} aria-valuemax={2} aria-valuenow={step + 1} aria-label="Setup progress">
+        <div className="flex flex-1 items-center gap-1.5" role="progressbar" aria-valuemin={1} aria-valuemax={STEPS.length} aria-valuenow={step + 1} aria-label="Setup progress">
           {STEPS.map((_, i) => (
             <span key={i} className="h-1 flex-1 overflow-hidden rounded-full bg-line-strong">
               <motion.span
@@ -107,7 +143,7 @@ export default function Onboarding() {
             </span>
           ))}
         </div>
-        <span className="tnum text-[12px] font-semibold text-ink-faint">{step + 1}/2</span>
+        <span className="tnum text-[12px] font-semibold text-ink-faint">{step + 1}/{STEPS.length}</span>
       </div>
 
       <AnimatePresence mode="wait" initial={false} custom={dir}>
@@ -164,6 +200,35 @@ export default function Onboarding() {
                   className="tnum h-13 w-28 rounded-2xl border border-line-strong bg-surface px-4 py-3.5 text-[15px] text-ink outline-none transition-colors placeholder:text-ink-faint focus:border-rose" />
               </div>
             </div>
+          ) : step === 2 ? (
+            <div className="mt-8 space-y-6">
+              <button
+                onClick={useMyLocation}
+                disabled={finding}
+                className={`press flex w-full items-center gap-3 rounded-2xl border p-4 text-left transition-colors ${place ? "border-rose bg-rose-soft" : "border-line-strong bg-surface"}`}
+              >
+                <span className="grid size-11 shrink-0 place-items-center rounded-full bg-rose text-white">
+                  {finding ? <Loader2 size={19} className="animate-spin" /> : place ? <Check size={19} strokeWidth={3} /> : <LocateFixed size={19} />}
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block text-[15px] font-semibold text-ink">{place ? `You're in ${place}` : "Use my location"}</span>
+                  <span className="block text-[13px] text-ink-soft">{place ? "Tap to find you again" : "Best for plans within 5 to 10 km"}</span>
+                </span>
+              </button>
+              {placeErr && <p role="alert" className="text-[13px] font-semibold text-rose">{placeErr}</p>}
+              <div>
+                <p className="mb-3 text-[13px] font-semibold text-ink-faint">Or pick your area</p>
+                <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Your area">
+                  {NEIGHBORHOODS.map((n) => (
+                    <button key={n.id} role="radio" aria-checked={place === n.name} onClick={() => pickArea(n.name)}
+                      className={`press flex items-center gap-1 rounded-full border px-3.5 py-2 text-[13px] font-semibold transition-colors duration-200 ${place === n.name ? "border-rose bg-rose-soft text-rose" : "border-line-strong text-ink-soft"}`}>
+                      {place === n.name && <MapPin size={13} className="-ml-0.5" />}
+                      {n.name}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
           ) : (
             <div className="mt-8">
               <p className="mb-3 text-[13px] font-semibold text-ink-faint">
@@ -192,12 +257,20 @@ export default function Onboarding() {
             className="press flex h-14 w-full items-center justify-center gap-2 rounded-2xl bg-rose text-lg font-semibold text-white transition-opacity disabled:opacity-40" style={{ boxShadow: "var(--shadow-rose)" }}>
             Next <ArrowRight size={20} />
           </button>
+        ) : step === 1 ? (
+          <button onClick={() => go(2)} disabled={!valid}
+            className="press flex h-14 w-full items-center justify-center gap-2 rounded-2xl bg-rose text-lg font-semibold text-white transition-opacity disabled:opacity-40" style={{ boxShadow: "var(--shadow-rose)" }}>
+            Next <ArrowRight size={20} />
+          </button>
         ) : (
           <>
           {error && <p role="alert" className="mb-2 text-center text-[13px] font-semibold text-rose">{error}</p>}
+          {!place && (
+            <p className="mb-2 text-center text-[12.5px] text-ink-faint">You can skip this and set it later from Explore.</p>
+          )}
           <button onClick={finish} disabled={!valid || busy}
             className="press flex h-14 w-full items-center justify-center gap-2 rounded-2xl bg-rose text-lg font-semibold text-white transition-opacity disabled:opacity-40" style={{ boxShadow: "var(--shadow-rose)" }}>
-            {busy ? <Loader2 className="animate-spin" size={20} /> : <><Check size={20} /> Enter Spot</>}
+            {busy ? <Loader2 className="animate-spin" size={20} /> : <><Check size={20} /> {place ? "Enter Spot" : "Skip and enter Spot"}</>}
           </button>
           </>
         )}
