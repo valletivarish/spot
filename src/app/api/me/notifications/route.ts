@@ -3,12 +3,16 @@ import { ObjectId } from "mongodb";
 import { db } from "@/lib/collections";
 import { getCurrentUser } from "@/lib/session";
 import { portraitFor } from "@/lib/photos";
+import { getDb } from "@/lib/db";
+import { sendDueReminders } from "@/lib/checkin";
 
 // Inbox activity for the signed-in user. GET ?count=1 returns only { unread } for the header bell.
 export async function GET(req: Request) {
   const me = await getCurrentUser();
   if (!me?._id) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   const cols = await db();
+  // plans you're in that start within two hours (the header asks for the count on every screen)
+  await sendDueReminders(await getDb(), String(me._id)).catch(() => 0);
   // Friends inbox: dating matches stay in the Dating world.
   const mine = { userId: new ObjectId(String(me._id)), kind: { $ne: "match" } };
   const unread = await cols.notifications.countDocuments({ ...mine, read: false });

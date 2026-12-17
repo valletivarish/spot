@@ -5,7 +5,7 @@ import { LikeBurst } from "@/components/LikeBurst";
 import { useCallback, useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { ArrowLeft, MapPin, CalendarDays, Check, CalendarX, Share2, Users, Gauge, UsersRound, ArrowUpRight, CalendarClock, Loader2, ChevronRight, Lock, Megaphone, MessagesSquare } from "lucide-react";
+import { ArrowLeft, MapPin, CalendarDays, Check, CalendarX, Share2, Users, Gauge, UsersRound, ArrowUpRight, CalendarClock, Loader2, ChevronRight, Lock, MapPinCheck, Megaphone, MessagesSquare } from "lucide-react";
 import { Skeleton } from "@/components/Skeleton";
 import { Tick, WhenChip } from "@/components/ui";
 import { haptic } from "@/lib/haptics";
@@ -41,6 +41,7 @@ type Detail = {
   isHost: boolean;
   chatMode: "everyone" | "host" | "off";
   chatCount: number;
+  checkin: { window: "early" | "open" | "over"; mine: { at: string; confirmed: boolean } | null; here: number; hereIds: string[] };
 };
 
 const BLOCKED: Record<string, string> = { full: "Plan is full", women: "Women only", started: "Already started", ended: "Plan has ended", clash: "Time clash" };
@@ -297,6 +298,7 @@ export default function PlanDetail() {
           )}
         </AnimatePresence>
 
+        <CheckinCard p={p} onDone={(mine) => setP({ ...p, checkin: { ...p.checkin, mine, here: p.checkin.here + 1 } })} />
         <ChatEntry p={p} />
 
         <div className="mt-4 divide-y divide-line rounded-3xl bg-surface px-4" style={{ boxShadow: "var(--shadow-card)" }}>
@@ -536,6 +538,91 @@ function ClashCard({ clash, leaving, onLeave }: { clash: NonNullable<Detail["cla
 }
 
 /** The plan's group chat: open for people going (and the host), a locked preview for everyone else. */
+/** "I'm here": during the plan, the people going tell the host they made it. */
+function CheckinCard({ p, onDone }: { p: Detail; onDone: (mine: { at: string; confirmed: boolean }) => void }) {
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  const c = p.checkin;
+  if (c.window !== "open" || !(p.imIn || p.isHost)) return null;
+
+  // the host sees arrivals; everyone else checks themselves in
+  if (p.isHost && !p.imIn)
+    return (
+      <div className="mt-4 flex items-center gap-3 rounded-3xl bg-mint-soft p-4">
+        <MapPinCheck size={20} className="shrink-0 text-mint-deep" />
+        <p className="text-[14px] text-ink">
+          <span className="tnum font-semibold">{c.here}</span> of <span className="tnum">{p.going}</span> have checked in
+        </p>
+      </div>
+    );
+
+  async function checkIn() {
+    setBusy(true);
+    setErr("");
+    // your position is only compared with the venue, never saved
+    const at = await new Promise<{ lat: number; lng: number } | null>((res) => {
+      if (!("geolocation" in navigator)) return res(null);
+      navigator.geolocation.getCurrentPosition(
+        (g) => res({ lat: g.coords.latitude, lng: g.coords.longitude }),
+        () => res(null),
+        { enableHighAccuracy: true, timeout: 8000, maximumAge: 30000 },
+      );
+    });
+    try {
+      const r = await fetch(`/api/meet/plans/${p.id}`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ action: "checkin", ...(at ?? {}) }),
+      });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(d.error || "Couldn't check you in. Try again.");
+      haptic("success");
+      onDone({ at: d.at, confirmed: d.confirmed });
+    } catch (e) {
+      haptic("warning");
+      setErr((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (c.mine)
+    return (
+      <div className="mt-4 flex items-center gap-3 rounded-3xl bg-mint-soft p-4">
+        <span className="grid size-10 shrink-0 place-items-center rounded-full bg-mint text-white">
+          <Check size={19} strokeWidth={3} />
+        </span>
+        <div className="min-w-0 flex-1">
+          <p className="text-[15px] font-semibold text-ink">You&apos;re checked in</p>
+          <p className="text-[13px] text-ink-soft">
+            {new Date(c.mine.at).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" })}
+            {c.here > 1 && ` · ${c.here} people here`}
+          </p>
+        </div>
+      </div>
+    );
+
+  return (
+    <div className="mt-4 rounded-3xl bg-hero p-4 text-white">
+      <div className="flex items-center gap-3">
+        <div className="min-w-0 flex-1">
+          <p className="font-display text-[18px] font-semibold leading-tight">Made it?</p>
+          <p className="mt-0.5 text-[13px] text-white/70">{c.here > 0 ? `${c.here} already here. ` : ""}Let the host know you&apos;ve arrived.</p>
+        </div>
+        <button
+          onClick={checkIn}
+          disabled={busy}
+          className="press flex h-11 shrink-0 items-center gap-1.5 rounded-full bg-white px-4 text-[14px] font-semibold text-hero disabled:opacity-70"
+        >
+          {busy ? <Loader2 size={16} className="animate-spin" /> : <MapPinCheck size={16} />}
+          I&apos;m here
+        </button>
+      </div>
+      {err && <p role="alert" className="mt-3 text-[13px] font-semibold text-[#ffd0c2]">{err}</p>}
+    </div>
+  );
+}
+
 function ChatEntry({ p }: { p: Detail }) {
   const member = p.imIn || p.isHost;
   if (p.chatMode === "off" && !p.isHost) return null;
