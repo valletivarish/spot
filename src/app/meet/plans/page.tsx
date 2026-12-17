@@ -4,7 +4,7 @@ import Link from "next/link";
 import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { CalendarDays, Check, ChevronRight, Building2, Compass, List, Loader2, LocateFixed, Map as MapIcon, MapPin, Plus, UsersRound } from "lucide-react";
+import { CalendarDays, Check, ChevronRight, Building2, Compass, List, Loader2, LocateFixed, Map as MapIcon, MapPin, Plus, Sparkles, UsersRound } from "lucide-react";
 import { SponsoredPlan } from "@/components/SponsoredPlan";
 import { PlansMap } from "@/components/PlansMap";
 import { Skeleton } from "@/components/Skeleton";
@@ -773,7 +773,7 @@ function GroupsList({ groups, setGroups }: { groups: Group[] | null; setGroups: 
       {open.length > 0 && (
         <section aria-label="Find a group" className="mt-7 px-4">
           <h2 className="px-1 font-display text-[20px] font-semibold text-ink">{joined.length ? "Find another group" : "Find a group"}</h2>
-          <p className="px-1 pb-3 pt-0.5 text-[13px] text-ink-soft">Same people, same time, every week</p>
+          <p className="px-1 pb-3 pt-0.5 text-[13px] text-ink-soft">Picked from your friends, your interests and where you are</p>
           <div className="stagger space-y-5">
             {open.map((g) => (
               <CrewCard key={g.id} g={g} onToggle={joinToggle} reduce={!!reduce} />
@@ -811,8 +811,15 @@ function CrewCard({ g, onToggle, reduce }: { g: Group; onToggle: (g: Group) => v
                 <Tick n={g.memberCount} />
               </span>{" "}
               members · {g.neighborhood}
+              {g.km != null && <span className="tnum"> · {g.km} km</span>}
             </span>
           </div>
+          {!g.joined && g.why && (
+            <p className="mt-2.5 inline-flex items-center gap-1.5 rounded-full bg-mint-soft px-2.5 py-1 text-[12.5px] font-semibold text-mint-deep">
+              {g.friendsIn > 0 ? <UsersRound size={13} /> : <Sparkles size={13} />}
+              {g.why}
+            </p>
+          )}
           <div className="mt-3.5 flex items-center justify-between gap-2 border-t border-line pt-3.5">
             <WeekDots days={g.recurringDays} size={20} />
             <button

@@ -5,6 +5,9 @@ import { ObjectId } from "mongodb";
 import { DEFAULT_CATEGORIES } from "@/lib/config";
 import { coverFor } from "@/lib/covers";
 import { portraitFor } from "@/lib/photos";
+import { distanceKm, latLngOf, neighborhoodByName } from "@/lib/geo";
+import { friendsOf } from "@/lib/friends";
+import { groupReason, groupScore } from "@/lib/groupRank";
 
 const CAT: Record<string, string> = Object.fromEntries(
   (DEFAULT_CATEGORIES as { id: string; label: string }[]).map((c) => [c.id, c.label])
@@ -20,8 +23,23 @@ export async function GET() {
   const docs = await d
     .collection("groups")
     .find(me.city ? { $or: [{ city: me.city }, { "members.userId": myId }] } : {})
-    .limit(24)
+    .limit(60)
     .toArray();
+
+  // What we rank suggestions by: your friends in it, your interests, and how far away it meets.
+  const myFriends = (await friendsOf(d, [myId])).get(myId) ?? new Set<string>();
+  const friendIdsInGroups = [...new Set(docs.flatMap((g) => ((g.members as { userId: unknown }[]) ?? []).map((m) => String(m.userId))))].filter((x) => myFriends.has(x));
+  const friendNames = new Map(
+    (await d.collection("users").find({ _id: { $in: friendIdsInGroups.filter((x) => ObjectId.isValid(x)).map((x) => new ObjectId(x)) } }, { projection: { name: 1 } }).toArray()).map((u) => [
+      String(u._id),
+      String(u.name ?? "").split(" ")[0],
+    ])
+  );
+  const interests = new Set(((me as { interests?: string[] }).interests ?? []).map(String));
+  const here = latLngOf((me as { location?: unknown }).location) ?? (() => {
+    const n = neighborhoodByName(me.neighborhood as string | undefined);
+    return n ? { lng: n.center[0], lat: n.center[1] } : null;
+  })();
 
   // Faces: first 5 members per group, one users query.
   type Member = { userId: unknown };
@@ -50,9 +68,20 @@ export async function GET() {
       });
   }
 
+  const score = new Map<string, number>();
   const groups = docs.map((g) => {
     const members = (g.members as Member[]) ?? [];
+    const spot = neighborhoodByName(g.neighborhood as string | undefined);
+    const signals = {
+      interest: interests.has(String(g.category)),
+      km: spot ? distanceKm(here, { lng: spot.center[0], lat: spot.center[1] }) : null,
+      friendNames: members.map((m) => friendNames.get(String(m.userId))).filter((n): n is string => !!n),
+    };
+    score.set(String(g._id), groupScore(signals));
     return {
+      km: signals.km,
+      why: groupReason(signals, pretty(g.category as string)),
+      friendsIn: signals.friendNames.length,
       id: String(g._id),
       name: g.name as string,
       category: pretty(g.category as string),
@@ -70,5 +99,7 @@ export async function GET() {
     };
   });
 
-  return NextResponse.json({ groups });
+  // yours first, then the best suggestions
+  groups.sort((a, b) => Number(b.joined) - Number(a.joined) || (score.get(b.id) ?? 0) - (score.get(a.id) ?? 0));
+  return NextResponse.json({ groups: groups.slice(0, 24) });
 }
