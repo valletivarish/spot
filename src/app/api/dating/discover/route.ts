@@ -9,6 +9,8 @@ import { portraitFor } from "@/lib/photos";
 import { coverFor, ACTIVITY_COVERS } from "@/lib/covers";
 import { YOUR_TURN_LIMIT, yourTurnFor, hiddenFor, datingAgeOf } from "@/lib/dating";
 import { distanceKm, latLngOf } from "@/lib/geo";
+import { friendsOf, mutualCount } from "@/lib/friends";
+import { inCommon, passesFilters, cleanFilters, type DatingDetails } from "@/lib/datingProfile";
 
 const CAT_LABEL: Record<string, string> = Object.fromEntries(
   (DEFAULT_CATEGORIES as { id: string; label: string }[]).map((c) => [c.id, c.label])
@@ -50,6 +52,7 @@ export async function GET() {
     .toArray();
 
   const myLoc = latLngOf(me.location);
+  const filters = cleanFilters(me.datingFilters);
 
   const eligibleAll = rawDocs.filter(
     (u) =>
@@ -79,6 +82,8 @@ export async function GET() {
         id: String(u._id),
         name: u.name as string,
         age,
+        details: (u.datingDetails as DatingDetails | undefined) ?? {},
+        interestIds: (u.interests as string[] | undefined) ?? [],
         neighborhood: away ? `${u.neighborhood ?? "Somewhere"}, ${away}` : ((u.neighborhood as string) ?? "Nearby"),
         away,
         distanceKm: dist,
@@ -93,6 +98,7 @@ export async function GET() {
       };
     })
     .filter((c) => c.age >= ageLo && c.age <= ageHi)
+    .filter((c) => passesFilters({ details: c.details, km: c.distanceKm }, filters))
     // my city first, nearest first; other cities after, so there is always more to explore
     .sort((a, b) => Number(Boolean(a.away)) - Number(Boolean(b.away)) || (a.distanceKm ?? 1e9) - (b.distanceKm ?? 1e9))
     .slice(0, 40);
@@ -104,7 +110,27 @@ export async function GET() {
     .sort({ createdAt: -1 })
     .limit(400)
     .toArray();
-  const deck = cards.map(({ interestPics, ...c }) => {
+  // "Why you two": plans you've both been to, friends you share, then what your profiles share
+  const ids = cards.map((c) => c.id);
+  const [graph, together] = await Promise.all([
+    friendsOf(d, [myId, ...ids]),
+    d
+      .collection("activities")
+      .find(
+        { startAt: { $lt: new Date(), $gte: new Date(Date.now() - 90 * 864e5) }, rsvps: { $elemMatch: { userId: myId, status: "in" } }, "rsvps.userId": { $in: ids } },
+        { projection: { title: 1, rsvps: 1 } },
+      )
+      .sort({ startAt: -1 })
+      .limit(50)
+      .toArray(),
+  ]);
+  const mineF = graph.get(myId) ?? new Set<string>();
+  const meSide = { details: (me.datingDetails as DatingDetails | undefined) ?? {}, interests: (me.interests as string[] | undefined) ?? [] };
+  const deck = cards.map(({ interestPics, interestIds, ...c }) => {
+    const samePlans = together
+      .filter((a) => ((a.rsvps as { userId: string; status: string }[]) ?? []).some((r) => r.userId === c.id && r.status === "in"))
+      .map((a) => String(a.title));
+    const common = inCommon(meSide, { details: c.details, interests: interestIds }, { samePlans, mutualFriends: mutualCount(mineF, graph.get(c.id)) }, pretty);
     const mine = recent.filter((p) => p.authorId === c.id);
     const postPics = mine
       .map((p) => ({ src: p.hasImage ? `/api/meet/posts/${p._id}/image` : ((p.photo as string | undefined) ?? ""), label: (p.text as string | undefined) ?? "" }))
@@ -112,6 +138,7 @@ export async function GET() {
     const latest = mine.find((p) => p.text);
     return {
       ...c,
+      common,
       gallery: [...postPics, ...interestPics].slice(0, 5),
       vibe: latest ? { text: latest.text as string, at: new Date(latest.createdAt as Date).toISOString(), place: (latest.neighborhood as string) ?? "" } : null,
     };

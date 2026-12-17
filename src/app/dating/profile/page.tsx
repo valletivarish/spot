@@ -1,6 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { DatingDetailsEditor } from "@/components/DatingDetailsEditor";
+import type { DatingDetails } from "@/lib/datingProfile";
 import { motion, useReducedMotion } from "framer-motion";
 import { Loader2, BadgeCheck, MapPin, Check, Pencil, Plus, X } from "lucide-react";
 import { Skeleton } from "@/components/Skeleton";
@@ -38,12 +40,27 @@ export default function DatingProfile() {
   // the prompt being written: index into prompts, or -1 for a new one
   const [draft, setDraft] = useState<{ idx: number; q: string; a: string; own?: boolean } | null>(null);
   const [group, setGroup] = useState(0);
+  const [details, setDetails] = useState<DatingDetails | null>(null);
+  const [detailsSaved, setDetailsSaved] = useState(false);
+  const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // details save themselves a moment after the last change
+  function changeDetails(d: DatingDetails) {
+    setDetails(d);
+    setDetailsSaved(false);
+    if (saveTimer.current) clearTimeout(saveTimer.current);
+    saveTimer.current = setTimeout(async () => {
+      const r = await fetch("/api/dating/profile", { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ details: d }) }).catch(() => null);
+      if (r?.ok) setDetailsSaved(true);
+    }, 700);
+  }
 
   useEffect(() => {
     fetch("/api/dating/profile")
       .then((r) => r.json())
       .then((d) => {
         setPrompts(d.prompts ?? []);
+        setDetails(d.details ?? {});
         setOpener(d.openingQuestion ?? "");
         setSavedOpener(d.openingQuestion ?? "");
       })
@@ -302,6 +319,16 @@ export default function DatingProfile() {
             )}
           </div>
         </section>
+
+        {details && (
+          <section className="rounded-[24px] border border-white/[0.08] bg-white/[0.04] p-5">
+            <div className="mb-4 flex items-baseline justify-between">
+              <h2 className="font-sans text-[13px] font-semibold tracking-normal text-ink-faint">Your details</h2>
+              <span aria-live="polite" className="text-[12px] text-ink-faint">{detailsSaved ? "Saved" : ""}</span>
+            </div>
+            <DatingDetailsEditor value={details} onChange={changeDetails} />
+          </section>
+        )}
 
         <section className="rounded-[24px] border border-white/[0.08] bg-white/[0.04] p-5">
           <h2 className="font-sans text-[13px] font-semibold tracking-normal text-ink-faint">Opening question</h2>

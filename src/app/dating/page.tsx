@@ -25,6 +25,8 @@ import { YOUR_TURN_LIMIT } from "@/lib/dating";
 import { relativeTime } from "@/lib/utils";
 import type { DatingPrompt } from "@/lib/types";
 import { MatchOverlay } from "./MatchOverlay";
+import { HABITS, HABIT_KEYS, feetInches, intentOf, professionLabel, type DatingDetails } from "@/lib/datingProfile";
+import { Briefcase, Cigarette, Dumbbell, Languages, Ruler, Utensils, Wine } from "lucide-react";
 
 type Card = {
   id: string;
@@ -38,6 +40,9 @@ type Card = {
   verified: boolean;
   isNew?: boolean;
   prompts?: DatingPrompt[];
+  details?: DatingDetails;
+  // what you two share: plans you were both at, mutual friends, then profile overlap
+  common?: string[];
   // their own post photos first, then covers for what they're into
   gallery?: { src: string; label: string }[];
   // their newest post: what they're up to right now
@@ -132,6 +137,21 @@ function ProfileSheet({ card, onClose, onPass, onLike, likePaused }: { card: Car
             </div>
           </div>
         </div>
+
+        {!!card.common?.length && (
+          <div className="rounded-[24px] border border-rose/25 bg-gradient-to-br from-rose/15 to-transparent p-5">
+            <p className="flex items-center gap-1.5 text-[13px] font-semibold text-rose">
+              <Sparkles size={14} /> Why you two
+            </p>
+            <ul className="mt-2 space-y-1.5">
+              {card.common.map((c) => (
+                <li key={c} className="text-[16px] leading-snug text-ink">{c}</li>
+              ))}
+            </ul>
+          </div>
+        )}
+
+        <Basics d={card.details} />
 
         {/* collage: one wide tile, a pair, or a tall tile beside a stacked pair (odd counts) */}
         {!!card.gallery?.length && (
@@ -256,6 +276,18 @@ function CardFace({ card, onCta, onInfo, bare }: { card: Card; onCta?: (ad: Feed
           <Glass><MapPin size={12} /> {card.neighborhood}</Glass>
           {card.distanceKm != null && <Glass><span className="tnum">{card.distanceKm} km</span></Glass>}
         </div>
+        {(card.details?.jobTitle || card.details?.profession) && (
+          <p className="mt-2.5 flex items-center gap-1.5 text-[14px] font-medium text-white/90">
+            <Briefcase size={14} className="shrink-0" /> <span className="truncate">{card.details.jobTitle || professionLabel(card.details.profession)}</span>
+            {intentOf(card.details.intent) && <span className="shrink-0 text-white/60">· {intentOf(card.details.intent)!.label}</span>}
+          </p>
+        )}
+        {card.common?.[0] && (
+          <p className="mt-2.5 inline-flex max-w-full items-center gap-1.5 rounded-full bg-rose/90 px-3 py-1.5 text-[12.5px] font-semibold text-white">
+            <Sparkles size={13} className="shrink-0" /> <span className="truncate">{card.common[0]}</span>
+            {card.common.length > 1 && <span className="shrink-0 text-white/75">+{card.common.length - 1}</span>}
+          </p>
+        )}
         {card.bio && <p className="mt-3 line-clamp-2 max-w-[34ch] text-[14px] leading-snug text-white/80">{card.bio}</p>}
         {card.interests.length > 0 && (
           <div className="mt-3 flex flex-wrap gap-1.5">
@@ -267,6 +299,32 @@ function CardFace({ card, onCta, onInfo, bare }: { card: Card; onCta?: (ad: Feed
           </div>
         )}
       </div>}
+    </div>
+  );
+}
+
+const HABIT_ICON = { drink: Wine, smoke: Cigarette, workout: Dumbbell, diet: Utensils } as const;
+
+/** The facts people usually ask first, laid out so they don't have to. */
+function Basics({ d }: { d?: DatingDetails }) {
+  if (!d) return null;
+  const rows: { Icon: typeof Briefcase; label: string; value: string }[] = [];
+  if (d.jobTitle || d.profession) rows.push({ Icon: Briefcase, label: "Work", value: [d.jobTitle, d.jobTitle ? "" : professionLabel(d.profession)].filter(Boolean).join("") });
+  if (intentOf(d.intent)) rows.push({ Icon: Heart, label: "Looking for", value: intentOf(d.intent)!.label });
+  if (d.heightCm) rows.push({ Icon: Ruler, label: "Height", value: feetInches(d.heightCm) });
+  if (d.languages?.length) rows.push({ Icon: Languages, label: "Speaks", value: d.languages.join(", ") });
+  for (const k of HABIT_KEYS) if (d.habits?.[k]) rows.push({ Icon: HABIT_ICON[k], label: HABITS[k].label, value: d.habits[k]! });
+  if (!rows.length) return null;
+  return (
+    <div className="grid grid-cols-2 gap-2">
+      {rows.map(({ Icon, label, value }) => (
+        <div key={label} className={`rounded-[20px] border border-white/[0.08] bg-white/[0.04] px-4 py-3 ${label === "Work" || label === "Speaks" ? "col-span-2" : ""}`}>
+          <p className="flex items-center gap-1.5 text-[12px] font-semibold text-ink-faint">
+            <Icon size={13} /> {label}
+          </p>
+          <p className="mt-0.5 text-[15px] font-semibold leading-snug text-ink">{value}</p>
+        </div>
+      ))}
     </div>
   );
 }
@@ -422,7 +480,15 @@ export default function DatingDiscover() {
         setMyPhoto(d.photo ?? "");
         setMyHood(d.neighborhood ?? "");
         setMyCity(d.city ?? "");
-        if (d.seeking) setFilters({ seeking: d.seeking, ageRange: d.ageRange, scope: d.scope });
+        if (d.seeking) {
+          const base = { seeking: d.seeking, ageRange: d.ageRange, scope: d.scope };
+          setFilters({ ...base, more: {} });
+          // the extra filters live with the dating profile
+          fetch("/api/dating/profile")
+            .then((r) => r.json())
+            .then((p) => setFilters({ ...base, more: p.filters ?? {} }))
+            .catch(() => {});
+        }
       })
       .catch(() => {});
     fetch("/api/dating/matches")
@@ -710,7 +776,11 @@ export default function DatingDiscover() {
             onApply={async (f) => {
               setFiltersOpen(false);
               setFilters(f);
-              await fetch("/api/me/profile", { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify(f) }).catch(() => {});
+              const { more, ...basics } = f;
+              await Promise.all([
+                fetch("/api/me/profile", { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify(basics) }).catch(() => {}),
+                fetch("/api/dating/profile", { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ filters: more }) }).catch(() => {}),
+              ]);
               const d = await fetch("/api/dating/discover").then((r) => r.json()).catch(() => ({}));
               exits.current = [];
               setI(0);

@@ -759,3 +759,9 @@ export interface User {
   datingPrompts?: DatingPrompt[];
   openingQuestion?: string;
 }
+
+// Dating details and filters (see lib/datingProfile)
+export interface User {
+  datingDetails?: import("./datingProfile").DatingDetails;
+  datingFilters?: import("./datingProfile").DatingFilters;
+}

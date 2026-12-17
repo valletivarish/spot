@@ -5,6 +5,7 @@
  */
 import { ObjectId } from "mongodb";
 import { getDb } from "../src/lib/db";
+import { demoDetails } from "../src/lib/datingSeed";
 import { FLAG_DEFS } from "../src/lib/flags";
 import { cadenceLabel } from "../src/app/meet/groups/rhythm";
 
@@ -173,6 +174,7 @@ async function main() {
         verification: pick(["phone", "phone", "phone", "photo", "id"]), attended: rand(40), organized: rand(8), noShows: rand(3),
         hostRating: 4 + Math.random(), ratingCount: rand(30), badges: sample(["founding-member", "regular", "captain", "early-bird"], rand(3)),
         streak: rand(12), cohorts: [], roles: [], createdAt: ago(rand(60) * 1440), profileComplete: 60 + rand(41),
+        datingDetails: demoDetails(slug(p.name) + ci, p.g),
       };
     });
     const cityUsers = ci === 0 ? [founder, ...users] : users;
