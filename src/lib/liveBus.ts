@@ -13,12 +13,14 @@ const g = globalThis as unknown as { __spotBus?: EventEmitter };
 const bus = g.__spotBus ?? (g.__spotBus = new EventEmitter().setMaxListeners(0));
 
 export const roomKey = (planId: string) => `plan:${planId}`;
+/** A one-to-one chat. Its events may carry a payload (call signalling) meant for one member. */
+export const convoKey = (convoId: string) => `convo:${convoId}`;
 
-export function publish(room: string): void {
-  bus.emit(room);
+export function publish(room: string, data?: unknown): void {
+  bus.emit(room, data);
 }
 
-export function subscribe(room: string, fn: () => void): () => void {
+export function subscribe(room: string, fn: (data?: unknown) => void): () => void {
   bus.on(room, fn);
   return () => {
     bus.off(room, fn);

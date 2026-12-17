@@ -3,6 +3,7 @@ import { ObjectId } from "mongodb";
 import { getDb } from "@/lib/db";
 import { getCurrentUser } from "@/lib/session";
 import { businessPhotoFor } from "@/lib/covers";
+import { convoKey, publish } from "@/lib/liveBus";
 import { areaFor, hiddenFor, isJunkName } from "@/lib/dating";
 
 // Plan a date inside a dating chat: an invite is a chat message carrying a `date`
@@ -92,6 +93,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   const date = { place, at, status: "pending" as const };
   const r = await db.collection("messages").insertOne({ convoId: id, fromId: myId, text, date, createdAt: now });
   await db.collection("convos").updateOne({ _id: new ObjectId(id) }, { $set: { lastMessageAt: now, lastText: text, lastFrom: myId } });
+  publish(convoKey(id));
   return NextResponse.json({ id: String(r.insertedId), fromId: myId, text, date, createdAt: now });
 }
 
@@ -117,5 +119,6 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
   const now = new Date();
   const lastText = status === "accepted" ? `It's a date: ${r.date.place.name}` : "Can't make that one";
   await db.collection("convos").updateOne({ _id: new ObjectId(id) }, { $set: { lastMessageAt: now, lastText, lastFrom: myId } });
+  publish(convoKey(id));
   return NextResponse.json({ id: messageId, date: r.date });
 }

@@ -4,6 +4,8 @@ import { getDb } from "@/lib/db";
 import { getCurrentUser } from "@/lib/session";
 import { portraitFor } from "@/lib/photos";
 import { hiddenFor } from "@/lib/dating";
+import { convoKey, publish } from "@/lib/liveBus";
+import { callState } from "@/lib/calls";
 
 export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
   const me = await getCurrentUser();
@@ -21,11 +23,16 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   if ((await hiddenFor(d, me)).has(otherId)) return NextResponse.json({ error: "blocked" }, { status: 403 });
   const other = await d.collection("users").findOne({ _id: new ObjectId(otherId) });
   const messages = await d.collection("messages").find({ convoId: id }).sort({ createdAt: 1 }).limit(300).toArray();
+  const [mine, theirs] = await Promise.all([
+    d.collection("messages").countDocuments({ convoId: id, fromId: myId }),
+    d.collection("messages").countDocuments({ convoId: id, fromId: otherId }),
+  ]);
 
   return NextResponse.json({
     meId: myId,
     kind: convo.kind,
     closed: Boolean(convo.closed),
+    call: callState(mine, theirs, Boolean(convo.closed)),
     // the match's own opener, offered as a first line in a new dating chat
     opener: convo.kind === "dating" ? ((other?.openingQuestion as string | undefined) ?? "") : "",
     other: {
@@ -34,7 +41,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
       neighborhood: other?.neighborhood ?? "",
       photo: portraitFor(other?.avatarSeed ?? otherId, other?.gender as string),
     },
-    messages: messages.map((m) => ({ id: String(m._id), fromId: m.fromId, text: m.text, createdAt: m.createdAt, ...(m.date ? { date: m.date } : {}) })),
+    messages: messages.map((m) => ({ id: String(m._id), fromId: m.fromId, text: m.text, createdAt: m.createdAt, ...(m.date ? { date: m.date } : {}), ...(m.call ? { call: m.call } : {}) })),
   });
 }
 
@@ -59,5 +66,6 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   const clean = String(text).trim().slice(0, 2000);
   const r = await d.collection("messages").insertOne({ convoId: id, fromId: myId, text: clean, createdAt: now });
   await d.collection("convos").updateOne({ _id: new ObjectId(id) }, { $set: { lastMessageAt: now, lastText: clean, lastFrom: myId } });
+  publish(convoKey(id));
   return NextResponse.json({ id: String(r.insertedId), fromId: myId, text: clean, createdAt: now });
 }
