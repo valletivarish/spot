@@ -3,6 +3,7 @@ import { ObjectId } from "mongodb";
 import { getDb } from "@/lib/db";
 import { getCurrentUser } from "@/lib/session";
 import { notify } from "@/lib/notify";
+import { publish, roomKey } from "@/lib/liveBus";
 import { HIDE_AFTER_REPORTS, REPORT_REASONS, type ReportReason } from "@/lib/planChat";
 
 type Body = { action?: string; messageId?: string; userId?: string; reason?: ReportReason };
@@ -49,7 +50,10 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
       });
       const r = await d.collection("planMessages").findOneAndUpdate({ _id: msg._id }, { $addToSet: { reportedBy: myId } }, { returnDocument: "after" });
       const n = ((r?.reportedBy as string[]) ?? []).length;
-      if (n >= HIDE_AFTER_REPORTS) await d.collection("planMessages").updateOne({ _id: msg._id }, { $set: { hidden: true } });
+      if (n >= HIDE_AFTER_REPORTS) {
+        await d.collection("planMessages").updateOne({ _id: msg._id }, { $set: { hidden: true } });
+        publish(roomKey(id)); // everyone's chat drops it right away
+      }
       if (hostId && hostId !== myId) await notify(hostId, "report", `A message in ${plan.title} was reported`, `/plan-chat/${id}`);
       return NextResponse.json({ ok: true, hidden: n >= HIDE_AFTER_REPORTS });
     }
@@ -65,6 +69,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
       if (!isHost) return NextResponse.json({ error: "Only the host can remove messages" }, { status: 403 });
       if (!msg || msg.system) return NextResponse.json({ error: "That message is gone" }, { status: 404 });
       await d.collection("planMessages").updateOne({ _id: msg._id }, { $set: { removed: true, removedAt: new Date() } });
+      publish(roomKey(id));
       return NextResponse.json({ ok: true });
     }
     case "silence":
@@ -76,6 +81,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
       const silence = b.action === "silence";
       await d.collection("activities").updateOne({ _id: plan._id }, silence ? { $addToSet: { chatSilenced: who } } : ({ $pull: { chatSilenced: who } } as never));
       await d.collection("planMessages").insertOne({ planId: id, system: true, text: silence ? `${first} can no longer post here` : `${first} can post again`, createdAt: new Date() });
+      publish(roomKey(id));
       return NextResponse.json({ ok: true });
     }
   }
