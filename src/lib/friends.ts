@@ -55,3 +55,12 @@ export function mutualCount(mine: Set<string>, theirs: Set<string> | undefined):
   for (const id of theirs) if (mine.has(id)) n++;
   return n;
 }
+
+/** "Meera is going", "Meera and Rohit are going", "Meera + 2 friends going". */
+export function friendsGoingLine(names: string[]): string | null {
+  const [a, b, ...rest] = names;
+  if (!a) return null;
+  if (!b) return `${a} is going`;
+  if (!rest.length) return `${a} and ${b} are going`;
+  return `${a} + ${rest.length + 1} friends going`;
+}
