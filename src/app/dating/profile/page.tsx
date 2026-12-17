@@ -100,7 +100,7 @@ export default function DatingProfile() {
   if (!p) {
     return (
       <div role="status" aria-label="Loading your profile">
-        <div className="relative mx-4 mt-[max(1rem,env(safe-area-inset-top))] h-[52dvh]">
+        <div className="relative mx-4 mt-2 h-[52dvh]">
           <Skeleton className="absolute inset-0 rounded-[32px]!" />
           <div className="absolute inset-x-0 bottom-0 space-y-2.5 p-5">
             <Skeleton className="h-9 w-1/2 bg-surface!" />
@@ -121,7 +121,7 @@ export default function DatingProfile() {
 
   return (
     <div>
-      <div className="px-4 pt-[max(1rem,env(safe-area-inset-top))]">
+      <div className="px-4 pt-2">
         <h1 className="pb-3 font-display text-[32px] font-semibold leading-none text-ink">Your card</h1>
         <div className="relative h-[52dvh] w-full overflow-hidden rounded-[32px] bg-surface-2" style={{ boxShadow: "var(--shadow-card)" }}>
           <motion.img
