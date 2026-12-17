@@ -61,6 +61,7 @@ function Plans() {
   }, []);
   // stable so PlansMap doesn't tear down and rebuild the map on every render
   const openPlan = useCallback((id: string) => router.push(`/meet/plans/${id}`), [router]);
+  const openPerk = useCallback((id: string) => router.push(`/meet/perks/${id}`), [router]);
   // How far Explore looks around you: 5 or 10 km, remembered on this device.
   // (only read once plans have loaded, so the server render never depends on it)
   const [radius, setRadiusState] = useState<5 | 10>(() =>
@@ -201,7 +202,7 @@ function Plans() {
               {nearPlans.length === 0 ? (
                 <EmptyPlans radius={you?.located ? radius : null} onWiden={radius === 5 ? () => setRadius(10) : undefined} />
               ) : (
-                <Explore plans={nearPlans} map={map} mapPlans={mapPlans} onPick={openPlan} setMap={(m) => go("explore", m)} />
+                <Explore plans={nearPlans} map={map} mapPlans={mapPlans} onPick={openPlan} onPerk={openPerk} setMap={(m) => go("explore", m)} />
               )}
             </>
           )}
@@ -458,12 +459,14 @@ function Explore({
   map,
   mapPlans,
   onPick,
+  onPerk,
   setMap,
 }: {
   plans: Plan[];
   map: boolean;
   mapPlans: Plan[];
   onPick: (id: string) => void;
+  onPerk: (id: string) => void;
   setMap: (m: boolean) => void;
 }) {
   const reduce = useReducedMotion();
@@ -505,7 +508,7 @@ function Explore({
       </div>
       {map ? (
         <div className="mt-3 px-4">
-          <PlansMap plans={mapPlans} onPick={onPick} />
+          <PlansMap plans={mapPlans} onPick={onPick} onPerk={onPerk} />
         </div>
       ) : (
         <Upcoming plans={plans} />

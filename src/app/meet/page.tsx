@@ -12,6 +12,7 @@ import { CardSkeleton } from "@/components/Skeleton";
 import { LocationPill } from "@/components/LocationPill";
 import type { FeedAd } from "@/components/SponsoredCard";
 import { AdCarousel } from "@/components/AdCarousel";
+import { PlanPerk } from "@/components/PlanPerk";
 import { Skeleton } from "@/components/Skeleton";
 import { groupRooms, placesLabel, type RoomGroup } from "@/lib/rooms";
 import { Tick, LiveDot, Avatars, WhenChip, SectionHeader } from "@/components/ui";
@@ -277,6 +278,7 @@ export default function Home() {
               <div key={p.id} className="space-y-8">
                 <PostCard post={p} onLike={like} onComments={setCommentsFor} onVote={vote} />
                 {i === 0 && upNext}
+                {i === 0 && <PlanPerk />}
                 {i === 2 && plansRail}
                 {i === 4 && sponsored}
                 {i === 6 && roomsRail}
@@ -284,6 +286,7 @@ export default function Home() {
             ))}
             {/* short feeds still show what sits between posts */}
             {feed.length === 0 && upNext}
+            {feed.length === 0 && <PlanPerk />}
             {feed.length <= 2 && plansRail}
             {feed.length <= 4 && sponsored}
             {feed.length <= 6 && roomsRail}

@@ -133,7 +133,7 @@ const VIBE_DEFS = [
 async function main() {
   const d = await getDb();
   console.log("Connected. Clearing collections…");
-  for (const n of ["users", "venues", "activities", "groups", "posts", "comments", "vibes", "vibeMessages", "recaps", "chats", "messages", "reports", "blocks", "flags", "config", "audit", "businesses", "sponsorships", "offers", "redemptions", "notifications", "friendships", "convos", "planMessages"])
+  for (const n of ["users", "venues", "activities", "groups", "posts", "comments", "vibes", "vibeMessages", "recaps", "chats", "messages", "reports", "blocks", "flags", "config", "audit", "businesses", "sponsorships", "offers", "redemptions", "ads", "notifications", "friendships", "convos", "planMessages"])
     await d.collection(n).deleteMany({});
 
   const allUsers: any[] = [];
@@ -345,6 +345,21 @@ async function main() {
   }
   await d.collection("businesses").insertMany([...businesses, ...pendingBusinesses]);
   if (allOffers.length) await d.collection("offers").insertMany(allOffers);
+  // A few running ads, so the Home sponsored slot and the 3D Spotlight have something to show.
+  const AD_SEED = [
+    { name: "Chutneys, Jubilee Hills", headline: "Sunday tiffin, done right", body: "Pesarattu, ghee idli and filter coffee from 7am.", cta: "See the menu" },
+    { name: "Roastery Coffee House", headline: "Work from a garden cafe", body: "Fast wifi, single-origin pour-overs, plugs at every table.", cta: "Get directions" },
+    { name: "Prost Brew Pub, Gachibowli", headline: "Fresh brews after your run", body: "House lagers and big plates, a short walk from the lake.", cta: "Get directions" },
+  ];
+  const ads = AD_SEED.flatMap((a) => {
+    const biz = businesses.find((b) => b.name === a.name);
+    return biz
+      ? [{ businessId: String(biz._id), headline: a.headline, body: a.body, ctaLabel: a.cta, ctaHref: "", coverSeed: `${biz.name}-ad`, city: biz.city, neighborhood: "", placements: ["feed"], pricing: "cpc", rateCents: 500, budgetCents: 200000, spentCents: 0, impressions: 0, clicks: 0, status: "active", createdAt: new Date() }]
+      : [];
+  });
+  if (ads.length) await d.collection("ads").insertMany(ads);
+  // one code per person per perk
+  await d.collection("redemptions").createIndex({ offerId: 1, userId: 1 }, { unique: true });
   // Grant the "business" role to every owner so the portal routes them correctly.
   const allOwnerIds = [...offerOwnerIds, ...pendingOwnerIds];
   if (allOwnerIds.length) await d.collection("users").updateMany({ _id: { $in: allOwnerIds } }, { $addToSet: { roles: "business" } });
