@@ -2,20 +2,59 @@ import { NextResponse } from "next/server";
 import { ObjectId } from "mongodb";
 import { getDb } from "@/lib/db";
 import { getCurrentUser } from "@/lib/session";
+import { datingStatus, joinProblem } from "@/lib/datingAccess";
+import { cleanDetails } from "@/lib/datingProfile";
+import { cleanPrompts } from "@/lib/dating";
+
+/** Where you stand with Dating: new (never joined), on, or paused. */
+export async function GET() {
+  const me = await getCurrentUser();
+  if (!me?._id) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  return NextResponse.json({ status: datingStatus(me), age: typeof me.age === "number" ? me.age : null, gender: me.gender ?? "", seeking: me.seeking ?? "" });
+}
 
 /**
- * Dating on or off for your account. Off hides the Dating side of the app for you and
- * takes your card out of everyone's Discover; your matches and chats are kept.
+ * { join: {...} }   step into Dating: 18+, who you are, who you'd like to meet, the promise
+ * { off: boolean }  pause or resume (only once joined); matches and chats are kept
+ * { leave: true }   leave Dating: out of Discover, and the Dating side goes away until you join again
  */
 export async function POST(req: Request) {
   const me = await getCurrentUser();
   if (!me?._id) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
-  const { off } = (await req.json().catch(() => ({}))) as { off?: unknown };
-  if (typeof off !== "boolean") return NextResponse.json({ error: "Say on or off" }, { status: 400 });
+  const b = (await req.json().catch(() => ({}))) as { join?: Record<string, unknown>; off?: unknown; leave?: unknown };
   const d = await getDb();
-  await d.collection("users").updateOne(
-    { _id: new ObjectId(String(me._id)) },
-    { $set: { datingOff: off, ...(off ? { mode: "meet" } : {}) } },
-  );
-  return NextResponse.json({ datingOff: off });
+  const _id = new ObjectId(String(me._id));
+
+  if (b.join) {
+    const j = b.join;
+    const problem = joinProblem(j);
+    if (problem) return NextResponse.json({ error: problem }, { status: 400 });
+    const prompts = cleanPrompts(j.prompts);
+    await d.collection("users").updateOne(
+      { _id },
+      {
+        $set: {
+          age: Number(j.age),
+          gender: j.gender,
+          seeking: j.seeking,
+          datingDetails: cleanDetails(j.details),
+          ...(prompts.length ? { datingPrompts: prompts } : {}),
+          datingJoinedAt: new Date(),
+          datingPledgedAt: new Date(),
+          datingOff: false,
+        },
+      },
+    );
+    return NextResponse.json({ status: "on" });
+  }
+
+  if (b.leave === true) {
+    await d.collection("users").updateOne({ _id }, { $unset: { datingJoinedAt: "" }, $set: { datingOff: true, mode: "meet" } });
+    return NextResponse.json({ status: "new" });
+  }
+
+  if (typeof b.off !== "boolean") return NextResponse.json({ error: "Say on or off" }, { status: 400 });
+  if (datingStatus(me) === "new") return NextResponse.json({ error: "Join Dating first" }, { status: 409 });
+  await d.collection("users").updateOne({ _id }, { $set: { datingOff: b.off, ...(b.off ? { mode: "meet" } : {}) } });
+  return NextResponse.json({ status: b.off ? "paused" : "on", datingOff: b.off });
 }

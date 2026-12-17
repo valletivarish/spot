@@ -35,7 +35,8 @@ export default function MeetLayout({ children }: { children: React.ReactNode }) 
   const showStrip = path !== "/meet" && TABS.some((t) => !t.center && t.href === path);
   const router = useRouter();
   const [photo, setPhoto] = useState("");
-  const [datingOff, setDatingOff] = useState(false);
+  // the Friends | Dating switch only exists for people who joined Dating
+  const [datingOff, setDatingOff] = useState(true);
   const [unread, setUnread] = useState(0);
   const [chatUnread, setChatUnread] = useState(0);
   const [pending, setPending] = useState(false); // a tab was tapped and its screen is still on the way
@@ -45,7 +46,7 @@ export default function MeetLayout({ children }: { children: React.ReactNode }) 
       .then((r) => r.json())
       .then((d) => {
         if (d?.photo) setPhoto(d.photo);
-        setDatingOff(Boolean(d?.datingOff));
+        setDatingOff(d?.datingStatus !== "on");
       })
       .catch(() => {});
   }, []);

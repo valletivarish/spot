@@ -765,3 +765,10 @@ export interface User {
   datingDetails?: import("./datingProfile").DatingDetails;
   datingFilters?: import("./datingProfile").DatingFilters;
 }
+
+// Dating is opt-in (see lib/datingAccess)
+export interface User {
+  datingJoinedAt?: Date;
+  datingPledgedAt?: Date;
+  datingOff?: boolean;
+}

@@ -150,7 +150,7 @@ async function main() {
   const founder = {
     _id: new ObjectId(), phone: "9000000001", name: "Tarun", username: "tarun",
     bio: "Founder of Spot. Building the place where weekend plans actually happen.",
-    gender: "male", avatarSeed: "tarun", neighborhood: "Gachibowli", city: "Hyderabad",
+    gender: "male", avatarSeed: "tarun", datingJoinedAt: new Date(), datingDetails: demoDetails("tarun", "male"), neighborhood: "Gachibowli", city: "Hyderabad",
     location: { type: "Point", coordinates: jitter([78.3489, 17.4401]) }, interests: ["box-cricket", "badminton", "gaming", "cafe"],
     skills: [{ category: "box-cricket", level: "intermediate" }, { category: "badminton", level: "casual" }],
     availability: ["weekend-morning", "weekday-evening"], verification: "id", attended: 23, organized: 11, noShows: 0,
@@ -175,6 +175,7 @@ async function main() {
         hostRating: 4 + Math.random(), ratingCount: rand(30), badges: sample(["founding-member", "regular", "captain", "early-bird"], rand(3)),
         streak: rand(12), cohorts: [], roles: [], createdAt: ago(rand(60) * 1440), profileComplete: 60 + rand(41),
         datingDetails: demoDetails(slug(p.name) + ci, p.g),
+        datingJoinedAt: ago(rand(30) * 1440), // demo people are all in Dating; real people opt in
       };
     });
     const cityUsers = ci === 0 ? [founder, ...users] : users;

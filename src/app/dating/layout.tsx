@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { motion } from "framer-motion";
 import { Flame, Heart, Loader2, User } from "lucide-react";
 import { haptic } from "@/lib/haptics";
@@ -19,14 +19,21 @@ const TABS = [
 export default function DatingLayout({ children }: { children: React.ReactNode }) {
   const path = usePathname();
   const [pending, setPending] = useState(false); // a tab was tapped and its screen is still on the way
-  const [off, setOff] = useState(false); // Dating turned off in Settings
+  const router = useRouter();
+  // null while we check; "new" people go through /dating/join first, "paused" people see a resume screen
+  const [status, setStatus] = useState<"new" | "on" | "paused" | null>(null);
+  const off = status === "paused";
+  const joining = path === "/dating/join";
   const [turning, setTurning] = useState(false);
   useEffect(() => {
     fetch("/api/me/profile")
       .then((r) => r.json())
-      .then((d) => setOff(Boolean(d?.datingOff)))
-      .catch(() => {});
-  }, []);
+      .then((d) => setStatus(d?.datingStatus ?? "new"))
+      .catch(() => setStatus("new"));
+  }, [path]);
+  useEffect(() => {
+    if (status === "new" && !joining) router.replace("/dating/join");
+  }, [status, joining, router]);
 
   async function turnOn() {
     setTurning(true);
@@ -34,7 +41,7 @@ export default function DatingLayout({ children }: { children: React.ReactNode }
     setTurning(false);
     if (r?.ok) {
       haptic("success");
-      setOff(false);
+      setStatus("on");
     }
   }
   // a chat opened from here loads in the night theme (read by the chat skeleton)
@@ -44,16 +51,24 @@ export default function DatingLayout({ children }: { children: React.ReactNode }
     } catch {}
   }, []);
 
+  // the join steps stand on their own: no tabs, no switch, nothing to wander into
+  if (joining) return <div className="relative z-10">{children}</div>;
+  if (status === null || status === "new")
+    return (
+      <div className="relative z-10 grid min-h-dvh place-items-center">
+        <Loader2 className="animate-spin text-rose" aria-label="Loading" />
+      </div>
+    );
   if (off)
     return (
       <main className="relative z-10 flex min-h-dvh flex-col items-center justify-center px-8 text-center">
         <span className="grid size-16 place-items-center rounded-full bg-rose-soft text-rose">
           <Heart size={26} />
         </span>
-        <h1 className="mt-5 font-display text-[28px] font-semibold text-ink">Dating is off</h1>
-        <p className="mt-2 max-w-[30ch] text-[15px] text-ink-soft">You turned it off in Settings, so you&apos;re hidden from Discover. Your matches are still here when you&apos;re back.</p>
+        <h1 className="mt-5 font-display text-[28px] font-semibold text-ink">Dating is paused</h1>
+        <p className="mt-2 max-w-[30ch] text-[15px] text-ink-soft">You paused it in Settings, so you&apos;re hidden from Discover. Your matches are still here when you&apos;re back.</p>
         <button onClick={turnOn} disabled={turning} className="press mt-7 flex h-12 items-center gap-2 rounded-full bg-rose px-6 text-[15px] font-semibold text-white" style={{ boxShadow: "var(--shadow-rose)" }}>
-          {turning && <Loader2 size={17} className="animate-spin" />} Turn Dating on
+          {turning && <Loader2 size={17} className="animate-spin" />} Resume Dating
         </button>
         <Link href="/meet" className="press mt-3 px-4 py-2 text-[14px] font-semibold text-ink-soft">
           Back to Friends

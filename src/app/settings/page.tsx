@@ -3,13 +3,14 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
-import { ArrowLeft, Bell, Ban, Heart, LogOut, MapPin, ShieldCheck, Vibrate, Volume2 } from "lucide-react";
+import Link from "next/link";
+import { ArrowLeft, Bell, Ban, ChevronRight, Heart, LogOut, MapPin, ShieldCheck, Vibrate, Volume2 } from "lucide-react";
 import { Skeleton } from "@/components/Skeleton";
 import { haptic, hapticsEnabled, setHapticsEnabled, subscribeHaptics } from "@/lib/haptics";
 import { setSoundEnabled, soundEnabled, subscribeSound } from "@/lib/sound";
 
 type Blocked = { id: string; name: string; photo: string };
-type Me = { name: string; neighborhood: string; city: string; photo: string; verified: boolean; datingOff?: boolean };
+type Me = { name: string; neighborhood: string; city: string; photo: string; verified: boolean; datingOff?: boolean; datingStatus?: "new" | "on" | "paused" };
 
 export default function Settings() {
   const router = useRouter();
@@ -31,9 +32,19 @@ export default function Settings() {
   async function setDating(on: boolean) {
     if (!me) return;
     const before = me;
-    setMe({ ...me, datingOff: !on });
+    setMe({ ...me, datingOff: !on, datingStatus: on ? "on" : "paused" });
     const r = await fetch("/api/me/dating", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ off: !on }) }).catch(() => null);
     if (!r?.ok) setMe(before);
+  }
+  const [leaving, setLeaving] = useState(false);
+  async function leaveDating() {
+    if (!me) return;
+    setLeaving(false);
+    const r = await fetch("/api/me/dating", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ leave: true }) }).catch(() => null);
+    if (r?.ok) {
+      haptic("success");
+      setMe({ ...me, datingOff: true, datingStatus: "new" });
+    }
   }
 
   async function logout() {
@@ -77,17 +88,43 @@ export default function Settings() {
             )}
           </section>
 
-          <Group title="Sides of Spot">
-            <Toggle
-              label="Dating"
-              hint={me?.datingOff ? "Off: only Friends, and you're hidden from Discover" : "Show the Dating side and your card in Discover"}
-              Icon={Heart}
-              tile="bg-rose"
-              on={!me?.datingOff}
-              set={setDating}
-              last
-            />
-          </Group>
+          {/* Dating is opt-in and kept out of the way: here is the only door, for people who look for it */}
+          {me && (
+            <Group title="Dating">
+              {me.datingStatus === "new" || !me.datingStatus ? (
+                <Link href="/dating/join" className="flex w-full items-center gap-3 py-3 pl-4 pr-3 text-left transition-colors active:bg-surface-2">
+                  <Tile Icon={Heart} className="bg-rose" />
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-[15px] font-semibold text-ink">Dating on Spot</span>
+                    <span className="block text-[12.5px] leading-snug text-ink-faint">Optional and separate. Only people who join can see you there, and your friends won&apos;t know.</span>
+                  </span>
+                  <ChevronRight size={18} className="shrink-0 text-ink-faint" />
+                </Link>
+              ) : (
+                <>
+                  <Toggle
+                    label="Show me in Dating"
+                    hint={me.datingOff ? "Paused: hidden from Discover. Matches and chats are kept" : "Your card is in Discover for people who joined Dating"}
+                    Icon={Heart}
+                    tile="bg-rose"
+                    on={!me.datingOff}
+                    set={setDating}
+                  />
+                  {leaving ? (
+                    <div className="flex items-center gap-2 border-t border-line px-4 py-3">
+                      <p className="flex-1 text-[13px] text-ink-soft">Leave Dating? You&apos;ll be out of Discover and the Dating side goes away.</p>
+                      <button onClick={() => setLeaving(false)} className="press rounded-full px-3 py-1.5 text-[13px] font-semibold text-ink-soft">Cancel</button>
+                      <button onClick={leaveDating} className="press rounded-full bg-rose px-3 py-1.5 text-[13px] font-semibold text-white">Leave</button>
+                    </div>
+                  ) : (
+                    <button onClick={() => setLeaving(true)} className="press w-full border-t border-line px-4 py-3 text-left text-[14px] font-semibold text-rose">
+                      Leave Dating
+                    </button>
+                  )}
+                </>
+              )}
+            </Group>
+          )}
 
           <Group title="Feel">
             <Toggle label="Haptics" hint="A light buzz on phones that support it, when you join, like or switch" Icon={Vibrate} tile="bg-mint" on={hapticsOn} set={setHapticsEnabled} />

@@ -54,8 +54,8 @@ export default function Entry() {
         return r.json();
       })
       .then((d) => {
-        // Dating turned off: there's only one side, so go straight there
-        if (d?.datingOff) return router.replace("/meet");
+        // Spot is friends first: unless you chose Dating, there's only one side, so go straight there
+        if (d && d.datingStatus !== "on") return router.replace("/meet");
         if (d?.city) setCity(d.city);
       })
       .catch(() => {});

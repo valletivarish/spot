@@ -8,6 +8,7 @@ import { seekingOf, wants, ageRangeOf } from "@/lib/utils";
 import { portraitFor } from "@/lib/photos";
 import { coverFor, ACTIVITY_COVERS } from "@/lib/covers";
 import { YOUR_TURN_LIMIT, yourTurnFor, hiddenFor, datingAgeOf } from "@/lib/dating";
+import { datingStatus } from "@/lib/datingAccess";
 import { distanceKm, latLngOf } from "@/lib/geo";
 import { friendsOf, mutualCount } from "@/lib/friends";
 import { inCommon, passesFilters, cleanFilters, type DatingDetails } from "@/lib/datingProfile";
@@ -21,6 +22,8 @@ const pretty = (id: string) =>
 export async function GET() {
   const me = await getCurrentUser();
   if (!me?._id) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  // only people who stepped into Dating see it, and only they are seen
+  if (datingStatus(me) !== "on") return NextResponse.json({ error: "Join Dating first", status: datingStatus(me) }, { status: 403 });
 
   const d = await getDb();
   const passedSet = new Set((me.passedIds ?? []).map((x) => String(x)));
@@ -47,7 +50,7 @@ export async function GET() {
 
   const rawDocs = await d
     .collection("users")
-    .find({ ...genderFilter, ...(cityOnly ? { city: myCity } : {}), datingOff: { $ne: true } })
+    .find({ ...genderFilter, ...(cityOnly ? { city: myCity } : {}), datingJoinedAt: { $exists: true }, datingOff: { $ne: true } })
     .limit(200)
     .toArray();
 
@@ -153,6 +156,7 @@ export async function POST(req: Request) {
   // Record a like (super or not), a pass, or undo the last one. A like that is mutual becomes a match.
   const me = await getCurrentUser();
   if (!me?._id) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  if (datingStatus(me) !== "on") return NextResponse.json({ error: "Join Dating first" }, { status: 403 });
   const { targetId, action, super: isSuper } = await req.json().catch(() => ({}));
   if (!targetId || !ObjectId.isValid(String(targetId)) || !["like", "pass", "undo"].includes(action)) {
     return NextResponse.json({ error: "bad request" }, { status: 400 });
@@ -173,6 +177,11 @@ export async function POST(req: Request) {
 
   const hidden = await hiddenFor(d, me);
   if (hidden.has(String(targetId))) return NextResponse.json({ error: "not available" }, { status: 403 });
+  // you can only like someone who is in Dating themselves
+  if (action === "like") {
+    const them = await d.collection("users").findOne({ _id: new ObjectId(String(targetId)) }, { projection: { datingJoinedAt: 1, datingOff: 1 } });
+    if (!them || datingStatus(them as { datingJoinedAt?: unknown; datingOff?: unknown }) !== "on") return NextResponse.json({ error: "not available" }, { status: 403 });
+  }
 
   if (action === "pass") {
     await d.collection("users").updateOne(

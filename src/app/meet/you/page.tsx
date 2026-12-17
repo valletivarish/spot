@@ -11,6 +11,7 @@ import { MapPin, CalendarDays, UsersRound, Flame, ArrowLeftRight, LogOut, Settin
 
 type Post = { id: string; text: string; image: string | null; likeCount: number; ago: string };
 type Me = {
+  datingOn?: boolean;
   name: string;
   neighborhood: string;
   city: string;
@@ -195,7 +196,8 @@ export default function You() {
       </section>
 
       <nav className="mt-7 overflow-hidden rounded-3xl border border-line bg-surface">
-        <Row onClick={toDating} tile="bg-rose text-white" Icon={ArrowLeftRight} label="Switch to Dating" />
+        {/* only for people who chose Dating; everyone else finds it in Settings if they ever want it */}
+        {me?.datingOn && <Row onClick={toDating} tile="bg-rose text-white" Icon={ArrowLeftRight} label="Switch to Dating" />}
         <Row href="/settings" tile="bg-ink text-bg" Icon={Settings} label="Settings" />
         <Row onClick={logout} tile="bg-surface-2 text-ink-soft" Icon={LogOut} label="Log out" last />
       </nav>

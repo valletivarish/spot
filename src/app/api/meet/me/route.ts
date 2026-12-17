@@ -4,6 +4,7 @@ import { getDb } from "@/lib/db";
 import { getCurrentUser } from "@/lib/session";
 import { DEFAULT_CATEGORIES } from "@/lib/config";
 import { portraitFor } from "@/lib/photos";
+import { datingStatus } from "@/lib/datingAccess";
 import { placeName } from "@/lib/geo";
 
 const CAT: Record<string, string> = Object.fromEntries(
@@ -34,6 +35,7 @@ export async function GET() {
   };
 
   return NextResponse.json({
+    datingOn: datingStatus(me) === "on",
     name: me.name,
     neighborhood: placeName(me.neighborhood),
     city: me.city ?? "",
