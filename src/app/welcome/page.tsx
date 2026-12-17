@@ -2,6 +2,7 @@
 
 import { useState, useRef } from "react";
 import { useRouter } from "next/navigation";
+import { takeNext } from "@/lib/nextPath";
 import { motion, AnimatePresence, useAnimationControls, useReducedMotion } from "framer-motion";
 import { ArrowRight, Loader2 } from "lucide-react";
 import { haptic } from "@/lib/haptics";
@@ -48,7 +49,7 @@ export default function Welcome() {
         return;
       }
       haptic("success");
-      router.push(d.complete ? "/" : "/onboarding");
+      router.push(d.complete ? takeNext("/") : "/onboarding");
     } catch {
       setError("No connection. Check your internet and try again");
     } finally { setBusy(false); }
