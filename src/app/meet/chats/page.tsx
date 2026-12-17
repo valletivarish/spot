@@ -41,6 +41,7 @@ const KIND: Record<string, { Icon: typeof Heart; cls: string }> = {
   wave: { Icon: Hand, cls: "bg-ember text-white" },
   "plan-chat": { Icon: MessageSquare, cls: "bg-mint text-white" },
   friend: { Icon: UserPlus, cls: "bg-mint text-white" },
+  reminder: { Icon: CalendarCheck, cls: "bg-ember text-white" },
 };
 
 /** "now", "12 min", "3 h", then the clock (same day, or always when a day heading already says the date) or the date. */
