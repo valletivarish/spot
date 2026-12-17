@@ -4,7 +4,7 @@ import Link from "next/link";
 import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { CalendarDays, Check, ChevronRight, Building2, Compass, List, Loader2, LocateFixed, Map as MapIcon, MapPin, Plus, Sparkles, UsersRound } from "lucide-react";
+import { CalendarDays, Check, ChevronRight, Compass, List, Loader2, LocateFixed, Map as MapIcon, MapPin, Plus, Sparkles, UsersRound } from "lucide-react";
 import { SponsoredPlan } from "@/components/SponsoredPlan";
 import { PlansMap } from "@/components/PlansMap";
 import { Skeleton } from "@/components/Skeleton";
@@ -587,19 +587,6 @@ function Upcoming({ plans }: { plans: Plan[] }) {
         ))}
       </div>
 
-      <Link
-        href="/meet/spotlight"
-        className="press mx-4 mt-8 flex items-center gap-3 rounded-2xl border border-line px-3.5 py-3 text-left"
-      >
-        <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-surface-2 text-ink-soft">
-          <Building2 size={19} />
-        </span>
-        <span className="min-w-0 flex-1">
-          <span className="block text-[14px] font-semibold text-ink">Spotlight in 3D</span>
-          <span className="block text-[12.5px] text-ink-soft">Tour sponsored spots across Hyderabad</span>
-        </span>
-        <ChevronRight size={18} className="shrink-0 text-ink-faint" />
-      </Link>
     </div>
   );
 }
