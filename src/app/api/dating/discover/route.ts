@@ -50,7 +50,15 @@ export async function GET() {
 
   const rawDocs = await d
     .collection("users")
-    .find({ ...genderFilter, ...(cityOnly ? { city: myCity } : {}), datingJoinedAt: { $exists: true }, datingOff: { $ne: true } })
+    .find({
+      ...genderFilter,
+      ...(cityOnly ? { city: myCity } : {}),
+      datingJoinedAt: { $exists: true },
+      datingOff: { $ne: true },
+      // skip people already done with in the query itself, so the 200 cap never fills up with them
+      _id: { $nin: [myId, ...doneSet, ...hidden, ...closedSet].filter((x) => ObjectId.isValid(x)).map((x) => new ObjectId(x)) },
+      closedIds: { $ne: myId },
+    })
     .limit(200)
     .toArray();
 

@@ -56,8 +56,12 @@ export async function sendDueReminders(d: Db, userId: string, now = Date.now()):
         },
       },
       { upsert: true },
-    );
-    if (r.upsertedCount) sent++;
+    ).catch((e) => {
+      // the other request made this reminder a moment ago (unique index): nothing to do
+      if ((e as { code?: number }).code === 11000) return null;
+      throw e;
+    });
+    if (r?.upsertedCount) sent++;
   }
   return sent;
 }
