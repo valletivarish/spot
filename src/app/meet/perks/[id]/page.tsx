@@ -43,6 +43,14 @@ export default function PerkPage() {
   const maps = perk && perk.lat != null ? `https://www.google.com/maps/search/?api=1&query=${perk.lat},${perk.lng}` : null;
   const until = perk ? new Date(perk.validTo).toLocaleDateString("en-IN", { day: "numeric", month: "short" }) : "";
 
+  const codeCard = code && (
+    <div className="mt-6 rounded-3xl border-2 border-dashed border-[#f5b52e] bg-[#fffaf0] p-5 text-center">
+      <p className="text-[13px] font-semibold text-[#7a4a00]">Show this at the counter</p>
+      <p className="tnum mt-2 font-display text-[40px] font-semibold tracking-[0.2em] text-ink">{code}</p>
+      <p className="mt-1 text-[12.5px] text-ink-faint">One per person. Staff confirm it on their side.</p>
+    </div>
+  );
+
   return (
     <div className="pb-10">
       <div className="relative h-[38vh] min-h-[260px] overflow-hidden bg-surface-2">
@@ -59,13 +67,15 @@ export default function PerkPage() {
         <span className="inline-flex items-center gap-1 rounded-full bg-[#fff1c7] px-2.5 py-1 text-[12px] font-semibold text-[#7a4a00]">
           <Gift size={13} /> Partner perk · Sponsored
         </span>
-        {!perk && !gone && (
+        {!perk && !gone && !code && (
           <div role="status" aria-label="Loading perk" className="mt-3 space-y-2">
             <Skeleton className="h-8 w-3/4" />
             <Skeleton className="h-4 w-1/2" />
           </div>
         )}
-        {gone && !perk && <p className="mt-4 font-display text-[22px] font-semibold text-ink">{gone}</p>}
+        {/* a code you already have stays on screen, even if the perk itself is gone */}
+        {!perk && codeCard}
+        {gone && !perk && !code && <p className="mt-4 font-display text-[22px] font-semibold text-ink">{gone}</p>}
         {perk && (
           <>
             <h1 className="mt-2 font-display text-[28px] font-semibold leading-tight text-ink">{perk.title}</h1>
@@ -80,11 +90,7 @@ export default function PerkPage() {
             </p>
 
             {code ? (
-              <div className="mt-6 rounded-3xl border-2 border-dashed border-[#f5b52e] bg-[#fffaf0] p-5 text-center">
-                <p className="text-[13px] font-semibold text-[#7a4a00]">Show this at the counter</p>
-                <p className="tnum mt-2 font-display text-[40px] font-semibold tracking-[0.2em] text-ink">{code}</p>
-                <p className="mt-1 text-[12.5px] text-ink-faint">One per person. Staff confirm it on their side.</p>
-              </div>
+              codeCard
             ) : (
               <button onClick={getCode} disabled={busy} className="press mt-6 flex h-13 w-full items-center justify-center gap-2 rounded-2xl bg-[#f5b52e] py-3.5 text-[16px] font-semibold text-[#3d2600]">
                 {busy ? <Loader2 size={18} className="animate-spin" /> : <Gift size={18} />} Get my code
@@ -95,7 +101,7 @@ export default function PerkPage() {
                 <Navigation size={16} /> Directions
               </a>
             )}
-            {perk.left != null && perk.left <= 20 && <p className="mt-3 text-center text-[12.5px] font-semibold text-rose">Only {perk.left} codes left</p>}
+            {!code && perk.left != null && perk.left > 0 && perk.left <= 20 && <p className="mt-3 text-center text-[12.5px] font-semibold text-rose">Only {perk.left} codes left</p>}
           </>
         )}
       </div>

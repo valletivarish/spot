@@ -21,12 +21,17 @@ export type Perk = {
   validTo: string;
 };
 
-/** Live offers in a city that a business can still pay for. */
-export async function livePerks(d: Db, city: string, from: LatLng | null): Promise<Perk[]> {
+/**
+ * Live offers in a city that a business can still pay for.
+ * With `id`, just that one offer. With `held` (you already have a code for it), it is returned
+ * even if it has since filled up, ended or run out of budget, so you can still show your code.
+ */
+export async function livePerks(d: Db, city: string, from: LatLng | null, opts: { id?: string; held?: boolean } = {}): Promise<Perk[]> {
   const now = new Date();
+  const live = opts.held ? {} : { status: "active", validFrom: { $lte: now }, validTo: { $gte: now } };
   const offers = await d
     .collection("offers")
-    .find({ status: "active", ...(city ? { city } : {}), validFrom: { $lte: now }, validTo: { $gte: now } })
+    .find({ ...live, ...(city ? { city } : {}), ...(opts.id && ObjectId.isValid(opts.id) ? { _id: new ObjectId(opts.id) } : {}) })
     .limit(60)
     .toArray();
   const bizIds = [...new Set(offers.map((o) => String(o.businessId)))].filter((x) => ObjectId.isValid(x));
@@ -36,7 +41,7 @@ export async function livePerks(d: Db, city: string, from: LatLng | null): Promi
     .filter((o) => {
       const b = byId.get(String(o.businessId));
       const capped = Number(o.redemptionCap) > 0 && Number(o.claimedCount) >= Number(o.redemptionCap);
-      return b && !capped && Number(b.walletBalanceCents ?? 0) >= Number(o.perRedemptionCents ?? 0);
+      return b && (opts.held || (!capped && Number(b.walletBalanceCents ?? 0) >= Number(o.perRedemptionCents ?? 0)));
     })
     .map((o) => {
       const b = byId.get(String(o.businessId))!;

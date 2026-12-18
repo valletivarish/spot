@@ -37,6 +37,9 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
       if (!msg || msg.system) return NextResponse.json({ error: "That message is gone" }, { status: 404 });
       if (String(msg.fromId) === myId) return NextResponse.json({ error: "That's your own message" }, { status: 400 });
       const reason = REPORT_REASONS.includes(b.reason as ReportReason) ? b.reason : "other";
+      // one report per person per message: reporting again changes nothing and doesn't ping the host again
+      const r = await d.collection("planMessages").findOneAndUpdate({ _id: msg._id, reportedBy: { $ne: myId } }, { $addToSet: { reportedBy: myId } }, { returnDocument: "after" });
+      if (!r) return NextResponse.json({ ok: true, hidden: Boolean(msg.hidden), already: true });
       await d.collection("reports").insertOne({
         kind: "plan-message",
         fromId: myId,
@@ -48,8 +51,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
         status: "open",
         createdAt: new Date(),
       });
-      const r = await d.collection("planMessages").findOneAndUpdate({ _id: msg._id }, { $addToSet: { reportedBy: myId } }, { returnDocument: "after" });
-      const n = ((r?.reportedBy as string[]) ?? []).length;
+      const n = ((r.reportedBy as string[]) ?? []).length;
       if (n >= HIDE_AFTER_REPORTS) {
         await d.collection("planMessages").updateOne({ _id: msg._id }, { $set: { hidden: true } });
         publish(roomKey(id)); // everyone's chat drops it right away
