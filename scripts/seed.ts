@@ -5,6 +5,7 @@
  */
 import { ObjectId } from "mongodb";
 import { getDb } from "../src/lib/db";
+import { demoDetails } from "../src/lib/datingSeed";
 import { FLAG_DEFS } from "../src/lib/flags";
 import { cadenceLabel } from "../src/app/meet/groups/rhythm";
 
@@ -133,7 +134,7 @@ const VIBE_DEFS = [
 async function main() {
   const d = await getDb();
   console.log("Connected. Clearing collections…");
-  for (const n of ["users", "venues", "activities", "groups", "posts", "comments", "vibes", "vibeMessages", "recaps", "chats", "messages", "reports", "blocks", "flags", "config", "audit", "businesses", "sponsorships", "offers", "redemptions", "notifications", "friendships", "convos", "planMessages"])
+  for (const n of ["users", "venues", "activities", "groups", "posts", "comments", "vibes", "vibeMessages", "recaps", "chats", "messages", "reports", "blocks", "flags", "config", "audit", "businesses", "sponsorships", "offers", "redemptions", "ads", "notifications", "friendships", "convos", "planMessages"])
     await d.collection(n).deleteMany({});
 
   const allUsers: any[] = [];
@@ -149,7 +150,7 @@ async function main() {
   const founder = {
     _id: new ObjectId(), phone: "9000000001", name: "Tarun", username: "tarun",
     bio: "Founder of Spot. Building the place where weekend plans actually happen.",
-    gender: "male", avatarSeed: "tarun", neighborhood: "Gachibowli", city: "Hyderabad",
+    gender: "male", avatarSeed: "tarun", datingJoinedAt: new Date(), datingDetails: demoDetails("tarun", "male"), neighborhood: "Gachibowli", city: "Hyderabad",
     location: { type: "Point", coordinates: jitter([78.3489, 17.4401]) }, interests: ["box-cricket", "badminton", "gaming", "cafe"],
     skills: [{ category: "box-cricket", level: "intermediate" }, { category: "badminton", level: "casual" }],
     availability: ["weekend-morning", "weekday-evening"], verification: "id", attended: 23, organized: 11, noShows: 0,
@@ -173,6 +174,8 @@ async function main() {
         verification: pick(["phone", "phone", "phone", "photo", "id"]), attended: rand(40), organized: rand(8), noShows: rand(3),
         hostRating: 4 + Math.random(), ratingCount: rand(30), badges: sample(["founding-member", "regular", "captain", "early-bird"], rand(3)),
         streak: rand(12), cohorts: [], roles: [], createdAt: ago(rand(60) * 1440), profileComplete: 60 + rand(41),
+        datingDetails: demoDetails(slug(p.name) + ci, p.g),
+        datingJoinedAt: ago(rand(30) * 1440), // demo people are all in Dating; real people opt in
       };
     });
     const cityUsers = ci === 0 ? [founder, ...users] : users;
@@ -345,6 +348,21 @@ async function main() {
   }
   await d.collection("businesses").insertMany([...businesses, ...pendingBusinesses]);
   if (allOffers.length) await d.collection("offers").insertMany(allOffers);
+  // A few running ads, so the Home sponsored slot and the 3D Spotlight have something to show.
+  const AD_SEED = [
+    { name: "Chutneys, Jubilee Hills", headline: "Sunday tiffin, done right", body: "Pesarattu, ghee idli and filter coffee from 7am.", cta: "See the menu" },
+    { name: "Roastery Coffee House", headline: "Work from a garden cafe", body: "Fast wifi, single-origin pour-overs, plugs at every table.", cta: "Get directions" },
+    { name: "Prost Brew Pub, Gachibowli", headline: "Fresh brews after your run", body: "House lagers and big plates, a short walk from the lake.", cta: "Get directions" },
+  ];
+  const ads = AD_SEED.flatMap((a) => {
+    const biz = businesses.find((b) => b.name === a.name);
+    return biz
+      ? [{ businessId: String(biz._id), headline: a.headline, body: a.body, ctaLabel: a.cta, ctaHref: "", coverSeed: `${biz.name}-ad`, city: biz.city, neighborhood: "", placements: ["feed"], pricing: "cpc", rateCents: 500, budgetCents: 200000, spentCents: 0, impressions: 0, clicks: 0, status: "active", createdAt: new Date() }]
+      : [];
+  });
+  if (ads.length) await d.collection("ads").insertMany(ads);
+  // one code per person per perk
+  await d.collection("redemptions").createIndex({ offerId: 1, userId: 1 }, { unique: true });
   // Grant the "business" role to every owner so the portal routes them correctly.
   const allOwnerIds = [...offerOwnerIds, ...pendingOwnerIds];
   if (allOwnerIds.length) await d.collection("users").updateMany({ _id: { $in: allOwnerIds } }, { $addToSet: { roles: "business" } });

@@ -108,7 +108,7 @@ export default function Matches() {
       <div
         role="status"
         aria-label="Loading matches"
-        className="px-4 pt-[max(1rem,env(safe-area-inset-top))]"
+        className="px-4 pt-2"
       >
         <div className="space-y-2 pb-4">
           <Skeleton className="h-8 w-40" />
@@ -136,7 +136,7 @@ export default function Matches() {
   const quiet = data.matches.filter((m) => !m.chat);
 
   return (
-    <div className="px-4 pt-[max(1rem,env(safe-area-inset-top))]">
+    <div className="px-4 pt-2">
       <header className="pb-5">
         <h1 className="font-display text-[32px] font-semibold leading-none text-ink">Matches</h1>
         <p className="mt-1.5 text-[13px] text-ink-faint">

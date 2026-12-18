@@ -5,14 +5,15 @@ import { LikeBurst } from "@/components/LikeBurst";
 import { useCallback, useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { ArrowLeft, MapPin, CalendarDays, Check, CalendarX, Share2, Users, Gauge, UsersRound, ArrowUpRight, CalendarClock, Loader2, ChevronRight, Lock, Megaphone, MessagesSquare } from "lucide-react";
+import { ArrowLeft, MapPin, CalendarDays, Check, CalendarX, Link2, Send, Share2, Users, Gauge, UsersRound, ArrowUpRight, CalendarClock, Loader2, ChevronRight, Lock, MapPinCheck, Megaphone, MessagesSquare, ShieldCheck } from "lucide-react";
 import { Skeleton } from "@/components/Skeleton";
 import { Tick, WhenChip } from "@/components/ui";
 import { haptic } from "@/lib/haptics";
+import { planLink, shareText, whatsappHref } from "@/lib/share";
 import { plansCache } from "../cache";
 import { Oops, errorOf, useOops } from "../oops";
 
-type Person = { id: string; name: string; photo: string };
+type Person = { id: string; name: string; photo: string; friend?: boolean };
 type Detail = {
   id: string;
   title: string;
@@ -35,11 +36,13 @@ type Detail = {
   host: Person | null;
   group: { id: string; name: string } | null;
   attendees: Person[];
+  friendsGoing: string | null;
   joinBlock: "full" | "women" | "started" | "ended" | "clash" | null;
   clash: { id: string; title: string; startAt: string; durationMins: number } | null;
   isHost: boolean;
   chatMode: "everyone" | "host" | "off";
   chatCount: number;
+  checkin: { window: "early" | "open" | "over"; mine: { at: string; confirmed: boolean } | null; here: number; hereIds: string[] };
 };
 
 const BLOCKED: Record<string, string> = { full: "Plan is full", women: "Women only", started: "Already started", ended: "Plan has ended", clash: "Time clash" };
@@ -148,16 +151,17 @@ export default function PlanDetail() {
     }
   }
 
-  async function share() {
+  const [sharing, setSharing] = useState(false);
+  function share() {
     if (!p || p === "missing") return;
-    const url = window.location.href;
+    haptic("tap");
+    setSharing(true);
+  }
+  async function copyLink(url: string) {
     try {
-      if (navigator.share) await navigator.share({ title: p.title, url });
-      else {
-        await navigator.clipboard.writeText(url);
-        setShared(true);
-        setTimeout(() => setShared(false), 1600);
-      }
+      await navigator.clipboard.writeText(url);
+      setShared(true);
+      setTimeout(() => setShared(false), 1600);
     } catch {}
   }
 
@@ -296,6 +300,28 @@ export default function PlanDetail() {
           )}
         </AnimatePresence>
 
+        <CheckinCard p={p} onDone={(mine) => setP({ ...p, checkin: { ...p.checkin, mine, here: p.checkin.here + 1 } })} />
+        {p.womenOnly && (
+          <div className="mt-4 flex items-start gap-3 rounded-3xl border border-rose/20 bg-rose-soft/60 p-4">
+            <ShieldCheck size={20} className="mt-0.5 shrink-0 text-rose" />
+            <div className="text-[13.5px] leading-snug text-ink">
+              <p className="font-semibold">A women-only plan</p>
+              <p className="mt-0.5 text-ink-soft">Only women can join. Meet somewhere public, share the plan with someone you trust, and report anything that feels off in the chat.</p>
+            </div>
+          </div>
+        )}
+        {(p.imIn || p.isHost) && blocked !== "ended" && (
+          <button onClick={share} className="press mt-4 flex w-full items-center gap-3 rounded-3xl border border-line bg-surface p-4 text-left" style={{ boxShadow: "var(--shadow-card)" }}>
+            <span className="grid size-10 shrink-0 place-items-center rounded-full bg-[#25d366] text-white">
+              <Send size={17} />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-[15px] font-semibold text-ink">Bring a friend</span>
+              <span className="block text-[13px] text-ink-soft">Send the plan on WhatsApp. It opens even if they&apos;re not on Spot.</span>
+            </span>
+            <ChevronRight size={18} className="shrink-0 text-ink-faint" />
+          </button>
+        )}
         <ChatEntry p={p} />
 
         <div className="mt-4 divide-y divide-line rounded-3xl bg-surface px-4" style={{ boxShadow: "var(--shadow-card)" }}>
@@ -376,6 +402,11 @@ export default function PlanDetail() {
               <Tick n={p.going} /> people
             </span>
           </div>
+          {p.friendsGoing && (
+            <p className="mb-3 inline-flex items-center gap-1.5 rounded-full bg-mint-soft px-3 py-1.5 text-[13px] font-semibold text-mint-deep">
+              <UsersRound size={14} /> {p.friendsGoing}
+            </p>
+          )}
           {faces.length === 0 ? (
             <p className="px-1 text-[14px] text-ink-soft">Nobody yet. Be the first in.</p>
           ) : (
@@ -395,9 +426,12 @@ export default function PlanDetail() {
                     <img
                       src={a.photo}
                       alt=""
-                      className={`mx-auto size-16 rounded-full object-cover ${a.id === p.host?.id ? "ring-2 ring-mint ring-offset-2 ring-offset-bg" : ""}`}
+                      className={`mx-auto size-16 rounded-full object-cover ${a.id === p.host?.id || a.friend ? "ring-2 ring-mint ring-offset-2 ring-offset-bg" : ""}`}
                     />
-                    <p className="mt-1.5 truncate text-[12px] font-medium text-ink-soft">{a.name.split(" ")[0]}</p>
+                    <p className={`mt-1.5 truncate text-[12px] font-medium ${a.friend ? "text-mint-deep" : "text-ink-soft"}`}>{a.name.split(" ")[0]}</p>
+                    {(a.id === p.host?.id || a.friend) && (
+                      <p className="text-[10.5px] font-semibold text-ink-faint">{a.id === p.host?.id ? "Host" : "Friend"}</p>
+                    )}
                   </motion.div>
                 ))}
                 {extra > 0 && (
@@ -487,7 +521,61 @@ export default function PlanDetail() {
           </motion.button>
         </div>
       </div>
+      <AnimatePresence>
+        {sharing && (
+          <ShareSheet
+            p={p}
+            copied={shared}
+            onCopy={copyLink}
+            onClose={() => setSharing(false)}
+            when={`${start.toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short" })}, ${start.toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" })}`}
+          />
+        )}
+      </AnimatePresence>
     </div>
+  );
+}
+
+/** WhatsApp first (that's where plans get made in Hyderabad), then copy, then the phone's own share sheet. */
+function ShareSheet({ p, when, copied, onCopy, onClose }: { p: Detail; when: string; copied: boolean; onCopy: (url: string) => void; onClose: () => void }) {
+  const url = planLink(window.location.origin, p.id);
+  const text = shareText({ title: p.title, when, where: p.venue || p.neighborhood }, url);
+  return (
+    <>
+      <motion.button key="share-scrim" aria-label="Close" className="fixed inset-0 z-40 bg-black/35" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onClose} />
+      <motion.div
+        key="share-sheet"
+        role="dialog"
+        aria-label="Share this plan"
+        className="fixed inset-x-0 bottom-0 z-50 mx-auto max-w-[440px] rounded-t-[28px] bg-bg px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3"
+        initial={{ y: "100%" }}
+        animate={{ y: 0 }}
+        exit={{ y: "100%" }}
+        transition={{ type: "spring", duration: 0.4, bounce: 0.1 }}
+      >
+        <span aria-hidden className="mx-auto mb-3 block h-1 w-10 rounded-full bg-line-strong" />
+        <h2 className="px-1 font-display text-[20px] font-semibold text-ink">Invite someone</h2>
+        <p className="mt-1 rounded-2xl bg-surface-2 px-3.5 py-2.5 text-[13.5px] text-ink-soft">{text}</p>
+        <div className="mt-3 space-y-2">
+          <a href={whatsappHref(text)} target="_blank" rel="noopener noreferrer" onClick={onClose} className="press flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-[#25d366] text-[15px] font-semibold text-white">
+            <Send size={17} /> Send on WhatsApp
+          </a>
+          <div className="flex gap-2">
+            <button onClick={() => onCopy(url)} className="press flex h-12 flex-1 items-center justify-center gap-2 rounded-2xl border border-line bg-surface text-[15px] font-semibold text-ink">
+              {copied ? <Check size={17} strokeWidth={3} className="text-mint-deep" /> : <Link2 size={17} />} {copied ? "Copied" : "Copy link"}
+            </button>
+            {typeof navigator !== "undefined" && "share" in navigator && (
+              <button
+                onClick={() => navigator.share({ title: p.title, text, url }).then(onClose).catch(() => {})}
+                className="press flex h-12 flex-1 items-center justify-center gap-2 rounded-2xl border border-line bg-surface text-[15px] font-semibold text-ink"
+              >
+                <Share2 size={17} /> More
+              </button>
+            )}
+          </div>
+        </div>
+      </motion.div>
+    </>
   );
 }
 
@@ -527,6 +615,91 @@ function ClashCard({ clash, leaving, onLeave }: { clash: NonNullable<Detail["cla
 }
 
 /** The plan's group chat: open for people going (and the host), a locked preview for everyone else. */
+/** "I'm here": during the plan, the people going tell the host they made it. */
+function CheckinCard({ p, onDone }: { p: Detail; onDone: (mine: { at: string; confirmed: boolean }) => void }) {
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  const c = p.checkin;
+  if (c.window !== "open" || !(p.imIn || p.isHost)) return null;
+
+  // the host sees arrivals; everyone else checks themselves in
+  if (p.isHost && !p.imIn)
+    return (
+      <div className="mt-4 flex items-center gap-3 rounded-3xl bg-mint-soft p-4">
+        <MapPinCheck size={20} className="shrink-0 text-mint-deep" />
+        <p className="text-[14px] text-ink">
+          <span className="tnum font-semibold">{c.here}</span> of <span className="tnum">{p.going}</span> have checked in
+        </p>
+      </div>
+    );
+
+  async function checkIn() {
+    setBusy(true);
+    setErr("");
+    // your position is only compared with the venue, never saved
+    const at = await new Promise<{ lat: number; lng: number } | null>((res) => {
+      if (!("geolocation" in navigator)) return res(null);
+      navigator.geolocation.getCurrentPosition(
+        (g) => res({ lat: g.coords.latitude, lng: g.coords.longitude }),
+        () => res(null),
+        { enableHighAccuracy: true, timeout: 8000, maximumAge: 30000 },
+      );
+    });
+    try {
+      const r = await fetch(`/api/meet/plans/${p.id}`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ action: "checkin", ...(at ?? {}) }),
+      });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(d.error || "Couldn't check you in. Try again.");
+      haptic("success");
+      onDone({ at: d.at, confirmed: d.confirmed });
+    } catch (e) {
+      haptic("warning");
+      setErr((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (c.mine)
+    return (
+      <div className="mt-4 flex items-center gap-3 rounded-3xl bg-mint-soft p-4">
+        <span className="grid size-10 shrink-0 place-items-center rounded-full bg-mint text-white">
+          <Check size={19} strokeWidth={3} />
+        </span>
+        <div className="min-w-0 flex-1">
+          <p className="text-[15px] font-semibold text-ink">You&apos;re checked in</p>
+          <p className="text-[13px] text-ink-soft">
+            {new Date(c.mine.at).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" })}
+            {c.here > 1 && ` · ${c.here} people here`}
+          </p>
+        </div>
+      </div>
+    );
+
+  return (
+    <div className="mt-4 rounded-3xl bg-hero p-4 text-white">
+      <div className="flex items-center gap-3">
+        <div className="min-w-0 flex-1">
+          <p className="font-display text-[18px] font-semibold leading-tight">Made it?</p>
+          <p className="mt-0.5 text-[13px] text-white/70">{c.here > 0 ? `${c.here} already here. ` : ""}Let the host know you&apos;ve arrived.</p>
+        </div>
+        <button
+          onClick={checkIn}
+          disabled={busy}
+          className="press flex h-11 shrink-0 items-center gap-1.5 rounded-full bg-white px-4 text-[14px] font-semibold text-hero disabled:opacity-70"
+        >
+          {busy ? <Loader2 size={16} className="animate-spin" /> : <MapPinCheck size={16} />}
+          I&apos;m here
+        </button>
+      </div>
+      {err && <p role="alert" className="mt-3 text-[13px] font-semibold text-[#ffd0c2]">{err}</p>}
+    </div>
+  );
+}
+
 function ChatEntry({ p }: { p: Detail }) {
   const member = p.imIn || p.isHost;
   if (p.chatMode === "off" && !p.isHost) return null;

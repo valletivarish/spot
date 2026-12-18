@@ -2,6 +2,7 @@
 
 import { useState, useRef } from "react";
 import { useRouter } from "next/navigation";
+import { takeNext } from "@/lib/nextPath";
 import { motion, AnimatePresence, useAnimationControls, useReducedMotion } from "framer-motion";
 import { ArrowRight, Loader2 } from "lucide-react";
 import { haptic } from "@/lib/haptics";
@@ -48,7 +49,7 @@ export default function Welcome() {
         return;
       }
       haptic("success");
-      router.push(d.complete ? "/" : "/onboarding");
+      router.push(d.complete ? takeNext("/") : "/onboarding");
     } catch {
       setError("No connection. Check your internet and try again");
     } finally { setBusy(false); }
@@ -67,7 +68,7 @@ export default function Welcome() {
         <motion.h1 initial={{ opacity: 0, y: reduce ? 0 : 14 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, delay: 0.08, ease: EASE }} className="mt-14 max-w-[14ch] font-display text-[3rem] font-light leading-[1.02] tracking-tight text-ink text-balance">
           Meet <span className="italic text-rose">Hyderabad</span>.
         </motion.h1>
-        <motion.p initial={{ opacity: 0, y: reduce ? 0 : 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.55, delay: 0.18, ease: EASE }} className="mt-3 max-w-[28ch] text-[15px] leading-relaxed text-ink-soft">Friends and dating, in one place, from Gachibowli to the Old City.</motion.p>
+        <motion.p initial={{ opacity: 0, y: reduce ? 0 : 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.55, delay: 0.18, ease: EASE }} className="mt-3 max-w-[28ch] text-[15px] leading-relaxed text-ink-soft">New city or old, find your people. Plans, groups and new friends from Gachibowli to the Old City.</motion.p>
       </div>
 
       <motion.div initial={{ opacity: 0, y: reduce ? 0 : 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.55, delay: 0.28, ease: EASE }}>

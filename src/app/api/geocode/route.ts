@@ -18,7 +18,7 @@ export async function GET(req: Request) {
     const d = await r.json();
     const a = d.address ?? {};
     const neighborhood =
-      a.suburb || a.neighbourhood || a.quarter || a.city_district || a.village || a.town || a.city || "Nearby";
+      a.suburb || a.neighbourhood || a.quarter || a.city_district || a.village || a.town || a.city || "";
     const city = a.city || a.town || a.municipality || a.state_district || a.state || "";
     return NextResponse.json({ neighborhood, city });
   } catch {

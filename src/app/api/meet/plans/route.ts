@@ -6,6 +6,7 @@ import { DEFAULT_CATEGORIES } from "@/lib/config";
 import { coverFor } from "@/lib/covers";
 import { portraitFor } from "@/lib/photos";
 import { clashLabel, findClash } from "@/lib/clash";
+import { friendsGoingLine, friendsOf } from "@/lib/friends";
 import { RADII, distanceKm, latLngOf, toPoint, type Radius } from "@/lib/geo";
 
 const CAT: Record<string, string> = Object.fromEntries(
@@ -50,11 +51,19 @@ export async function GET(req: Request) {
   // Faces of who's going: one users query for every attendee shown.
   type Rsvp = { userId: unknown; status: string };
   const ins = (a: Record<string, unknown>) => ((a.rsvps as Rsvp[]) ?? []).filter((r) => r.status === "in");
-  const faceIds = [...new Set(upcoming.flatMap(({ a }) => ins(a).slice(0, 5).map((r) => String(r.userId))))];
+  // your friends go first in the faces row, and get named ("Meera + 2 friends going")
+  const myFriends = (await friendsOf(d, [meId])).get(meId) ?? new Set<string>();
+  const friendsIn = (a: Record<string, unknown>) => ins(a).map((r) => String(r.userId)).filter((u) => myFriends.has(u) && u !== meId);
+  const faceOrder = (a: Record<string, unknown>) => {
+    const f = friendsIn(a);
+    return [...f, ...ins(a).map((r) => String(r.userId)).filter((u) => !f.includes(u))].slice(0, 5);
+  };
+  const faceIds = [...new Set(upcoming.flatMap(({ a }) => [...faceOrder(a), ...friendsIn(a)]))].filter((id) => ObjectId.isValid(id));
   const users = await d
     .collection("users")
-    .find({ _id: { $in: faceIds.map((id) => new ObjectId(id)) } }, { projection: { photo: 1, avatarSeed: 1, gender: 1 } })
+    .find({ _id: { $in: faceIds.map((id) => new ObjectId(id)) } }, { projection: { photo: 1, avatarSeed: 1, gender: 1, name: 1 } })
     .toArray();
+  const firstName = new Map(users.map((u) => [String(u._id), String(u.name ?? "").split(" ")[0]]));
   const face = new Map(users.map((u) => [String(u._id), (u.photo as string) || portraitFor((u.avatarSeed as string) ?? String(u._id), u.gender as string)]));
 
   const plans = upcoming.map(({ a, start }) => {
@@ -73,7 +82,8 @@ export async function GET(req: Request) {
         durationMins: (a.durationMins as number) ?? 90,
         categoryId: a.category as string,
         cover: coverFor(a.category as string, (a.coverSeed as string) ?? String(a._id)),
-        faces: ins(a).slice(0, 5).map((r) => face.get(String(r.userId))).filter(Boolean),
+        faces: faceOrder(a).map((u) => face.get(u)).filter(Boolean),
+        friendsGoing: friendsGoingLine(friendsIn(a).map((u) => firstName.get(u)).filter((n): n is string => !!n)),
         imIn: ins(a).some((r) => String(r.userId) === meId),
         groupId: a.groupId ? String(a.groupId) : null,
         going,

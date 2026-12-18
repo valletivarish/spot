@@ -4,7 +4,7 @@ import Link from "next/link";
 import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { CalendarDays, Check, ChevronRight, Building2, Compass, List, Loader2, LocateFixed, Map as MapIcon, MapPin, Plus, UsersRound } from "lucide-react";
+import { CalendarDays, Check, ChevronRight, Compass, List, Loader2, LocateFixed, Map as MapIcon, MapPin, Plus, Sparkles, UsersRound } from "lucide-react";
 import { SponsoredPlan } from "@/components/SponsoredPlan";
 import { PlansMap } from "@/components/PlansMap";
 import { Skeleton } from "@/components/Skeleton";
@@ -61,6 +61,7 @@ function Plans() {
   }, []);
   // stable so PlansMap doesn't tear down and rebuild the map on every render
   const openPlan = useCallback((id: string) => router.push(`/meet/plans/${id}`), [router]);
+  const openPerk = useCallback((id: string) => router.push(`/meet/perks/${id}`), [router]);
   // How far Explore looks around you: 5 or 10 km, remembered on this device.
   // (only read once plans have loaded, so the server render never depends on it)
   const [radius, setRadiusState] = useState<5 | 10>(() =>
@@ -201,7 +202,7 @@ function Plans() {
               {nearPlans.length === 0 ? (
                 <EmptyPlans radius={you?.located ? radius : null} onWiden={radius === 5 ? () => setRadius(10) : undefined} />
               ) : (
-                <Explore plans={nearPlans} map={map} mapPlans={mapPlans} onPick={openPlan} setMap={(m) => go("explore", m)} />
+                <Explore plans={nearPlans} map={map} mapPlans={mapPlans} onPick={openPlan} onPerk={openPerk} setMap={(m) => go("explore", m)} />
               )}
             </>
           )}
@@ -458,12 +459,14 @@ function Explore({
   map,
   mapPlans,
   onPick,
+  onPerk,
   setMap,
 }: {
   plans: Plan[];
   map: boolean;
   mapPlans: Plan[];
   onPick: (id: string) => void;
+  onPerk: (id: string) => void;
   setMap: (m: boolean) => void;
 }) {
   const reduce = useReducedMotion();
@@ -505,7 +508,7 @@ function Explore({
       </div>
       {map ? (
         <div className="mt-3 px-4">
-          <PlansMap plans={mapPlans} onPick={onPick} />
+          <PlansMap plans={mapPlans} onPick={onPick} onPerk={onPerk} />
         </div>
       ) : (
         <Upcoming plans={plans} />
@@ -587,19 +590,6 @@ function Upcoming({ plans }: { plans: Plan[] }) {
         ))}
       </div>
 
-      <Link
-        href="/meet/spotlight"
-        className="press mx-4 mt-8 flex items-center gap-3 rounded-2xl border border-line px-3.5 py-3 text-left"
-      >
-        <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-surface-2 text-ink-soft">
-          <Building2 size={19} />
-        </span>
-        <span className="min-w-0 flex-1">
-          <span className="block text-[14px] font-semibold text-ink">Spotlight in 3D</span>
-          <span className="block text-[12.5px] text-ink-soft">Tour sponsored spots across Hyderabad</span>
-        </span>
-        <ChevronRight size={18} className="shrink-0 text-ink-faint" />
-      </Link>
     </div>
   );
 }
@@ -678,8 +668,12 @@ function PlanCard({ p }: { p: Plan }) {
         </div>
         <div className="absolute inset-x-3.5 bottom-3 flex items-center gap-2">
           {p.faces.length > 0 && <Avatars photos={p.faces} total={p.going} max={4} size={28} ring="ring-black/30" />}
-          <span className="text-[13px] font-semibold text-white">
-            <Tick n={p.going} /> going
+          <span className="min-w-0 truncate text-[13px] font-semibold text-white">
+            {p.friendsGoing ?? (
+              <>
+                <Tick n={p.going} /> going
+              </>
+            )}
           </span>
         </div>
       </div>
@@ -773,7 +767,7 @@ function GroupsList({ groups, setGroups }: { groups: Group[] | null; setGroups: 
       {open.length > 0 && (
         <section aria-label="Find a group" className="mt-7 px-4">
           <h2 className="px-1 font-display text-[20px] font-semibold text-ink">{joined.length ? "Find another group" : "Find a group"}</h2>
-          <p className="px-1 pb-3 pt-0.5 text-[13px] text-ink-soft">Same people, same time, every week</p>
+          <p className="px-1 pb-3 pt-0.5 text-[13px] text-ink-soft">Picked from your friends, your interests and where you are</p>
           <div className="stagger space-y-5">
             {open.map((g) => (
               <CrewCard key={g.id} g={g} onToggle={joinToggle} reduce={!!reduce} />
@@ -811,8 +805,15 @@ function CrewCard({ g, onToggle, reduce }: { g: Group; onToggle: (g: Group) => v
                 <Tick n={g.memberCount} />
               </span>{" "}
               members · {g.neighborhood}
+              {g.km != null && <span className="tnum"> · {g.km} km</span>}
             </span>
           </div>
+          {!g.joined && g.why && (
+            <p className="mt-2.5 inline-flex items-center gap-1.5 rounded-full bg-mint-soft px-2.5 py-1 text-[12.5px] font-semibold text-mint-deep">
+              {g.friendsIn > 0 ? <UsersRound size={13} /> : <Sparkles size={13} />}
+              {g.why}
+            </p>
+          )}
           <div className="mt-3.5 flex items-center justify-between gap-2 border-t border-line pt-3.5">
             <WeekDots days={g.recurringDays} size={20} />
             <button

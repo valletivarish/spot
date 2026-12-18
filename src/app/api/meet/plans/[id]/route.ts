@@ -8,6 +8,8 @@ import { portraitFor } from "@/lib/photos";
 import { coverFor } from "@/lib/covers";
 import { clashLabel, findClash } from "@/lib/clash";
 import { chatModeOf } from "@/lib/planChat";
+import { friendsGoingLine, friendsOf } from "@/lib/friends";
+import { checkinVerdict, checkinWindow } from "@/lib/checkin";
 
 const CAT: Record<string, string> = Object.fromEntries(
   (DEFAULT_CATEGORIES as { id: string; label: string }[]).map((c) => [c.id, c.label])
@@ -43,7 +45,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   if (!a) return NextResponse.json({ error: "not found" }, { status: 404 });
 
   const myId = String(me._id);
-  const rsvps = (a.rsvps as { userId: string; status: string }[]) ?? [];
+  const rsvps = (a.rsvps as { userId: string; status: string; checkedInAt?: Date; checkinConfirmed?: boolean }[]) ?? [];
   const goingIds = rsvps.filter((r) => r.status === "in").map((r) => r.userId);
   const users = await d.collection("users").find({ _id: { $in: goingIds.map((g) => new ObjectId(g)) } }).toArray();
   const capacity = (a.capacity as number) ?? 0;
@@ -60,9 +62,11 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   const chatCount = imIn || isHost ? await d.collection("planMessages").countDocuments({ planId: id, system: { $ne: true } }) : 0;
   // another plan of yours at the same time: you have to leave it before you can join this one
   const clash = imIn || block ? null : await findClash(d, myId, new Date(a.startAt as string | Date), Number(a.durationMins) || 60, id);
-  // keep RSVP order so the newest arrival lands at the end of the faces row
+  // your friends first, then RSVP order so the newest arrival lands at the end of the faces row
+  const myFriends = (await friendsOf(d, [myId])).get(myId) ?? new Set<string>();
   const order = new Map(goingIds.map((g, i) => [String(g), i]));
-  users.sort((x, y) => (order.get(String(x._id)) ?? 0) - (order.get(String(y._id)) ?? 0));
+  const isFriend = (u: { _id: unknown }) => myFriends.has(String(u._id));
+  users.sort((x, y) => Number(isFriend(y)) - Number(isFriend(x)) || (order.get(String(x._id)) ?? 0) - (order.get(String(y._id)) ?? 0));
 
   return NextResponse.json({
     startAt: new Date(a.startAt as string | Date).toISOString(),
@@ -92,12 +96,25 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
     chatMode: chatModeOf(a),
     chatCount,
     // why you can't join, so the button can say so before you tap: "full" | "women" | "started" | "ended" | "clash"
+    // "I'm here": open from 30 min before until the end; the host sees who has arrived
+    checkin: (() => {
+      const mine = rsvps.find((r) => r.userId === myId && r.status === "in");
+      const here = rsvps.filter((r) => r.status === "in" && r.checkedInAt);
+      return {
+        window: checkinWindow(new Date(a.startAt as string | Date), Number(a.durationMins) || 90),
+        mine: mine?.checkedInAt ? { at: new Date(mine.checkedInAt).toISOString(), confirmed: Boolean(mine.checkinConfirmed) } : null,
+        here: isHost || imIn ? here.length : 0,
+        hereIds: isHost ? here.map((r) => r.userId) : [],
+      };
+    })(),
     joinBlock: block?.code ?? (clash ? "clash" : null),
     clash,
+    friendsGoing: friendsGoingLine(users.filter(isFriend).map((u) => String(u.name ?? "").split(" ")[0])),
     attendees: users.map((u) => ({
       id: String(u._id),
       name: u.name as string,
       photo: photoOf(u),
+      friend: isFriend(u),
     })),
   });
 }
@@ -107,9 +124,32 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   if (!me?._id) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   const { id } = await params;
   if (!ObjectId.isValid(id)) return NextResponse.json({ error: "bad id" }, { status: 400 });
-  const { action } = await req.json().catch(() => ({}));
+  const body = await req.json().catch(() => ({}));
+  const { action } = body as { action?: string };
   const d = await getDb();
   const myId = String(me._id);
+
+  if (action === "checkin") {
+    const plan = await d.collection("activities").findOne({ _id: new ObjectId(id) });
+    if (!plan) return NextResponse.json({ error: "This plan was cancelled" }, { status: 404 });
+    const mine = ((plan.rsvps as { userId: string; status: string }[]) ?? []).find((r) => r.userId === myId && r.status === "in");
+    if (!mine) return NextResponse.json({ error: "Join the plan first" }, { status: 403 });
+    const win = checkinWindow(new Date(plan.startAt as string | Date), Number(plan.durationMins) || 90);
+    if (win !== "open") return NextResponse.json({ error: win === "early" ? "Check-in opens 30 minutes before the start" : "This plan has ended" }, { status: 409 });
+    const c = (plan.location as { coordinates?: number[] } | undefined)?.coordinates;
+    const venue = c && c.length === 2 ? { lng: c[0], lat: c[1] } : null;
+    const lat = Number(body.lat);
+    const lng = Number(body.lng);
+    const you = Number.isFinite(lat) && Number.isFinite(lng) && body.lat != null ? { lat, lng } : null;
+    const v = checkinVerdict(venue, you);
+    if (!v.ok) return NextResponse.json({ error: `You look about ${v.km} km from the venue. Check in when you get there.`, code: "far", km: v.km }, { status: 409 });
+    const at = new Date();
+    await d.collection("activities").updateOne(
+      { _id: plan._id, "rsvps.userId": myId },
+      { $set: { "rsvps.$.checkedInAt": at, "rsvps.$.checkinConfirmed": v.confirmed } },
+    );
+    return NextResponse.json({ ok: true, at: at.toISOString(), confirmed: v.confirmed });
+  }
 
   if (action === "out") {
     await d.collection("activities").updateOne({ _id: new ObjectId(id) }, { $pull: { rsvps: { userId: myId } } } as never);

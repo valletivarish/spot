@@ -4,10 +4,10 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { motion } from "framer-motion";
-import { Flame, Heart, User, ArrowLeftRight } from "lucide-react";
+import { Flame, Heart, Loader2, User } from "lucide-react";
 import { haptic } from "@/lib/haptics";
-import { switchWorld } from "@/lib/worldSwitch";
 import { TabIcon } from "@/components/TabIcon";
+import { WorldToggle } from "@/components/WorldToggle";
 import { RouteSkeleton, PendingFlag } from "@/components/RouteSkeleton";
 
 const TABS = [
@@ -20,6 +20,30 @@ export default function DatingLayout({ children }: { children: React.ReactNode }
   const path = usePathname();
   const [pending, setPending] = useState(false); // a tab was tapped and its screen is still on the way
   const router = useRouter();
+  // null while we check; "new" people go through /dating/join first, "paused" people see a resume screen
+  const [status, setStatus] = useState<"new" | "on" | "paused" | null>(null);
+  const off = status === "paused";
+  const joining = path === "/dating/join";
+  const [turning, setTurning] = useState(false);
+  useEffect(() => {
+    fetch("/api/me/profile")
+      .then((r) => r.json())
+      .then((d) => setStatus(d?.datingStatus ?? "new"))
+      .catch(() => setStatus("new"));
+  }, [path]);
+  useEffect(() => {
+    if (status === "new" && !joining) router.replace("/dating/join");
+  }, [status, joining, router]);
+
+  async function turnOn() {
+    setTurning(true);
+    const r = await fetch("/api/me/dating", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ off: false }) }).catch(() => null);
+    setTurning(false);
+    if (r?.ok) {
+      haptic("success");
+      setStatus("on");
+    }
+  }
   // a chat opened from here loads in the night theme (read by the chat skeleton)
   useEffect(() => {
     try {
@@ -27,8 +51,36 @@ export default function DatingLayout({ children }: { children: React.ReactNode }
     } catch {}
   }, []);
 
+  // the join steps stand on their own: no tabs, no switch, nothing to wander into
+  if (joining) return <div className="relative z-10">{children}</div>;
+  if (status === null || status === "new")
+    return (
+      <div className="relative z-10 grid min-h-dvh place-items-center">
+        <Loader2 className="animate-spin text-rose" aria-label="Loading" />
+      </div>
+    );
+  if (off)
+    return (
+      <main className="relative z-10 flex min-h-dvh flex-col items-center justify-center px-8 text-center">
+        <span className="grid size-16 place-items-center rounded-full bg-rose-soft text-rose">
+          <Heart size={26} />
+        </span>
+        <h1 className="mt-5 font-display text-[28px] font-semibold text-ink">Dating is paused</h1>
+        <p className="mt-2 max-w-[30ch] text-[15px] text-ink-soft">You paused it in Settings, so you&apos;re hidden from Discover. Your matches are still here when you&apos;re back.</p>
+        <button onClick={turnOn} disabled={turning} className="press mt-7 flex h-12 items-center gap-2 rounded-full bg-rose px-6 text-[15px] font-semibold text-white" style={{ boxShadow: "var(--shadow-rose)" }}>
+          {turning && <Loader2 size={17} className="animate-spin" />} Resume Dating
+        </button>
+        <Link href="/meet" className="press mt-3 px-4 py-2 text-[14px] font-semibold text-ink-soft">
+          Back to Friends
+        </Link>
+      </main>
+    );
+
   return (
     <div className="relative z-10 flex min-h-dvh flex-col">
+      <header className="[view-transition-name:worldbar] sticky top-0 z-30 flex items-center bg-bg/85 px-4 backdrop-blur-xl pb-1.5 pt-[max(0.625rem,env(safe-area-inset-top))]">
+        <WorldToggle world="dating" />
+      </header>
       <div className="flex-1 pb-24">{pending ? <RouteSkeleton /> : children}</div>
 
       <nav data-tabbar className="[view-transition-name:tabbar] fixed inset-x-0 bottom-0 z-40 mx-auto max-w-[440px] px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2">
@@ -62,13 +114,6 @@ export default function DatingLayout({ children }: { children: React.ReactNode }
               </Link>
             );
           })}
-          <button
-            onClick={(e) => switchWorld("meet", e.currentTarget, router)}
-            className="press flex flex-1 flex-col items-center gap-0.5 rounded-2xl py-1.5 text-[10px] font-semibold text-mint"
-          >
-            <ArrowLeftRight size={20} strokeWidth={1.8} />
-            Friends
-          </button>
         </div>
       </nav>
     </div>

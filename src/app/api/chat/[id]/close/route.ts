@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { ObjectId } from "mongodb";
 import { getDb } from "@/lib/db";
 import { getCurrentUser } from "@/lib/session";
+import { convoKey, publish } from "@/lib/liveBus";
 import { CLOSE_MESSAGE } from "@/lib/dating";
 
 // "Not feeling it": send a kind sign-off, close the thread and unmatch, so it stops waiting on me.
@@ -35,5 +36,6 @@ export async function POST(_req: Request, { params }: { params: Promise<{ id: st
     await d.collection("users").updateOne({ _id: new ObjectId(myId) }, { $addToSet: { passedIds: new ObjectId(otherId), closedIds: otherId } } as never);
     await d.collection("users").updateOne({ _id: new ObjectId(otherId) }, { $addToSet: { closedIds: myId } } as never);
   }
+  publish(convoKey(id));
   return NextResponse.json({ ok: true });
 }

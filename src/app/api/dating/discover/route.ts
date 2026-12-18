@@ -8,7 +8,10 @@ import { seekingOf, wants, ageRangeOf } from "@/lib/utils";
 import { portraitFor } from "@/lib/photos";
 import { coverFor, ACTIVITY_COVERS } from "@/lib/covers";
 import { YOUR_TURN_LIMIT, yourTurnFor, hiddenFor, datingAgeOf } from "@/lib/dating";
+import { datingStatus } from "@/lib/datingAccess";
 import { distanceKm, latLngOf } from "@/lib/geo";
+import { friendsOf, mutualCount } from "@/lib/friends";
+import { inCommon, passesFilters, cleanFilters, type DatingDetails } from "@/lib/datingProfile";
 
 const CAT_LABEL: Record<string, string> = Object.fromEntries(
   (DEFAULT_CATEGORIES as { id: string; label: string }[]).map((c) => [c.id, c.label])
@@ -19,6 +22,8 @@ const pretty = (id: string) =>
 export async function GET() {
   const me = await getCurrentUser();
   if (!me?._id) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  // only people who stepped into Dating see it, and only they are seen
+  if (datingStatus(me) !== "on") return NextResponse.json({ error: "Join Dating first", status: datingStatus(me) }, { status: 403 });
 
   const d = await getDb();
   const passedSet = new Set((me.passedIds ?? []).map((x) => String(x)));
@@ -45,11 +50,12 @@ export async function GET() {
 
   const rawDocs = await d
     .collection("users")
-    .find({ ...genderFilter, ...(cityOnly ? { city: myCity } : {}) })
+    .find({ ...genderFilter, ...(cityOnly ? { city: myCity } : {}), datingJoinedAt: { $exists: true }, datingOff: { $ne: true } })
     .limit(200)
     .toArray();
 
   const myLoc = latLngOf(me.location);
+  const filters = cleanFilters(me.datingFilters);
 
   const eligibleAll = rawDocs.filter(
     (u) =>
@@ -79,6 +85,8 @@ export async function GET() {
         id: String(u._id),
         name: u.name as string,
         age,
+        details: (u.datingDetails as DatingDetails | undefined) ?? {},
+        interestIds: (u.interests as string[] | undefined) ?? [],
         neighborhood: away ? `${u.neighborhood ?? "Somewhere"}, ${away}` : ((u.neighborhood as string) ?? "Nearby"),
         away,
         distanceKm: dist,
@@ -93,6 +101,7 @@ export async function GET() {
       };
     })
     .filter((c) => c.age >= ageLo && c.age <= ageHi)
+    .filter((c) => passesFilters({ details: c.details, km: c.distanceKm }, filters))
     // my city first, nearest first; other cities after, so there is always more to explore
     .sort((a, b) => Number(Boolean(a.away)) - Number(Boolean(b.away)) || (a.distanceKm ?? 1e9) - (b.distanceKm ?? 1e9))
     .slice(0, 40);
@@ -104,7 +113,27 @@ export async function GET() {
     .sort({ createdAt: -1 })
     .limit(400)
     .toArray();
-  const deck = cards.map(({ interestPics, ...c }) => {
+  // "Why you two": plans you've both been to, friends you share, then what your profiles share
+  const ids = cards.map((c) => c.id);
+  const [graph, together] = await Promise.all([
+    friendsOf(d, [myId, ...ids]),
+    d
+      .collection("activities")
+      .find(
+        { startAt: { $lt: new Date(), $gte: new Date(Date.now() - 90 * 864e5) }, rsvps: { $elemMatch: { userId: myId, status: "in" } }, "rsvps.userId": { $in: ids } },
+        { projection: { title: 1, rsvps: 1 } },
+      )
+      .sort({ startAt: -1 })
+      .limit(50)
+      .toArray(),
+  ]);
+  const mineF = graph.get(myId) ?? new Set<string>();
+  const meSide = { details: (me.datingDetails as DatingDetails | undefined) ?? {}, interests: (me.interests as string[] | undefined) ?? [] };
+  const deck = cards.map(({ interestPics, interestIds, ...c }) => {
+    const samePlans = together
+      .filter((a) => ((a.rsvps as { userId: string; status: string }[]) ?? []).some((r) => r.userId === c.id && r.status === "in"))
+      .map((a) => String(a.title));
+    const common = inCommon(meSide, { details: c.details, interests: interestIds }, { samePlans, mutualFriends: mutualCount(mineF, graph.get(c.id)) }, pretty);
     const mine = recent.filter((p) => p.authorId === c.id);
     const postPics = mine
       .map((p) => ({ src: p.hasImage ? `/api/meet/posts/${p._id}/image` : ((p.photo as string | undefined) ?? ""), label: (p.text as string | undefined) ?? "" }))
@@ -112,6 +141,7 @@ export async function GET() {
     const latest = mine.find((p) => p.text);
     return {
       ...c,
+      common,
       gallery: [...postPics, ...interestPics].slice(0, 5),
       vibe: latest ? { text: latest.text as string, at: new Date(latest.createdAt as Date).toISOString(), place: (latest.neighborhood as string) ?? "" } : null,
     };
@@ -126,6 +156,7 @@ export async function POST(req: Request) {
   // Record a like (super or not), a pass, or undo the last one. A like that is mutual becomes a match.
   const me = await getCurrentUser();
   if (!me?._id) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  if (datingStatus(me) !== "on") return NextResponse.json({ error: "Join Dating first" }, { status: 403 });
   const { targetId, action, super: isSuper } = await req.json().catch(() => ({}));
   if (!targetId || !ObjectId.isValid(String(targetId)) || !["like", "pass", "undo"].includes(action)) {
     return NextResponse.json({ error: "bad request" }, { status: 400 });
@@ -146,6 +177,11 @@ export async function POST(req: Request) {
 
   const hidden = await hiddenFor(d, me);
   if (hidden.has(String(targetId))) return NextResponse.json({ error: "not available" }, { status: 403 });
+  // you can only like someone who is in Dating themselves
+  if (action === "like") {
+    const them = await d.collection("users").findOne({ _id: new ObjectId(String(targetId)) }, { projection: { datingJoinedAt: 1, datingOff: 1 } });
+    if (!them || datingStatus(them as { datingJoinedAt?: unknown; datingOff?: unknown }) !== "on") return NextResponse.json({ error: "not available" }, { status: 403 });
+  }
 
   if (action === "pass") {
     await d.collection("users").updateOne(

@@ -6,6 +6,8 @@ import { DEFAULT_CATEGORIES } from "@/lib/config";
 import { seekingOf, ageRangeOf } from "@/lib/utils";
 import { portraitFor } from "@/lib/photos";
 import { datingAgeOf } from "@/lib/dating";
+import { placeName } from "@/lib/geo";
+import { datingStatus } from "@/lib/datingAccess";
 
 const CAT: Record<string, string> = Object.fromEntries(
   (DEFAULT_CATEGORIES as { id: string; label: string }[]).map((c) => [c.id, c.label])
@@ -19,8 +21,10 @@ export async function GET() {
   return NextResponse.json({
     name: me.name,
     age: datingAgeOf(me), // null until they tell us; never made up for real people
-    neighborhood: me.neighborhood ?? "Nearby",
+    neighborhood: placeName(me.neighborhood),
     city: me.city ?? "",
+    datingOff: Boolean((me as { datingOff?: boolean }).datingOff),
+    datingStatus: datingStatus(me),
     bio: me.datingBio || me.bio || "",
     seeking: seekingOf(me),
     ageRange: ageRangeOf(me),

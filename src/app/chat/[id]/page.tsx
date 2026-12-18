@@ -3,7 +3,9 @@
 import { useEffect, useRef, useState, useCallback, useSyncExternalStore } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
-import { ArrowLeft, ArrowUp, MoreVertical, Ban, Flag, Check, MessageCircleOff, HandHeart, Quote, CalendarHeart, RotateCw } from "lucide-react";
+import { CallScreen, type CallSignal, type CallStart } from "@/components/CallScreen";
+import { callHint, type CallState } from "@/lib/calls";
+import { ArrowLeft, ArrowUp, Phone, Video, MoreVertical, Ban, Flag, Check, MessageCircleOff, HandHeart, Quote, CalendarHeart, RotateCw } from "lucide-react";
 import { DateCard, DatePlanner, type DateInfo, type DatePlace } from "@/components/DateInvite";
 import { Skeleton } from "@/components/Skeleton";
 import { haptic } from "@/lib/haptics";
@@ -15,6 +17,7 @@ type Data = {
   kind: "dating" | "friends";
   closed?: boolean;
   opener?: string;
+  call?: CallState;
   other: { id: string; name: string; neighborhood: string; photo: string };
   messages: Msg[];
 };
@@ -44,6 +47,13 @@ export default function ChatThread() {
   // messages already there on load render in place; only new ones animate in
   const [loadedCount, setLoadedCount] = useState(0);
   const reduce = useReducedMotion();
+  // calls: the one on screen (if any), and a channel for the other side's signals to reach it
+  const [call, setCall] = useState<CallStart | null>(null);
+  const callRef = useRef<CallStart | null>(null);
+  useEffect(() => {
+    callRef.current = call;
+  }, [call]);
+  const [callSignals] = useState(() => new EventTarget());
 
   function flash(msg: string) {
     setToast(msg);
@@ -102,11 +112,12 @@ export default function ChatThread() {
       .catch(() => setData(null));
   }, [id]);
 
-  // poll every 4 s while the tab is visible; only messages we have not seen are appended
+  // new messages arrive live (server-sent events); a slow refresh covers anything missed.
+  // Only messages we have not seen are appended.
   const loaded = Boolean(data);
   useEffect(() => {
     if (!loaded) return;
-    const t = setInterval(async () => {
+    const refresh = async () => {
       if (document.hidden || inFlight.current) return;
       try {
         const d = await fetch(`/api/chat/${id}`).then((r) => r.json());
@@ -125,12 +136,28 @@ export default function ChatThread() {
             return { ...m, date: { ...m.date!, status: s } };
           });
           if (!fresh.length && !moved && Boolean(d.closed) === Boolean(cur.closed)) return cur;
-          return { ...cur, closed: d.closed, messages: [...kept, ...fresh] };
+          return { ...cur, closed: d.closed, call: d.call, messages: [...kept, ...fresh] };
         });
       } catch {}
-    }, 4000);
-    return () => clearInterval(t);
-  }, [id, loaded]);
+    };
+    const live = new EventSource(`/api/chat/${id}/live`);
+    live.addEventListener("changed", refresh);
+    live.addEventListener("call", (e) => {
+      const sig = JSON.parse((e as MessageEvent).data) as CallSignal;
+      // a ring opens the call screen (unless one is already up); everything goes to it
+      if (sig.type === "ring" && !callRef.current) {
+        haptic("success");
+        callRef.current = { dir: "in", video: sig.video };
+        setCall(callRef.current);
+      }
+      callSignals.dispatchEvent(new CustomEvent("signal", { detail: sig }));
+    });
+    const t = setInterval(refresh, 20000);
+    return () => {
+      live.close();
+      clearInterval(t);
+    };
+  }, [id, loaded, callSignals]);
 
   const count = data?.messages.length ?? 0;
   const lastMine = data ? data.messages[count - 1]?.fromId === data.meId : false;
@@ -231,6 +258,19 @@ export default function ChatThread() {
 
   return (
     <div className={`${friends ? "theme-day " : ""}flex h-dvh flex-col bg-bg text-ink`}>
+      <AnimatePresence>
+        {call && (
+          <CallScreen
+            key="call"
+            convoId={id}
+            name={data.other.name}
+            photo={data.other.photo}
+            start={call}
+            signals={callSignals}
+            onClose={() => setCall(null)}
+          />
+        )}
+      </AnimatePresence>
       <header className="flex items-center gap-3 border-b border-line bg-surface/80 px-3 py-2.5 backdrop-blur-xl pt-[max(0.625rem,env(safe-area-inset-top))]">
         <button onClick={back} className="press -ml-1 grid size-11 place-items-center rounded-full text-ink-soft" aria-label="Back">
           <ArrowLeft size={20} />
@@ -240,6 +280,28 @@ export default function ChatThread() {
           <p className="truncate font-display text-base font-semibold leading-tight text-ink">{shownName}</p>
           {data.other.neighborhood && <p className="truncate text-[11px] text-ink-faint">{data.other.neighborhood}</p>}
         </div>
+        {data.call && !closed && ((cs: CallState) => (
+          <>
+            {(["voice", "video"] as const).map((k) => (
+              <button
+                key={k}
+                onClick={() => {
+                  if (!cs.unlocked) {
+                    haptic("tick");
+                    return flash(callHint(cs, data.other.name.split(" ")[0]));
+                  }
+                  haptic("tap");
+                  setCall({ dir: "out", video: k === "video" });
+                }}
+                aria-label={k === "video" ? "Video call" : "Voice call"}
+                aria-disabled={!cs.unlocked || undefined}
+                className={`press grid size-10 place-items-center rounded-full ${cs.unlocked ? "text-ink" : "text-ink-faint opacity-50"}`}
+              >
+                {k === "video" ? <Video size={20} /> : <Phone size={19} />}
+              </button>
+            ))}
+          </>
+        ))(data.call)}
         <button onClick={() => setMenu(true)} className="press -mr-1 grid size-11 place-items-center rounded-full text-ink-soft" aria-label="More">
           <MoreVertical size={20} />
         </button>

@@ -19,6 +19,7 @@ export type Plan = {
   lng: number | null;
   cover: string;
   faces: string[];
+  friendsGoing: string | null; // "Meera + 2 friends going"
   imIn: boolean;
   km: number | null;
   near: boolean;
@@ -37,6 +38,9 @@ export type Group = {
   recurringDays: string[];
   recurringTime: string;
   next: { id: string; startAt: string; durationMins: number; going: number } | null;
+  km: number | null; // to where it meets
+  why: string | null; // why it's suggested: friends in it, your interest, or how close it is
+  friendsIn: number;
 };
 
 export type You = { city: string; place: string; lat: number | null; lng: number | null; located: boolean; radius: 5 | 10 };
