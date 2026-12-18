@@ -24,4 +24,7 @@ export const SIGNALS = ["ring", "accept", "decline", "busy", "end", "offer", "an
 export type Signal = (typeof SIGNALS)[number];
 export const isSignal = (x: unknown): x is Signal => SIGNALS.includes(x as Signal);
 
+/** Longest call we log; anything over this is a phone left on, not a conversation. */
+export const MAX_CALL_SECS = 4 * 60 * 60;
+
 export const fmtCall = (secs: number) => (secs < 60 ? `${Math.max(1, Math.round(secs))} sec` : `${Math.round(secs / 60)} min`);
