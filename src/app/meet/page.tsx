@@ -15,6 +15,7 @@ import { AdCarousel } from "@/components/AdCarousel";
 import { PlanPerk } from "@/components/PlanPerk";
 import { FirstWeek } from "@/components/FirstWeek";
 import { QuickMeetup } from "@/components/QuickMeetup";
+import { CityLaunch } from "@/components/CityLaunch";
 import { Skeleton } from "@/components/Skeleton";
 import { groupRooms, placesLabel, type RoomGroup } from "@/lib/rooms";
 import { Tick, LiveDot, Avatars, WhenChip, SectionHeader } from "@/components/ui";
@@ -257,6 +258,9 @@ export default function Home() {
 
       {/* Up for it now: a game, a jam, chai with people nearby, in two taps */}
       <QuickMeetup />
+
+      {/* a city that's just starting says so, and hands you the first plan and an invite */}
+      <CityLaunch />
 
       {/* The feed, with plans, rooms and one sponsored block placed between posts */}
       <div className="mt-6 space-y-8 pb-4">
