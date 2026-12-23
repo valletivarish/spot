@@ -9,6 +9,8 @@ export function proxy(req: NextRequest) {
   if (pathname === "/welcome") return signedIn ? NextResponse.redirect(new URL("/", req.url)) : NextResponse.next();
   // a shared plan link: anyone can see the invite
   if (pathname.startsWith("/p/")) return NextResponse.next();
+  // businesses can read how advertising works before signing in (applying needs an account)
+  if (pathname === "/advertise") return NextResponse.next();
   if (!signedIn && pathname !== "/") return NextResponse.redirect(new URL("/welcome", req.url));
   return NextResponse.next();
 }

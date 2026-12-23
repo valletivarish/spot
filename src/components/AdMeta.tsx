@@ -90,6 +90,7 @@ export function AdMenu({ ad, onHide, tone = "light", className = "" }: { ad: Fee
               <button onClick={() => setOpen(false)} className="press mt-1 h-11 w-full text-[14px] font-semibold text-ink-soft">
                 Close
               </button>
+              <a href="/advertise" className="block pb-1 text-center text-[12.5px] text-ink-faint underline underline-offset-2">Have a business? Advertise on Spot</a>
             </div>
           </div>,
           document.body,
