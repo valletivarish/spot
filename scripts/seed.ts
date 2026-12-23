@@ -136,7 +136,7 @@ const VIBE_DEFS = [
 async function main() {
   const d = await getDb();
   console.log("Connected. Clearing collections…");
-  for (const n of ["users", "venues", "activities", "groups", "posts", "comments", "vibes", "vibeMessages", "recaps", "chats", "messages", "reports", "blocks", "flags", "config", "audit", "businesses", "sponsorships", "offers", "redemptions", "ads", "notifications", "friendships", "convos", "planMessages", "datingLikes", "datingMatches", "planMutes", "adEvents", "walletTransactions", "photos", "tables", "tableRounds", "tableSignups"])
+  for (const n of ["users", "venues", "activities", "groups", "posts", "comments", "vibes", "vibeMessages", "recaps", "chats", "messages", "reports", "blocks", "flags", "config", "audit", "businesses", "sponsorships", "offers", "redemptions", "ads", "notifications", "friendships", "convos", "planMessages", "datingLikes", "datingMatches", "planMutes", "adEvents", "walletTransactions", "photos", "tables", "tableRounds", "tableSignups", "follows"])
     await d.collection(n).deleteMany({});
 
   const allUsers: any[] = [];

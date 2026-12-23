@@ -27,6 +27,8 @@ function ensureIndexes(d: Db) {
   return Promise.all([
     d.collection("posts").createIndex({ city: 1, createdAt: -1, _id: -1 }), // city feed, newest first, cursor paging
     d.collection("posts").createIndex({ authorId: 1, createdAt: -1 }), // rate limit and profile posts
+    d.collection("follows").createIndex({ from: 1 }),
+    d.collection("follows").createIndex({ to: 1 }),
     d.collection("comments").createIndex({ postId: 1, createdAt: 1 }),
     d.collection("messages").createIndex({ convoId: 1, createdAt: 1 }),
     // one reminder per person per plan, even when two requests check at once

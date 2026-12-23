@@ -1,3 +1,4 @@
+import { follows } from "@/lib/follows";
 import { datingAgeOf } from "@/lib/dating";
 import { MAX_FIELDS, cleanFields, isWorkKind } from "@/lib/work";
 import { NextResponse } from "next/server";
@@ -22,7 +23,10 @@ export async function GET() {
   const d = await getDb();
   const myId = String(me._id);
 
-  const [friendCount, requestCount, groupsJoined, plansJoined, postDocs] = await Promise.all([
+  const [followers, following, followRequests, friendCount, requestCount, groupsJoined, plansJoined, postDocs] = await Promise.all([
+    follows(d).countDocuments({ to: myId, status: "accepted" }),
+    follows(d).countDocuments({ from: myId, status: "accepted" }),
+    follows(d).countDocuments({ to: myId, status: "pending" }),
     d.collection("friendships").countDocuments({ members: myId, status: "accepted" }),
     d.collection("friendships").countDocuments({ members: myId, status: "pending", requesterId: { $ne: myId } }),
     d.collection("groups").countDocuments({ "members.userId": myId }),
@@ -62,6 +66,9 @@ export async function GET() {
     groupsJoined,
     plansJoined,
     friendCount,
+    followers,
+    following,
+    followRequests,
     requestCount,
     posts: postDocs.map((p) => ({
       id: String(p._id),

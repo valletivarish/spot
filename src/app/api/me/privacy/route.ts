@@ -1,3 +1,4 @@
+import { acceptAll } from "@/lib/follows";
 import { NextResponse } from "next/server";
 import { ObjectId } from "mongodb";
 import { getDb } from "@/lib/db";
@@ -25,5 +26,6 @@ export async function POST(req: Request) {
     if (!r.modifiedCount) return NextResponse.json({ error: "Your date of birth can't be changed" }, { status: 409 });
   }
   if (b.privacy) await users.updateOne({ _id }, { $set: { privacy: b.privacy } });
+  if (b.privacy === "public") await acceptAll(d, String(me._id));
   return NextResponse.json({ ok: true });
 }

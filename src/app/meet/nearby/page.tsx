@@ -365,14 +365,16 @@ function People({
           const why = common(p);
           return (
             <li key={p.id} className="flex items-center gap-3 rounded-3xl bg-surface p-3 pr-3" style={{ boxShadow: "var(--shadow-card)" }}>
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={p.photo} alt="" loading="lazy" className="size-12 shrink-0 rounded-full object-cover" />
-              <div className="min-w-0 flex-1">
+              <Link href={`/meet/people/${p.id}`} className="flex min-w-0 flex-1 items-center gap-3">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={p.photo} alt="" loading="lazy" className="size-12 shrink-0 rounded-full object-cover" />
+                <div className="min-w-0 flex-1">
                 {why && <p className="truncate text-[13px] font-semibold text-mint-deep">{why}</p>}
                 <p className="truncate text-[15px] font-semibold text-ink">
                   {p.name.split(" ")[0]} <span className="font-normal text-ink-faint">· {p.neighborhood}</span>
                 </p>
-              </div>
+                </div>
+              </Link>
               <button
                 onClick={() => sayHi(p.id)}
                 disabled={opening !== null}

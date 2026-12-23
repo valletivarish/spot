@@ -35,7 +35,7 @@ export const dobLabel = (dob: string) => {
 };
 
 /** Someone's age: from their date of birth, or what they typed before we asked for one. */
-export function ageOf(u: { dob?: unknown; age?: unknown }): number | null {
+export function ageOf(u: { _id?: unknown; dob?: unknown; age?: unknown }): number | null {
   const dob = parseDob(u.dob);
   return dob ? ageOn(dob) : typeof u.age === "number" ? u.age : null;
 }
@@ -43,4 +43,4 @@ export function ageOf(u: { dob?: unknown; age?: unknown }): number | null {
 export type Privacy = "public" | "private";
 export const isPrivacy = (x: unknown): x is Privacy => x === "public" || x === "private";
 /** Only people who chose a public account show their date of birth. Not chosen yet counts as no. */
-export const shownDob = (u: { dob?: unknown; privacy?: unknown }) => (u.privacy === "public" ? parseDob(u.dob) : null);
+export const shownDob = (u: { _id?: unknown; dob?: unknown; privacy?: unknown }) => (u.privacy === "public" ? parseDob(u.dob) : null);

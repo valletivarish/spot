@@ -1,3 +1,4 @@
+import { followId, follows } from "@/lib/follows";
 import { NextResponse } from "next/server";
 import { ObjectId } from "mongodb";
 import { getDb } from "@/lib/db";
@@ -42,6 +43,7 @@ export async function POST(req: Request) {
   }
   const now = new Date();
   await Promise.all([
+    follows(d).deleteMany({ _id: { $in: [followId(myId, targetId), followId(targetId, myId)] } }),
     d.collection("users").updateOne({ _id: new ObjectId(myId) }, { $addToSet: { blockedIds: targetId, closedIds: targetId } } as never),
     d.collection("users").updateOne({ _id: new ObjectId(targetId) }, { $addToSet: { closedIds: myId } } as never),
     // every thread between us closes, the match and both likes go
