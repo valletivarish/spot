@@ -143,7 +143,8 @@ export default function Nearby({ searchParams }: { searchParams: Promise<{ tab?:
           {tab === "rooms" ? (
             <>
               <Rooms rooms={rooms ? groups : null} />
-              <SpotlightEntry city={city} />
+              {/* the 3D tour needs a skyline we know; other cities get it when they launch */}
+              {cityByName(city) && <SpotlightEntry city={city} />}
             </>
           ) : (
             <People people={people} setPeople={setPeople} offList={offList} />
@@ -413,7 +414,7 @@ function SpotlightEntry({ city }: { city: string }) {
         <span className="text-[13px] text-white/70">City spotlight</span>
         <div className="flex items-end justify-between gap-3">
           <div>
-            <p className="font-display text-[22px] font-semibold leading-tight">Fly over {known?.name ?? "Hyderabad"} in 3D</p>
+            <p className="font-display text-[22px] font-semibold leading-tight">Fly over {known?.name} in 3D</p>
             <p className="mt-0.5 text-[13px] text-white/70">{stops}</p>
           </div>
           <span aria-hidden className="grid size-10 shrink-0 place-items-center rounded-full bg-white/15 backdrop-blur">
