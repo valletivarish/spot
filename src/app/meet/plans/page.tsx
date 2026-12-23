@@ -1,5 +1,7 @@
 "use client";
 
+import { CityLaunch } from "@/components/CityLaunch";
+import { QuickMeetup } from "@/components/QuickMeetup";
 import Link from "next/link";
 import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
@@ -198,12 +200,16 @@ function Plans() {
             <Going plans={mine} crews={myCrews} onExplore={() => go("explore")} />
           ) : (
             <>
+              {/* start something small in two taps */}
+              {!map && <QuickMeetup />}
               <NearBar you={you} radius={radius} setRadius={setRadius} locating={locating} locErr={locErr} onLocate={relocate} />
               {nearPlans.length === 0 ? (
                 <EmptyPlans radius={you?.located ? radius : null} onWiden={radius === 5 ? () => setRadius(10) : undefined} />
               ) : (
                 <Explore plans={nearPlans} map={map} mapPlans={mapPlans} onPick={openPlan} onPerk={openPerk} setMap={(m) => go("explore", m)} />
               )}
+              {/* a city that's just starting says so, and hands you an invite */}
+              <CityLaunch />
             </>
           )}
         </motion.div>

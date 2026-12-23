@@ -1,5 +1,6 @@
 "use client";
 
+import { FirstWeek } from "@/components/FirstWeek";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -122,6 +123,11 @@ export default function You() {
           </Link>
         ))}
       </nav>
+
+      {/* new to the city: a short path in, until it's done */}
+      <div className="-mx-4">
+        <FirstWeek />
+      </div>
 
       <div className="stagger mt-5 grid grid-cols-2 gap-3">
         <Stat Icon={CalendarDays} value={me.plansJoined} label="Plans joined" />

@@ -14,21 +14,16 @@ import { LocationPill } from "@/components/LocationPill";
 import type { FeedAd } from "@/components/SponsoredCard";
 import { AdCarousel } from "@/components/AdCarousel";
 import { PlanPerk } from "@/components/PlanPerk";
-import { FirstWeek } from "@/components/FirstWeek";
-import { QuickMeetup } from "@/components/QuickMeetup";
 import { FeedChoice, type FeedPref } from "@/components/feed/FeedChoice";
-import { CityLaunch } from "@/components/CityLaunch";
 import { TableCard } from "@/components/TableCard";
 import { Skeleton } from "@/components/Skeleton";
-import { groupRooms, placesLabel, type RoomGroup } from "@/lib/rooms";
-import { Tick, LiveDot, Avatars, WhenChip, SectionHeader } from "@/components/ui";
+import { Tick, Avatars, WhenChip, SectionHeader } from "@/components/ui";
 import { whenLabel } from "@/lib/when";
 import { haptic } from "@/lib/haptics";
 
 
 
 
-type Vibe = { id: string; title: string; topic: string; neighborhood: string; live: number; faces?: string[] };
 type Plan = {
   id: string;
   title: string;
@@ -46,7 +41,6 @@ type Plan = {
 };
 
 export default function Home() {
-  const [vibes, setVibes] = useState<Vibe[] | null>(null);
   const [ads, setAds] = useState<FeedAd[] | null>(null);
   const [feed, setFeed] = useState<Post[] | null>(null);
   const [feedFailed, setFeedFailed] = useState(false);
@@ -145,64 +139,16 @@ export default function Home() {
     if (r?.counts) patch(p.id, (x) => ({ ...x, poll: x.poll && { ...x.poll, counts: r.counts, total: r.total, myVote: r.myVote } }));
   }
 
-  // Live rooms refresh while the screen is visible, so the counts tick as people come and go.
-  useEffect(() => {
-    const pull = () => fetch("/api/meet/vibes").then((r) => r.json()).then((d) => setVibes(d.vibes ?? [])).catch(() => setVibes((v) => v ?? []));
-    pull();
-    const t = setInterval(() => !document.hidden && pull(), 20000);
-    return () => clearInterval(t);
-  }, []);
-
-
   const open = (plans ?? []).filter((p) => +new Date(p.startAt) + p.durationMins * 6e4 > now);
   const mine = open.find((p) => p.imIn) ?? null;
-  const joinable = open.find((p) => !p.imIn && p.spotsLeft > 0) ?? null;
-  const hero = mine ?? joinable;
   const tonight = open.filter((p) => ["live", "soon", "today"].includes(whenLabel(p.startAt, p.durationMins).tone));
-  const rail = open.filter((p) => !p.imIn && p.id !== hero?.id).slice(0, 8);
-  const inRooms = (vibes ?? []).reduce((n, v) => n + v.live, 0);
-  const roomGroups = groupRooms(vibes ?? []);
-
-  async function join(p: Plan) {
-    setPlans((cur) => cur?.map((x) => (x.id === p.id ? { ...x, imIn: true, going: x.going + 1, spotsLeft: Math.max(0, x.spotsLeft - 1) } : x)) ?? cur);
-    const ok = await fetch(`/api/meet/plans/${p.id}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "join" }) })
-      .then((r) => r.ok)
-      .catch(() => false);
-    haptic(ok ? "success" : "warning");
-    if (!ok) setPlans((cur) => cur?.map((x) => (x.id === p.id ? p : x)) ?? cur);
-  }
-
-  const upNext = plans === null ? null : (
-    <div className="px-4">
-      {hero ? (
-        <UpNext plan={hero} mine={hero === mine} onJoin={() => join(hero)} />
-      ) : (
-        <div className="rounded-[28px] bg-hero p-5 text-white">
-          <p className="text-[13px] font-medium text-white/60">Nothing planned yet</p>
-          <p className="mt-1 font-display text-[26px] font-semibold leading-tight">Start something tonight</p>
-          <Link href="/meet/create" className="press mt-4 inline-flex h-11 items-center rounded-full bg-mint px-5 text-[14px] font-semibold text-white">
-            Start a plan
-          </Link>
-        </div>
-      )}
-    </div>
-  );
+  const rail = open.filter((p) => !p.imIn && p.spotsLeft > 0).slice(0, 8);
   const plansRail = rail.length > 0 && (
-    <section>
-      <SectionHeader title={tonight.some((p) => !p.imIn) ? "Tonight near you" : "Coming up near you"} href="/meet/plans" />
+    <section className="mt-7">
+      <SectionHeader title={tonight.some((p) => !p.imIn) ? "Or join something tonight" : "Or join a plan"} href="/meet/plans?tab=explore" />
       <div className="no-bar flex snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto px-4 pb-1">
         {rail.map((p) => (
           <PlanCard key={p.id} plan={p} />
-        ))}
-      </div>
-    </section>
-  );
-  const roomsRail = (vibes ?? []).length > 0 && (
-    <section>
-      <SectionHeader title="Live now" href="/meet/nearby?tab=rooms" />
-      <div className="no-bar flex snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto px-4 pb-1">
-        {roomGroups.slice(0, 6).map((v, i) => (
-          <RoomTile key={v.id} vibe={v} featured={i === 0} />
         ))}
       </div>
     </section>
@@ -216,42 +162,32 @@ export default function Home() {
   return (
     <div className="pt-2">
       {/* A hello in your city's own words */}
-      {me && <p className="rise px-4 font-display text-[24px] font-semibold leading-tight text-ink">{greeting(me.city, me.name)}</p>}
-
-      {/* City pulse */}
-      <div className={`flex min-h-10 items-center justify-between gap-3 px-4 ${me ? "mt-1" : ""}`}>
-        {vibes === null ? (
-          <Skeleton className="h-4 w-40" />
-        ) : (
-          <div className="rise min-w-0">
-            <p className="flex items-center gap-2 text-[13px] font-semibold text-ink">
-              {inRooms > 0 && <LiveDot />}
-              <span className="truncate">
-                {inRooms > 0 ? (
-                  <>
-                    <Tick n={inRooms} /> people in live rooms
-                  </>
-                ) : (
-                  "Quiet right now"
-                )}
-              </span>
-            </p>
-            {plans !== null && (
-              <p className="mt-0.5 truncate text-[12px] text-ink-soft">
-                {tonight.length > 0 ? `${tonight.length} ${tonight.length === 1 ? "plan" : "plans"} tonight` : `${open.length}${open.length >= 20 ? "+" : ""} ${open.length === 1 ? "plan" : "plans"} coming up`}
-              </p>
-            )}
-          </div>
-        )}
+      <div className="flex min-h-11 items-center justify-between gap-3 px-4">
+        {me ? <p className="rise min-w-0 font-display text-[24px] font-semibold leading-tight text-ink">{greeting(me.city, me.name)}</p> : <Skeleton className="h-6 w-40" />}
         <LocationPill />
       </div>
 
-      {/* Stories: friends, and people you follow who follow you back */}
+      {/* What Spot is for, first: meet people this week. The Table, what you've said yes to, then plans to join. */}
+      <TableCard />
+      {mine && (
+        <div className="mt-5 px-4">
+          <UpNext plan={mine} />
+        </div>
+      )}
+      {plansRail}
+      {plans !== null && open.length === 0 && (
+        <div className="mx-4 mt-5 rounded-[28px] bg-mint-soft p-5">
+          <p className="font-display text-[21px] font-semibold leading-tight text-ink">No plans near you yet</p>
+          <p className="mt-1 text-[14px] text-ink-soft">Start one. It takes a minute, and people nearby will see it.</p>
+          <Link href="/meet/create" className="press mt-4 inline-flex h-11 items-center rounded-full bg-mint px-5 text-[14px] font-semibold text-white">Start a plan</Link>
+        </div>
+      )}
+
+      {/* Then the people around you: friends' stories and the feed */}
+      <h2 className="mt-9 px-4 font-display text-[21px] font-semibold text-ink">What people are up to</h2>
       <div className="mt-3">
         <StoriesRow stories={stories} me={me} onCompose={() => setComposing(true)} />
       </div>
-
-      {/* Share your day */}
       <button
         onClick={() => {
           haptic("tap", "open");
@@ -261,27 +197,15 @@ export default function Home() {
         style={{ boxShadow: "var(--shadow-card)" }}
       >
         {me ? <img src={me.photo} alt="" className="size-9 rounded-full object-cover" /> : <span className="size-9 rounded-full bg-surface-2" />}
-        <span className="flex-1 text-[14.5px] text-ink-faint">What does your day look like?</span>
+        <span className="flex-1 text-[14.5px] text-ink-soft">What does your day look like?</span>
       </button>
 
-      {/* New to the city: a short path to a life here, above everything else until it's done */}
-      <FirstWeek />
-
-      {/* The Saturday Table: one evening a week with people you haven't met */}
-      <TableCard />
-
-      {/* Up for it now: a game, a jam, chai with people nearby, in two taps */}
-      <QuickMeetup />
-
-      {/* a city that's just starting says so, and hands you the first plan and an invite */}
-      <CityLaunch />
-
       {/* You decide what the feed is */}
-      <div className="mt-7">
+      <div className="mt-5">
         <FeedChoice value={pref} onChange={(p) => { setPref(p); setFeed(null); setNext(null); loadFeed(p); }} />
       </div>
 
-      {/* The feed, with plans, rooms and one sponsored block placed between posts */}
+      {/* The feed, with one sponsored block between posts */}
       <div className="mt-5 space-y-8 pb-4">
         {feed === null ? (
           <div className="space-y-6 px-4" role="status" aria-label="Loading posts">
@@ -308,19 +232,13 @@ export default function Home() {
             {feed.map((p, i) => (
               <div key={p.id} className="space-y-8">
                 <PostCard post={p} onLike={like} onComments={setCommentsFor} onVote={vote} />
-                {i === 0 && upNext}
                 {i === 0 && <PlanPerk />}
-                {i === 2 && plansRail}
-                {i === 4 && sponsored}
-                {i === 6 && roomsRail}
+                {i === 3 && sponsored}
               </div>
             ))}
             {/* short feeds still show what sits between posts */}
-            {feed.length === 0 && upNext}
             {feed.length === 0 && <PlanPerk />}
-            {feed.length <= 2 && plansRail}
-            {feed.length <= 4 && sponsored}
-            {feed.length <= 6 && roomsRail}
+            {feed.length <= 3 && sponsored}
             <div ref={sentinel} />
             {next && <div className="px-4"><CardSkeleton media /></div>}
             {!next && feed.length > 3 && <p className="pt-2 text-center text-[13px] text-ink-faint">You&apos;re all caught up. Share your day to add to it.</p>}
@@ -441,7 +359,7 @@ function FaceRing({ faces, going }: { faces: string[]; going: number }) {
   );
 }
 
-function UpNext({ plan, mine, onJoin }: { plan: Plan; mine: boolean; onJoin: () => void }) {
+function UpNext({ plan }: { plan: Plan }) {
   const start = +new Date(plan.startAt);
   const now = useNow(start);
   const live = now >= start;
@@ -455,7 +373,7 @@ function UpNext({ plan, mine, onJoin }: { plan: Plan; mine: boolean; onJoin: () 
       <div className="absolute inset-x-0 bottom-0 -z-10 h-1/2 bg-gradient-to-t from-hero to-transparent" />
 
       <div className="flex items-center justify-between gap-3">
-        <p className="text-[13px] font-medium text-white/60">{mine ? "Up next" : w.tone === "today" || w.tone === "soon" || live ? "Tonight near you" : "Coming up near you"}</p>
+        <p className="text-[13px] font-medium text-white/60">You&apos;re going</p>
         {live ? (
           <WhenChip start={plan.startAt} durationMins={plan.durationMins} />
         ) : (
@@ -486,24 +404,12 @@ function UpNext({ plan, mine, onJoin }: { plan: Plan; mine: boolean; onJoin: () 
       </div>
 
       <div className="mt-5 flex gap-2.5">
-        {mine ? (
-          <Link href={`/meet/plans/${plan.id}`} className="press flex h-11 flex-1 items-center justify-center gap-1.5 rounded-full bg-mint text-[14px] font-semibold text-white">
-            View plan <ArrowRight size={16} />
-          </Link>
-        ) : (
-          <button onClick={onJoin} className="press flex h-11 flex-1 items-center justify-center rounded-full bg-mint text-[14px] font-semibold text-white">
-            Join, {plan.spotsLeft} {plan.spotsLeft === 1 ? "spot" : "spots"} left
-          </button>
-        )}
-        {mine ? (
-          <a href={maps} target="_blank" rel="noopener noreferrer" className="press flex h-11 items-center gap-1.5 rounded-full bg-white/10 px-5 text-[14px] font-semibold text-white">
-            <Navigation size={15} /> Directions
-          </a>
-        ) : (
-          <Link href={`/meet/plans/${plan.id}`} className="press flex h-11 items-center rounded-full bg-white/10 px-5 text-[14px] font-semibold text-white">
-            Details
-          </Link>
-        )}
+        <Link href={`/meet/plans/${plan.id}`} className="press flex h-11 flex-1 items-center justify-center gap-1.5 rounded-full bg-mint text-[14px] font-semibold text-white">
+          View plan <ArrowRight size={16} />
+        </Link>
+        <a href={maps} target="_blank" rel="noopener noreferrer" className="press flex h-11 items-center gap-1.5 rounded-full bg-white/10 px-5 text-[14px] font-semibold text-white">
+          <Navigation size={15} /> Directions
+        </a>
       </div>
     </article>
   );
@@ -533,29 +439,6 @@ function PlanCard({ plan: p }: { plan: Plan }) {
           ` · ${p.spotsLeft} spots left`
         )}
       </p>
-    </Link>
-  );
-}
-
-function RoomTile({ vibe: v, featured }: { vibe: RoomGroup; featured: boolean }) {
-  return (
-    <Link
-      href={`/vibe/${v.id}`}
-      className={`press flex h-[164px] shrink-0 snap-start flex-col justify-between rounded-3xl bg-mint-soft p-4 ${featured ? "w-[64%]" : "w-[44%]"}`}
-    >
-      <span className="flex items-center gap-2 text-[13px] font-semibold text-mint-deep">
-        <LiveDot className="bg-mint-deep" />
-        <span>
-          <Tick n={v.live} /> here
-        </span>
-      </span>
-      <span className="min-w-0">
-        <span className={`line-clamp-2 font-display font-semibold leading-tight text-ink ${featured ? "text-[22px]" : "text-[18px]"}`}>{v.title}</span>
-        <span className="mt-1 block truncate text-[12px] text-ink-soft">
-          {placesLabel(v.places)}
-        </span>
-      </span>
-      {v.faces?.length ? <Avatars photos={v.faces} total={v.live} max={featured ? 4 : 3} size={featured ? 28 : 24} ring="ring-mint-soft" /> : <span />}
     </Link>
   );
 }
