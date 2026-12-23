@@ -1,3 +1,4 @@
+import { claimWave, openFriendsChat } from "@/lib/chatRequests";
 import { NextResponse } from "next/server";
 import { ObjectId } from "mongodb";
 import { getDb } from "@/lib/db";
@@ -21,19 +22,16 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "You can't message this person" }, { status: 403 });
   }
 
-  const members = [myId, targetId].sort();
   const now = new Date();
   const text = "Hi";
-  const r = await d.collection("convos").findOneAndUpdate(
-    { members, kind: "friends" },
-    { $setOnInsert: { members, kind: "friends", createdAt: now, lastMessageAt: now, lastText: "" } },
-    { upsert: true, returnDocument: "after" },
-  );
-  const convoId = String(r!._id);
+  const convo = await openFriendsChat(d, me, targetId);
+  const convoId = String(convo._id);
   // new thread, or an empty one left by an older "Say hi": send the hi now
-  if (!r!.lastText) {
+  if (!convo.lastText) {
+    const no = await claimWave(d, myId, convo);
+    if (no) return NextResponse.json({ error: no }, { status: 429 });
     await d.collection("messages").insertOne({ convoId, fromId: myId, text, createdAt: now });
-    await d.collection("convos").updateOne({ _id: r!._id }, { $set: { lastText: text, lastFrom: myId, lastMessageAt: now } });
+    await d.collection("convos").updateOne({ _id: convo._id }, { $set: { lastText: text, lastFrom: myId, lastMessageAt: now } });
     await notify(targetId, "wave", `${me.name} waved at you`, `/chat/${convoId}`, me._id);
   }
   return NextResponse.json({ convoId });

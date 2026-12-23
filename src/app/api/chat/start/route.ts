@@ -1,3 +1,4 @@
+import { openFriendsChat } from "@/lib/chatRequests";
 import { NextResponse } from "next/server";
 import { ObjectId } from "mongodb";
 import { getDb } from "@/lib/db";
@@ -26,6 +27,7 @@ export async function POST(req: Request) {
     ]);
     if (!them || !match) return NextResponse.json({ error: "not a match" }, { status: 403 });
   }
+  if (kind === "friends") return NextResponse.json({ convoId: String((await openFriendsChat(d, me, String(targetId)))._id) });
   const members = [String(me._id), String(targetId)].sort();
   const now = new Date();
   await d.collection("convos").updateOne(

@@ -1,3 +1,5 @@
+import { claimSend, gateFor } from "@/lib/chatRequests";
+import { REQUEST_MAX } from "@/lib/gate";
 import { NextResponse } from "next/server";
 import { ObjectId } from "mongodb";
 import { getDb } from "@/lib/db";
@@ -32,6 +34,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
     meId: myId,
     kind: convo.kind,
     closed,
+    gate: await gateFor(d, me, convo),
     call: callState(mine, theirs, closed),
     // the match's own opener, offered as a first line in a new dating chat
     opener: convo.kind === "dating" ? ((other?.openingQuestion as string | undefined) ?? "") : "",
@@ -56,11 +59,14 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   const d = await getDb();
   const ctx = await convoFor(d, me, id);
   if ("status" in ctx) return NextResponse.json({ error: "not allowed" }, { status: ctx.status });
-  const { convo, myId } = ctx;
+  const { convo, myId, otherId } = ctx;
   if (convo.closed) return NextResponse.json({ error: "closed" }, { status: 409 });
 
   const now = new Date();
-  const clean = String(text).trim().slice(0, 2000);
+  const gate = await gateFor(d, me, convo);
+  const clean = String(text).trim().slice(0, gate === "new" ? REQUEST_MAX : 2000);
+  const no = await claimSend(d, me, convo, gate, otherId);
+  if (no) return NextResponse.json({ error: "request", message: no }, { status: 409 });
   const r = await d.collection("messages").insertOne({ convoId: id, fromId: myId, text: clean, createdAt: now });
   await d.collection("convos").updateOne({ _id: new ObjectId(id) }, { $set: { lastMessageAt: now, lastText: clean, lastFrom: myId } });
   publish(convoKey(id));
