@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { hiddenFor } from "@/lib/dating";
 import { ObjectId } from "mongodb";
 import { getDb } from "@/lib/db";
 import { getCurrentUser } from "@/lib/session";
@@ -14,7 +15,8 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   const vibe = await d.collection("vibes").findOne({ _id: new ObjectId(id) });
   if (!vibe) return NextResponse.json({ error: "not found" }, { status: 404 });
 
-  const msgs = await d.collection("vibeMessages").find({ vibeId: id }).sort({ createdAt: 1 }).limit(200).toArray();
+  const hidden = await hiddenFor(d, me);
+  const msgs = (await d.collection("vibeMessages").find({ vibeId: id }).sort({ createdAt: 1 }).limit(200).toArray()).filter((m) => !hidden.has(String(m.fromId)));
   const ids = [...new Set(msgs.map((m) => String(m.fromId)))];
   const users = await d.collection("users").find({ _id: { $in: ids.map((x) => new ObjectId(x)) } }).toArray();
   const byId = new Map(users.map((u) => [String(u._id), u]));
@@ -51,6 +53,9 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   if (!text || !String(text).trim()) return NextResponse.json({ error: "empty" }, { status: 400 });
   const d = await getDb();
   const myId = String(me._id);
+  if (!(await d.collection("vibes").findOne({ _id: new ObjectId(id), active: { $ne: false } }, { projection: { _id: 1 } }))) return NextResponse.json({ error: "not found" }, { status: 404 });
+  if (await d.collection("vibeMessages").findOne({ vibeId: id, fromId: myId, createdAt: { $gte: new Date(Date.now() - 1500) } }, { projection: { _id: 1 } }))
+    return NextResponse.json({ error: "slow down" }, { status: 429 });
   const now = new Date();
   const r = await d.collection("vibeMessages").insertOne({ vibeId: id, fromId: myId, text: String(text).trim().slice(0, 600), createdAt: now });
   await d.collection("vibes").updateOne({ _id: new ObjectId(id) }, { $addToSet: { participants: myId } } as never);

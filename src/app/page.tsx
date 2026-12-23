@@ -54,6 +54,8 @@ export default function Entry() {
         return r.json();
       })
       .then((d) => {
+        // someone who quit onboarding half way finishes it first (no name or no city yet)
+        if (d && (!String(d.name ?? "").trim() || !d.city)) return router.replace("/onboarding");
         // Spot is friends first: unless you chose Dating, there's only one side, so go straight there
         if (d && d.datingStatus !== "on") return router.replace("/meet");
         if (d?.city) setCity(d.city);

@@ -31,6 +31,13 @@ export async function POST(req: Request) {
   if (action === "unblock") {
     // unblocking lifts the wall, but an ended match stays ended (closedIds is kept)
     await d.collection("users").updateOne({ _id: new ObjectId(myId) }, { $pull: { blockedIds: targetId } } as never);
+    // the friends chat my block closed opens again, unless they've blocked me too
+    const theyBlock = await d.collection("users").findOne({ _id: new ObjectId(targetId), blockedIds: myId }, { projection: { _id: 1 } });
+    if (!theyBlock)
+      await d.collection("convos").updateMany(
+        { members: { $all: [myId, targetId] }, kind: { $ne: "dating" }, blocked: true, closedBy: myId },
+        { $unset: { closed: "", closedBy: "", closedAt: "", blocked: "" } }
+      );
     return NextResponse.json({ ok: true, blocked: false });
   }
   const now = new Date();

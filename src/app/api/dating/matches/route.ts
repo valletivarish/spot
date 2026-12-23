@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { datingStatus } from "@/lib/datingAccess";
 import { ObjectId } from "mongodb";
 import { getDb } from "@/lib/db";
 import { getCurrentUser } from "@/lib/session";
@@ -10,6 +11,7 @@ type U = { _id: ObjectId; name?: string; age?: number; phone?: string; avatarSee
 export async function GET() {
   const me = await getCurrentUser();
   if (!me?._id) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  if (datingStatus(me) === "new") return NextResponse.json({ error: "Join Dating first" }, { status: 403 });
   const d = await getDb();
   const myId = String(me._id);
   // blocked either way: gone from every list here

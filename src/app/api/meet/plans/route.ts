@@ -120,7 +120,9 @@ export async function POST(req: Request) {
   if (+startAt > Date.now() + 365 * 864e5) return NextResponse.json({ error: "Pick a time within the next year" }, { status: 400 });
   const d = await getDb();
   // Hosting puts you in the plan, so it can't sit on top of one you're already going to.
-  const clash = await findClash(d, String(me._id), startAt, Number(b.durationMins) || 60);
+  // 15 min to 12 h: the clash check looks back 12 h, and a negative length would end a plan as it starts
+  const durationMins = Math.min(720, Math.max(15, Math.round(Number(b.durationMins) || 60)));
+  const clash = await findClash(d, String(me._id), startAt, durationMins);
   if (clash) {
     return NextResponse.json({ error: `You're already going to ${clashLabel(clash)} then. Pick another time or leave that plan.`, code: "clash", clash }, { status: 409 });
   }
@@ -149,7 +151,7 @@ export async function POST(req: Request) {
     city: me.city ?? "",
     location,
     startAt,
-    durationMins: Number(b.durationMins) || 60,
+    durationMins,
     capacity: Math.min(50, Math.max(2, Number(b.capacity) || 8)),
     skillLevel: b.skillLevel ?? "all-levels",
     womenOnly: Boolean(b.womenOnly),

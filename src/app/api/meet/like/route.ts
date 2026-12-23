@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { hiddenFor } from "@/lib/dating";
 import { ObjectId } from "mongodb";
 import { getDb } from "@/lib/db";
 import { getCurrentUser } from "@/lib/session";
@@ -15,6 +16,7 @@ export async function POST(req: Request) {
   const myId = String(me._id);
   const post = await d.collection("posts").findOne({ _id: new ObjectId(postId) }, { projection: { authorId: 1, likes: 1 } });
   if (!post) return NextResponse.json({ error: "not found" }, { status: 404 });
+  if ((await hiddenFor(d, me)).has(String(post.authorId))) return NextResponse.json({ error: "not found" }, { status: 404 });
   const had = ((post.likes as string[]) ?? []).includes(myId);
   const liked = typeof want === "boolean" ? want : !had;
   if (liked === had) return NextResponse.json({ liked });

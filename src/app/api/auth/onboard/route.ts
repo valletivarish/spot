@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { DEFAULT_CATEGORIES } from "@/lib/config";
 import { ObjectId } from "mongodb";
 import { getDb } from "@/lib/db";
 import { getCurrentUser } from "@/lib/session";
@@ -11,7 +12,8 @@ export async function POST(req: Request) {
   const b = await req.json().catch(() => ({}));
   const name = String(b.name ?? "").trim();
   if (!name) return NextResponse.json({ error: "name required" }, { status: 400 });
-  const interests: string[] = Array.isArray(b.interests) ? b.interests.slice(0, 12) : [];
+  const known = new Set((DEFAULT_CATEGORIES as { id: string }[]).map((c) => c.id));
+  const interests: string[] = Array.isArray(b.interests) ? [...new Set((b.interests as unknown[]).filter((x): x is string => typeof x === "string" && known.has(x)))].slice(0, 12) : [];
 
   const set: Record<string, unknown> = {
     name: name.slice(0, 60),

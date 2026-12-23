@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { hiddenFor } from "@/lib/dating";
 import { getDb } from "@/lib/db";
 import { getCurrentUser } from "@/lib/session";
 import { coverFor } from "@/lib/covers";
@@ -23,8 +24,16 @@ export async function GET() {
     .limit(20)
     .toArray();
   const open = plans.filter((p) => chatModeOf(p) !== "off" || String(p.organizerId) === myId);
+  const hidden = [...(await hiddenFor(d, me))];
   const last = await Promise.all(
-    open.map((p) => d.collection("planMessages").find({ planId: String(p._id), system: { $ne: true } }).sort({ createdAt: -1 }).limit(1).next()),
+    open.map((p) =>
+      d
+        .collection("planMessages")
+        .find({ planId: String(p._id), system: { $ne: true }, removed: { $ne: true }, hidden: { $ne: true }, fromId: { $nin: hidden } })
+        .sort({ createdAt: -1 })
+        .limit(1)
+        .next(),
+    ),
   );
   const chats = open.map((p, i) => ({
     id: String(p._id),
