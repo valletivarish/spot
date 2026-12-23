@@ -7,7 +7,7 @@ import { Loader2, MapPin, Minus, Plus, X, Zap } from "lucide-react";
 import categories from "@/config/categories.json";
 import { coverFor } from "@/lib/covers";
 import { haptic } from "@/lib/haptics";
-import { clampPlayers, QUICK_PLANS, quickTimes, type QuickPlan, type QuickTime } from "@/lib/quickPlans";
+import { clampPlayers, quickPlansFor, quickTimes, type QuickPlan, type QuickTime } from "@/lib/quickPlans";
 
 const labelOf = new Map((categories as { id: string; label: string }[]).map((c) => [c.id, c.label]));
 
@@ -15,6 +15,7 @@ const labelOf = new Map((categories as { id: string; label: string }[]).map((c) 
 export function QuickMeetup() {
   const [into, setInto] = useState<Set<string>>(new Set());
   const [area, setArea] = useState("");
+  const [city, setCity] = useState("");
   const [open, setOpen] = useState<QuickPlan | null>(null);
   // drawn once your interests are in, so the chips don't reorder under your thumb
   const [ready, setReady] = useState(false);
@@ -25,12 +26,15 @@ export function QuickMeetup() {
       .then((d) => {
         setInto(new Set<string>(d.interests ?? []));
         setArea(d.neighborhood || "");
+        setCity(d.city || "");
       })
       .catch(() => {})
       .finally(() => setReady(true));
   }, []);
 
-  const list = [...QUICK_PLANS].sort((a, b) => Number(into.has(labelOf.get(b.category) ?? "")) - Number(into.has(labelOf.get(a.category) ?? "")));
+  // your city's own ideas lead, then things you're into
+  const score = (q: QuickPlan) => (q.city ? 2 : 0) + Number(into.has(labelOf.get(q.category) ?? ""));
+  const list = quickPlansFor(city).sort((a, b) => score(b) - score(a));
 
   if (!ready) return <div className="mt-5 h-[88px]" aria-hidden />;
 
@@ -54,6 +58,7 @@ export function QuickMeetup() {
           >
             <img src={coverFor(q.category, q.id, 120)} alt="" className="size-8 rounded-full object-cover" />
             <span className="text-[13.5px] font-semibold text-ink">{q.label}</span>
+            {q.city && <MapPin size={12} className="-ml-1 text-mint-deep" aria-label={`Only in ${q.city}`} />}
           </button>
         ))}
       </div>
@@ -124,7 +129,7 @@ function QuickSheet({ plan, area, onClose }: { plan: QuickPlan; area: string; on
         <div className="mt-3 flex items-center gap-3">
           <img src={coverFor(plan.category, plan.id, 200)} alt="" className="size-12 rounded-2xl object-cover" />
           <div className="min-w-0 flex-1">
-            <p className="text-[12px] font-semibold text-mint-deep">Up for it now</p>
+            <p className="text-[12px] font-semibold text-mint-deep">{plan.city ? `Only in ${plan.city}` : "Up for it now"}</p>
             <input
               value={title}
               onChange={(e) => setTitle(e.target.value.slice(0, 120))}

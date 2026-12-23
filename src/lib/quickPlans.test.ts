@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { clampPlayers, clock, QUICK_PLANS, quickTimes } from "./quickPlans";
+import { clampPlayers, clock, QUICK_PLANS, quickPlansFor, quickTimes } from "./quickPlans";
 import categories from "@/config/categories.json";
 
 describe("quickTimes", () => {
@@ -29,4 +29,12 @@ it("clock and clampPlayers", () => {
   expect(clock(new Date(2026, 0, 1, 19, 0))).toBe("7 pm");
   expect(clampPlayers(1)).toBe(2);
   expect(clampPlayers(99)).toBe(30);
+});
+
+it("a city's own ideas come first, everyday ones after", () => {
+  const m = quickPlansFor("Bombay");
+  expect(m[0]).toMatchObject({ title: "Marine Drive sunset walk", city: "Mumbai" });
+  expect(m.length).toBe(QUICK_PLANS.length + 2);
+  expect(new Set(m.map((q) => q.id)).size).toBe(m.length);
+  expect(quickPlansFor("Indore")).toEqual([...QUICK_PLANS]);
 });

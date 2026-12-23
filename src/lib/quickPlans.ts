@@ -3,7 +3,10 @@
  * a game, a jam, a walk, chai. Two taps to post, the rest is filled in sensibly.
  */
 
-export type QuickPlan = { id: string; category: string; label: string; title: string; players: number; mins: number };
+import { cityByName } from "./cities";
+
+/** `city` is set on ideas that only make sense in one city (Marine Drive sunset, Cubbon Park run). */
+export type QuickPlan = { id: string; category: string; label: string; title: string; players: number; mins: number; city?: string };
 
 export const QUICK_PLANS: readonly QuickPlan[] = [
   { id: "cricket", category: "box-cricket", label: "Box cricket", title: "Box cricket, need players", players: 10, mins: 90 },
@@ -16,6 +19,13 @@ export const QUICK_PLANS: readonly QuickPlan[] = [
   { id: "walk", category: "running", label: "Evening walk", title: "Easy evening walk", players: 8, mins: 60 },
   { id: "ideas", category: "networking", label: "Share ideas", title: "Ideas over coffee: bring one, hear five", players: 8, mins: 90 },
 ];
+
+/** The city's own ideas first, then the everyday ones. */
+export function quickPlansFor(city: unknown): QuickPlan[] {
+  const c = cityByName(city);
+  const local = (c?.local ?? []).map((l, i) => ({ ...l, id: `${c!.id}-${i}`, city: c!.name }));
+  return [...local, ...QUICK_PLANS];
+}
 
 export const quickPlan = (id: string) => QUICK_PLANS.find((q) => q.id === id) ?? null;
 
