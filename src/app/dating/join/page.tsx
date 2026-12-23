@@ -5,12 +5,12 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { ArrowLeft, Check, EyeOff, Heart, Loader2, Lock, ShieldCheck, UsersRound } from "lucide-react";
-import { DatingDetailsEditor } from "@/components/DatingDetailsEditor";
 import { haptic } from "@/lib/haptics";
 import { PLEDGES } from "@/lib/datingAccess";
-import type { DatingDetails } from "@/lib/datingProfile";
+import { INTENTS, type DatingDetails } from "@/lib/datingProfile";
 
-const STEPS = ["intro", "basics", "intent", "everyday", "prompt", "promise"] as const;
+// three short screens; work, habits and prompts are added later from inside Dating
+const STEPS = ["intro", "basics", "promise"] as const;
 type Step = (typeof STEPS)[number];
 
 const GENDERS = [
@@ -23,8 +23,6 @@ const SEEKING = [
   { key: "men", label: "Men" },
   { key: "everyone", label: "Everyone" },
 ];
-// a short list to start with; the full library is on the profile page later
-const STARTER_PROMPTS = ["My ideal first date", "Best chai in the city is at", "Together, we could", "Green flag I look for", "A perfect Sunday looks like", "I geek out on"];
 
 function Choice({ on, onClick, children }: { on: boolean; onClick: () => void; children: React.ReactNode }) {
   return (
@@ -44,8 +42,8 @@ function Choice({ on, onClick, children }: { on: boolean; onClick: () => void; c
 }
 
 /**
- * The way into Dating. Spot is for friends first, so this is deliberate: a few steps,
- * the who-and-what, and a promise, before anyone sees your card or you see theirs.
+ * The way into Dating. Easy to find from the You tab, but never sold: three short screens
+ * (what it is, the basics, a promise) before anyone sees your card or you see theirs.
  */
 export default function JoinDating() {
   const router = useRouter();
@@ -55,7 +53,6 @@ export default function JoinDating() {
   const [gender, setGender] = useState("");
   const [seeking, setSeeking] = useState("");
   const [details, setDetails] = useState<DatingDetails>({});
-  const [prompt, setPrompt] = useState({ q: STARTER_PROMPTS[0], a: "" });
   const [pledges, setPledges] = useState<Set<string>>(new Set());
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
@@ -88,7 +85,7 @@ export default function JoinDating() {
     const r = await fetch("/api/me/dating", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ join: { age: ageN, gender, seeking, details, prompts: prompt.a.trim() ? [prompt] : [], pledges: [...pledges] } }),
+      body: JSON.stringify({ join: { age: ageN, gender, seeking, details, pledges: [...pledges] } }),
     }).catch(() => null);
     const d = await r?.json().catch(() => null);
     setBusy(false);
@@ -142,6 +139,7 @@ export default function JoinDating() {
                   { Icon: EyeOff, t: "Private", l: "Friends, groups and plans never show that you're on Dating." },
                   { Icon: UsersRound, t: "Built on real life", l: "See what you share: plans you were both at, friends in common." },
                   { Icon: ShieldCheck, t: "Leave any time", l: "Pause or leave from Settings. Nothing follows you back to Friends." },
+                  { Icon: Heart, t: "No teasers", l: "We never show who's on Dating or send \u201csomeone likes you\u201d to get you in. You come if you want to." },
                 ].map(({ Icon, t, l }) => (
                   <li key={t} className="flex gap-3">
                     <Icon size={20} className="mt-0.5 shrink-0 text-rose" />
@@ -157,8 +155,8 @@ export default function JoinDating() {
 
           {step === "basics" && (
             <>
-              <h1 className="font-display text-[30px] font-normal leading-tight text-ink">First, the basics</h1>
-              <p className="mt-2 text-[14.5px] text-ink-soft">Dating on Spot is for adults only.</p>
+              <h1 className="font-display text-[30px] font-normal leading-tight text-ink">About you</h1>
+              <p className="mt-2 text-[14.5px] text-ink-soft">Just the basics. Dating on Spot is for adults only.</p>
               <label className="mt-6 block text-[13px] font-semibold text-ink-soft" htmlFor="age">
                 Your age
               </label>
@@ -187,52 +185,29 @@ export default function JoinDating() {
                   </Choice>
                 ))}
               </div>
-            </>
-          )}
-
-          {step === "intent" && (
-            <>
-              <h1 className="font-display text-[30px] font-normal leading-tight text-ink">What brings you here?</h1>
-              <p className="mb-5 mt-2 text-[14.5px] text-ink-soft">Saying it up front saves everyone time. You can change it later.</p>
-              <DatingDetailsEditor value={details} onChange={setDetails} only="work" />
-            </>
-          )}
-
-          {step === "everyday" && (
-            <>
-              <h1 className="font-display text-[30px] font-normal leading-tight text-ink">Your everyday</h1>
-              <p className="mb-5 mt-2 text-[14.5px] text-ink-soft">The things people usually ask on a first date. Share only what you like.</p>
-              <DatingDetailsEditor value={details} onChange={setDetails} only="life" />
-            </>
-          )}
-
-          {step === "prompt" && (
-            <>
-              <h1 className="font-display text-[30px] font-normal leading-tight text-ink">Give them something to reply to</h1>
-              <p className="mb-5 mt-2 text-[14.5px] text-ink-soft">One answer is enough to start a conversation. Add more later.</p>
+              <p className="mb-2 mt-6 text-[13px] font-semibold text-ink-soft">
+                Looking for <span className="font-normal text-ink-faint">· optional</span>
+              </p>
               <div className="flex flex-wrap gap-2">
-                {STARTER_PROMPTS.map((q) => (
-                  <button
-                    key={q}
-                    type="button"
-                    aria-pressed={prompt.q === q}
-                    onClick={() => setPrompt({ ...prompt, q })}
-                    className={`press rounded-full border px-3.5 py-2 text-[13.5px] font-semibold ${prompt.q === q ? "border-rose bg-rose text-white" : "border-white/12 bg-white/[0.04] text-ink-soft"}`}
-                  >
-                    {q}
-                  </button>
-                ))}
+                {INTENTS.map((t) => {
+                  const on = details.intent === t.id;
+                  return (
+                    <button
+                      key={t.id}
+                      type="button"
+                      aria-pressed={on}
+                      onClick={() => {
+                        haptic("tick");
+                        setDetails({ ...details, intent: on ? undefined : t.id });
+                      }}
+                      className={`press rounded-full border px-3.5 py-2 text-[13.5px] font-semibold ${on ? "border-rose bg-rose text-white" : "border-white/12 bg-white/[0.04] text-ink-soft"}`}
+                    >
+                      {t.label}
+                    </button>
+                  );
+                })}
               </div>
-              <div className="mt-5 rounded-[24px] border border-white/[0.08] bg-white/[0.04] p-5">
-                <p className="text-[13px] font-semibold text-ink-faint">{prompt.q}</p>
-                <textarea
-                  value={prompt.a}
-                  onChange={(e) => setPrompt({ ...prompt, a: e.target.value.slice(0, 120) })}
-                  rows={3}
-                  placeholder="Your answer"
-                  className="mt-1.5 w-full resize-none bg-transparent font-display text-[20px] leading-snug text-ink outline-none placeholder:text-ink-faint"
-                />
-              </div>
+              <p className="mt-6 text-[12.5px] text-ink-faint">Work, habits and a prompt can wait. Add them from your dating profile when you like.</p>
             </>
           )}
 
@@ -289,10 +264,6 @@ export default function JoinDating() {
           <Link href="/meet" className="press mt-2 block py-2 text-center text-[14px] font-semibold text-ink-soft">
             Not now, back to Friends
           </Link>
-        ) : (step === "everyday" || step === "prompt") ? (
-          <button onClick={next} className="press mt-2 block w-full py-2 text-center text-[14px] font-semibold text-ink-soft">
-            Skip for now
-          </button>
         ) : null}
       </div>
     </main>

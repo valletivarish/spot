@@ -12,6 +12,7 @@ import { MapPin, CalendarDays, UsersRound, Flame, ArrowLeftRight, LogOut, Settin
 type Post = { id: string; text: string; image: string | null; likeCount: number; ago: string };
 type Me = {
   datingOn?: boolean;
+  datingStatus?: "new" | "on" | "paused";
   name: string;
   neighborhood: string;
   city: string;
@@ -196,8 +197,14 @@ export default function You() {
       </section>
 
       <nav className="mt-7 overflow-hidden rounded-3xl border border-line bg-surface">
-        {/* only for people who chose Dating; everyone else finds it in Settings if they ever want it */}
-        {me?.datingOn && <Row onClick={toDating} tile="bg-rose text-white" Icon={ArrowLeftRight} label="Switch to Dating" />}
+        {/* Dating is easy to find but never sold: a plain row that says what it is, no faces, no counts, no "someone likes you" */}
+        {me.datingOn ? (
+          <Row onClick={toDating} tile="bg-rose text-white" Icon={ArrowLeftRight} label="Switch to Dating" />
+        ) : me.datingStatus === "paused" ? (
+          <Row href="/dating" tile="bg-surface-2 text-ink-soft" Icon={Heart} label="Dating is paused" sub="Your card is hidden. Resume any time." />
+        ) : (
+          <Row href="/dating/join" tile="bg-surface-2 text-ink-soft" Icon={Heart} label="Dating on Spot" sub="A separate, private space. Only if you want it." />
+        )}
         <Row href="/settings" tile="bg-ink text-bg" Icon={Settings} label="Settings" />
         <Row onClick={logout} tile="bg-surface-2 text-ink-soft" Icon={LogOut} label="Log out" last />
       </nav>
@@ -217,12 +224,15 @@ function Stat({ Icon, value, label }: { Icon: typeof Flame; value: number; label
   );
 }
 
-function Row({ href, onClick, tile, Icon, label, last }: { href?: string; onClick?: (e: React.MouseEvent<HTMLElement>) => void; tile: string; Icon: typeof Flame; label: string; last?: boolean }) {
+function Row({ href, onClick, tile, Icon, label, sub, last }: { href?: string; onClick?: (e: React.MouseEvent<HTMLElement>) => void; tile: string; Icon: typeof Flame; label: string; sub?: string; last?: boolean }) {
   const body = (
     <>
       <span className={`grid size-8 shrink-0 place-items-center rounded-[10px] ${tile}`}><Icon size={16} /></span>
       <span className={`flex flex-1 items-center justify-between self-stretch py-3.5 ${last ? "" : "border-b border-line"}`}>
-        <span className="text-[15px] font-medium text-ink">{label}</span>
+        <span className="min-w-0">
+          <span className="block text-[15px] font-medium text-ink">{label}</span>
+          {sub && <span className="block text-[12.5px] text-ink-faint">{sub}</span>}
+        </span>
         <ChevronRight size={17} className="text-ink-faint" />
       </span>
     </>
