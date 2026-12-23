@@ -38,9 +38,9 @@ export async function GET(req: Request) {
       ? { ...live, city: me.city }
       : live;
   const [cityActs, myActs, weekCount] = await Promise.all([
-    d.collection("activities").find(inCity).sort({ startAt: 1 }).limit(40).toArray(),
+    d.collection("activities").find({ ...inCity, tableId: { $exists: false } }).sort({ startAt: 1 }).limit(40).toArray(),
     d.collection("activities").find({ ...live, rsvps: { $elemMatch: { userId: meId, status: "in" } } }).toArray(),
-    d.collection("activities").countDocuments({ ...inCity, startAt: { $gte: new Date(now), $lt: new Date(now + 7 * 864e5) } }),
+    d.collection("activities").countDocuments({ ...inCity, tableId: { $exists: false }, startAt: { $gte: new Date(now), $lt: new Date(now + 7 * 864e5) } }),
   ]);
   const seen = new Set(cityActs.map((a) => String(a._id)));
   const near = new Set(seen);

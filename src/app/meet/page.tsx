@@ -17,6 +17,7 @@ import { PlanPerk } from "@/components/PlanPerk";
 import { FirstWeek } from "@/components/FirstWeek";
 import { QuickMeetup } from "@/components/QuickMeetup";
 import { CityLaunch } from "@/components/CityLaunch";
+import { TableCard } from "@/components/TableCard";
 import { Skeleton } from "@/components/Skeleton";
 import { groupRooms, placesLabel, type RoomGroup } from "@/lib/rooms";
 import { Tick, LiveDot, Avatars, WhenChip, SectionHeader } from "@/components/ui";
@@ -259,6 +260,9 @@ export default function Home() {
 
       {/* New to the city: a short path to a life here, above everything else until it's done */}
       <FirstWeek />
+
+      {/* The Saturday Table: one evening a week with people you haven't met */}
+      <TableCard />
 
       {/* Up for it now: a game, a jam, chai with people nearby, in two taps */}
       <QuickMeetup />

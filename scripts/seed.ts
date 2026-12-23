@@ -3,6 +3,7 @@
  * the city's neighbourhoods, from Gachibowli to the Old City. Run with: pnpm seed
  * Uses the native MongoDB driver directly (no @/ alias) so it runs under tsx.
  */
+import { signUpDemo } from "../src/lib/tableDemo";
 import { ObjectId } from "mongodb";
 import { getDb } from "../src/lib/db";
 import { demoDetails } from "../src/lib/datingSeed";
@@ -134,7 +135,7 @@ const VIBE_DEFS = [
 async function main() {
   const d = await getDb();
   console.log("Connected. Clearing collections…");
-  for (const n of ["users", "venues", "activities", "groups", "posts", "comments", "vibes", "vibeMessages", "recaps", "chats", "messages", "reports", "blocks", "flags", "config", "audit", "businesses", "sponsorships", "offers", "redemptions", "ads", "notifications", "friendships", "convos", "planMessages", "datingLikes", "datingMatches", "planMutes", "adEvents", "walletTransactions", "photos"])
+  for (const n of ["users", "venues", "activities", "groups", "posts", "comments", "vibes", "vibeMessages", "recaps", "chats", "messages", "reports", "blocks", "flags", "config", "audit", "businesses", "sponsorships", "offers", "redemptions", "ads", "notifications", "friendships", "convos", "planMessages", "datingLikes", "datingMatches", "planMutes", "adEvents", "walletTransactions", "photos", "tables", "tableRounds", "tableSignups"])
     await d.collection(n).deleteMany({});
 
   const allUsers: any[] = [];
@@ -403,6 +404,8 @@ async function main() {
   await d.collection("config").createIndex({ namespace: 1, version: -1 });
   await d.collection("friendships").createIndex({ members: 1 }); // multikey; a pair is one doc, matched by its sorted members array
   await d.collection("planMessages").createIndex({ planId: 1, createdAt: 1 });
+
+  await signUpDemo(d);
 
   console.log("Seed complete (Hyderabad):");
   console.log(`   ${allUsers.length} users (login: 9000000001 / 123456 → founder, Gachibowli)`);

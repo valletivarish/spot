@@ -36,6 +36,7 @@ export async function GET(req: Request) {
       .find({
         ...city,
         startAt: { $gte: new Date(Date.now() - 3600 * 1000) },
+        tableId: { $exists: false }, // Saturday Tables are only for the people seated
         $or: [{ title: rx }, { venueName: rx }, { neighborhood: rx }, { category: { $in: cats } }],
       })
       .sort({ startAt: 1 })

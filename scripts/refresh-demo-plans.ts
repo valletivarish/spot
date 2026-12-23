@@ -10,6 +10,7 @@
  */
 import { ObjectId } from "mongodb";
 import { getDb } from "../src/lib/db";
+import { signUpDemo } from "../src/lib/tableDemo";
 import { isDemoPhone, rollForward } from "../src/lib/rollForward";
 
 async function main() {
@@ -35,6 +36,7 @@ async function main() {
     moved++;
   }
   console.log(`${dry ? "Would move" : "Moved"} ${moved} demo plans forward; left ${kept} alone (real people in them, or memories).`);
+  if (!dry) console.log(`${await signUpDemo(d)} demo people are in for this week's Saturday Table.`);
   process.exit(0);
 }
 

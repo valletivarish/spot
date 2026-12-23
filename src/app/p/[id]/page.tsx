@@ -18,7 +18,7 @@ async function load(id: string) {
   if (!ObjectId.isValid(id)) return null;
   const d = await getDb();
   const a = await d.collection("activities").findOne(
-    { _id: new ObjectId(id) },
+    { _id: new ObjectId(id), tableId: { $exists: false } },
     { projection: { title: 1, startAt: 1, durationMins: 1, venueName: 1, neighborhood: 1, city: 1, category: 1, coverSeed: 1, rsvps: 1, capacity: 1, womenOnly: 1, organizerId: 1, description: 1 } },
   );
   if (!a) return null;

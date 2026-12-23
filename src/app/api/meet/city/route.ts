@@ -13,7 +13,7 @@ export async function GET() {
   const now = new Date();
   const [people, plansSoon, before] = await Promise.all([
     d.collection("users").countDocuments({ city }),
-    d.collection("activities").countDocuments({ city, status: "active", startAt: { $gte: now, $lte: new Date(+now + 14 * 864e5) } }),
+    d.collection("activities").countDocuments({ city, status: "active", tableId: { $exists: false }, startAt: { $gte: now, $lte: new Date(+now + 14 * 864e5) } }),
     d.collection("users").countDocuments({ city, createdAt: { $lt: me.createdAt ?? now } }),
   ]);
   return NextResponse.json(cityPulse(city, people, plansSoon, before + 1));

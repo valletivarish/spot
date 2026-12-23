@@ -21,7 +21,7 @@ function portraitFor(seed: string, gender?: string): string {
 }
 
 // Real sign-ups get a seed like "u9848012345mbx2k" (see auth/verify); demo people have name seeds.
-const isDemoSeed = (seed: unknown): seed is string => typeof seed === "string" && seed !== "" && !/^u\d{6,}/.test(seed);
+export const isDemoSeed = (seed: unknown): seed is string => typeof seed === "string" && seed !== "" && !/^u\d{6,}/.test(seed);
 
 /** What photoOf needs from a user row. Use as the projection when only faces are wanted. */
 export const FACE_FIELDS = { name: 1, photoId: 1, avatarSeed: 1, gender: 1 } as const;
