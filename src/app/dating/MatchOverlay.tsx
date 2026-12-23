@@ -15,7 +15,7 @@ const MATCH_HEARTS = [
   { x: 93, s: 1.0, d: 5.5, t: 3.0, sway: 10 },
 ];
 
-export type MatchInfo = { id: string; name: string; photo: string };
+export type MatchInfo = { id: string; name: string; photo: string; idea?: string; ideaBecause?: string | null };
 
 /** "It's a match": the two photos swing in together. Used by the deck and by liking back in Matches. */
 export function MatchOverlay({ match, myPhoto, onClose, onChat, dismissLabel = "Keep swiping" }: { match: MatchInfo; myPhoto: string; onClose: () => void; onChat: () => void; dismissLabel?: string }) {
@@ -118,9 +118,17 @@ export function MatchOverlay({ match, myPhoto, onClose, onChat, dismissLabel = "
         >
           <p className="text-[13px] font-semibold text-rose">It&apos;s a match</p>
           <h2 className="mt-2 font-display text-4xl font-light italic leading-tight text-ink">You and {match.name.split(" ")[0]}</h2>
+          {match.idea && (
+            // a first date idea takes the "so... what now?" out of the first message
+            <div className="mt-5 w-full rounded-3xl bg-rose-soft px-4 py-3 text-left">
+              <p className="text-[12px] font-semibold text-rose">An easy first date{match.ideaBecause ? ` · you both like ${match.ideaBecause.toLowerCase()}` : ""}</p>
+              <p className="mt-0.5 text-[15px] font-semibold leading-snug text-ink">{match.idea}</p>
+              <p className="mt-0.5 text-[12px] text-ink-soft">Somewhere public, in daylight. You can send a date invite from the chat.</p>
+            </div>
+          )}
           <button
             onClick={onChat}
-            className="press mt-8 w-full rounded-full bg-rose py-3.5 text-center font-semibold text-white"
+            className={`press w-full rounded-full bg-rose py-3.5 text-center font-semibold text-white ${match.idea ? "mt-5" : "mt-8"}`}
             style={{ boxShadow: "var(--shadow-rose)" }}
           >
             Send a message
