@@ -100,7 +100,7 @@ export default function Settings() {
             <Group title="Privacy">
               <Toggle
                 label="Private account"
-                hint={me.privacy === "public" ? "Public: anyone sees your age and birthday (day and month), and can follow you" : "Others see only your age. You approve who follows you"}
+                hint={me.privacy === "public" ? "Public: anyone can follow you, and see posts you share with everyone" : "You approve who follows you. Only they and your friends see your posts"}
                 Icon={Lock}
                 tile="bg-ink"
                 on={me.privacy !== "public"}

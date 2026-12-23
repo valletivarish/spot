@@ -64,7 +64,7 @@ export interface User {
   datingScope?: "city" | "anywhere"; // only my city, or everyone (my city first)
   age?: number; // typed by people who joined before dates of birth; use ageOf()
   dob?: string; // YYYY-MM-DD, set once
-  privacy?: "public" | "private"; // public shows the date of birth; private shows only age and approves followers
+  privacy?: "public" | "private"; // private approves followers, and keeps posts to friends and followers
   workKind?: string;
   feed?: { from?: string; fields?: string[] }; // what they want Home to show
   fields?: string[];

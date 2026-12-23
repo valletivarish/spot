@@ -21,7 +21,7 @@ export default function EditProfile() {
   const [f, setF] = useState<Form | null>(null);
   const [areas, setAreas] = useState<string[]>([]);
   const [photo, setPhoto] = useState({ url: "", own: false });
-  const [born, setBorn] = useState({ dob: "", open: false });
+  const [born, setBorn] = useState({ dob: "" });
   const [busy, setBusy] = useState(false);
   const [msg, oops] = useOops();
 
@@ -31,7 +31,7 @@ export default function EditProfile() {
       .then((d) => {
         if (d.error) return;
         setF({ name: d.name ?? "", bio: d.bio ?? "", neighborhood: d.neighborhood ?? "", interests: d.interestIds ?? [], workKind: d.workKind ?? "", fields: d.fields ?? [] });
-        setBorn({ dob: d.dob ?? "", open: d.privacy === "public" });
+        setBorn({ dob: d.dob ?? "" });
         setAreas(d.areas ?? []);
         setPhoto({ url: d.photo ?? "", own: Boolean(d.hasPhoto) });
       })
@@ -122,7 +122,7 @@ export default function EditProfile() {
           {born.dob && (
             <div>
               <p className="mb-1.5 text-[13px] font-semibold text-ink-faint">Date of birth</p>
-              <p className="rounded-2xl bg-surface-2 px-4 py-3 text-[15px] text-ink">{dobLabel(born.dob)}<span className="block text-[12.5px] text-ink-soft">{born.open ? "Others see your age and the day and month, because your account is public" : "Others see only your age"}. It can&apos;t be changed.</span></p>
+              <p className="rounded-2xl bg-surface-2 px-4 py-3 text-[15px] text-ink">{dobLabel(born.dob)}<span className="block text-[12.5px] text-ink-soft">Others see only your age. It can&apos;t be changed.</span></p>
             </div>
           )}
 

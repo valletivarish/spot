@@ -42,8 +42,3 @@ export function ageOf(u: { _id?: unknown; dob?: unknown; age?: unknown }): numbe
 
 export type Privacy = "public" | "private";
 export const isPrivacy = (x: unknown): x is Privacy => x === "public" || x === "private";
-/** What others see of a birth date: "14 March" on a public account, never the year. Private, or not chosen yet, shows nothing. */
-export function shownBirthday(u: { _id?: unknown; dob?: unknown; privacy?: unknown }): string | null {
-  const dob = u.privacy === "public" ? parseDob(u.dob) : null;
-  return dob && dobLabel(dob).replace(/ \d{4}$/, "");
-}

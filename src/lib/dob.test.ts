@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ageOf, ageOn, dobLabel, dobProblem, parseDob, shownBirthday } from "./dob";
+import { ageOf, ageOn, dobLabel, dobProblem, parseDob } from "./dob";
 
 const now = new Date("2026-12-24T12:00:00+05:30");
 describe("date of birth", () => {
@@ -18,12 +18,7 @@ describe("date of birth", () => {
     expect(dobProblem("1899-01-01", now)).toMatch(/year/);
     expect(dobProblem("2030-01-01", now)).toMatch(/year/);
   });
-  it("shows others the day and month, only on a public account", () => {
-    expect(shownBirthday({ dob: "1999-03-14", privacy: "public" })).toBe("14 March");
-    expect(shownBirthday({ dob: "1999-03-14", privacy: "private" })).toBeNull();
-    expect(shownBirthday({ dob: "1999-03-14" })).toBeNull();
-    expect(dobLabel("1999-03-14")).toBe("14 March 1999");
-  });
+  it("reads well", () => expect(dobLabel("1999-03-14")).toBe("14 March 1999"));
   it("wins over an age typed earlier", () => {
     expect(ageOf({ age: 40, dob: "2000-01-01" })).toBeLessThan(40);
     expect(ageOf({ age: 40 })).toBe(40);
