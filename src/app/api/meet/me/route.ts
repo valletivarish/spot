@@ -36,6 +36,7 @@ export async function GET() {
 
   return NextResponse.json({
     datingOn: datingStatus(me) === "on",
+    datingStatus: datingStatus(me),
     name: me.name,
     neighborhood: placeName(me.neighborhood),
     city: me.city ?? "",
