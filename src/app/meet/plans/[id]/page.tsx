@@ -536,7 +536,7 @@ export default function PlanDetail() {
   );
 }
 
-/** WhatsApp first (that's where plans get made in Hyderabad), then copy, then the phone's own share sheet. */
+/** WhatsApp first (that's where plans get made in India), then copy, then the phone's own share sheet. */
 function ShareSheet({ p, when, copied, onCopy, onClose }: { p: Detail; when: string; copied: boolean; onCopy: (url: string) => void; onClose: () => void }) {
   const url = planLink(window.location.origin, p.id);
   const text = shareText({ title: p.title, when, where: p.venue || p.neighborhood }, url);

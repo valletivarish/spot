@@ -2,7 +2,8 @@ import { NextResponse } from "next/server";
 import { ObjectId } from "mongodb";
 import { getDb } from "@/lib/db";
 import { getCurrentUser } from "@/lib/session";
-import { placeName, toPoint } from "@/lib/geo";
+import { cityNear, nearestNeighborhood, placeName, toPoint } from "@/lib/geo";
+import { canonicalCity } from "@/lib/cities";
 
 export async function POST(req: Request) {
   const me = await getCurrentUser();
@@ -16,9 +17,12 @@ export async function POST(req: Request) {
   if (Math.abs(lat) > 90 || Math.abs(lng) > 180) return NextResponse.json({ error: "lat/lng out of range" }, { status: 400 });
   // GeoJSON, like every other location in the app ({ lat, lng } was read back the wrong way round)
   const set: Record<string, unknown> = { location: toPoint({ lat, lng }) };
-  if (b.city && typeof b.city === "string") set.city = b.city.slice(0, 80);
+  // a launch city is named from the coordinates (maps say "Bangalore", "Gurugram", "Rangareddy"); elsewhere, the given name
+  const city = cityNear({ lat, lng })?.name ?? canonicalCity(b.city);
+  if (city) set.city = city;
   // keep the old name rather than overwrite it with nothing
-  if (placeName(b.neighborhood)) set.neighborhood = placeName(b.neighborhood).slice(0, 80);
+  const area = placeName(b.neighborhood) || nearestNeighborhood({ lat, lng })?.name || "";
+  if (area) set.neighborhood = area.slice(0, 80);
 
   const d = await getDb();
   await d.collection("users").updateOne({ _id: new ObjectId(String(me._id)) }, { $set: set });
