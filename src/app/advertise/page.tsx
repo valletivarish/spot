@@ -195,7 +195,7 @@ export default function AdvertisePage() {
                       <span className="text-[14px] leading-snug text-ink">{r}</span>
                     </button>
                   ))}
-                  <p className="px-1 pt-1 text-[12.5px] leading-snug text-ink-faint">Ads that break these come down, and the money left in your wallet is refunded. People on Spot can hide any ad, and a lot of hides pauses it.</p>
+                  <p className="px-1 pt-1 text-[12.5px] leading-snug text-ink-faint">Ads that break these come down, and the money left in your wallet is refunded. People on Spot can hide any ad they don&apos;t want to see.</p>
                 </div>
               )}
 
