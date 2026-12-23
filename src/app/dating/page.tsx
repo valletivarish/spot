@@ -24,7 +24,7 @@ import { sfx } from "@/lib/sound";
 import { YOUR_TURN_LIMIT } from "@/lib/dating";
 import { relativeTime } from "@/lib/utils";
 import type { DatingPrompt } from "@/lib/types";
-import { MatchOverlay } from "./MatchOverlay";
+import { MatchOverlay, type MatchInfo } from "./MatchOverlay";
 import { HABITS, HABIT_KEYS, feetInches, intentOf, professionLabel, type DatingDetails } from "@/lib/datingProfile";
 import { Briefcase, Cigarette, Dumbbell, Languages, Ruler, Utensils, Wine } from "lucide-react";
 
@@ -374,7 +374,7 @@ function DeckSkeleton() {
 export default function DatingDiscover() {
   const [cards, setCards] = useState<Card[] | null>(null);
   const [i, setI] = useState(0);
-  const [match, setMatch] = useState<{ id: string; name: string; photo: string } | null>(null);
+  const [match, setMatch] = useState<MatchInfo | null>(null);
   const [myPhoto, setMyPhoto] = useState("");
   const [myHood, setMyHood] = useState("");
   const [ad, setAd] = useState<FeedAd | null>(null);
@@ -556,7 +556,7 @@ export default function DatingDiscover() {
           if (r.ok && action !== "pass" && !data.matched) setLikesOut((n) => n + 1);
           if (data.matched && data.match) {
             haptic("success", "match");
-            setMatch({ id: data.match.id, name: data.match.name, photo: data.match.photo });
+            setMatch({ id: data.match.id, name: data.match.name, photo: data.match.photo, idea: data.match.idea, ideaBecause: data.match.ideaBecause });
           }
         } catch {}
       })();
