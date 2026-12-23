@@ -11,7 +11,7 @@ async function myBusiness() {
   const me = await getCurrentUser();
   if (!me?._id) return { me: null, biz: null };
   const d = await getDb();
-  const biz = await d.collection("businesses").findOne({ ownerId: new ObjectId(String(me._id)) });
+  const biz = await d.collection("businesses").findOne({ ownerId: new ObjectId(String(me._id)), status: "approved" });
   return { me, biz };
 }
 

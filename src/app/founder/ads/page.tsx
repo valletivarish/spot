@@ -44,8 +44,11 @@ function CountUp({ value, format = String }: { value: number; format?: (n: numbe
   return <motion.span className="tnum">{text}</motion.span>;
 }
 
+type Application = { id: string; name: string; kind: string; where: string; contact: string; proof: string; reach: string; about: string };
+
 export default function FounderAds() {
   const [ads, setAds] = useState<Ad[] | null>(null);
+  const [apps, setApps] = useState<Application[]>([]);
   const [forbidden, setForbidden] = useState(false);
 
   const load = useCallback(() => {
@@ -53,12 +56,19 @@ export default function FounderAds() {
       .then((r) => (r.status === 403 ? Promise.reject("forbidden") : r.json()))
       .then((d) => setAds(d.ads ?? []))
       .catch(() => setForbidden(true));
+    fetch("/api/founder/businesses").then((r) => (r.ok ? r.json() : { applications: [] })).then((d) => setApps(d.applications ?? [])).catch(() => {});
   }, []);
   useEffect(() => { load(); }, [load]);
 
   async function act(adId: string, action: string) {
     setAds((cur) => cur?.map((a) => (a.id === adId ? { ...a, status: action === "approve" ? "active" : action === "reject" ? "rejected" : action === "pause" ? "paused" : "active" } : a)) ?? cur);
     await fetch("/api/founder/ads", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ adId, action }) }).catch(() => {});
+  }
+
+  async function review(bizId: string, action: "approve" | "reject") {
+    const reason = action === "reject" ? window.prompt("Why? (shown to the business)") ?? "" : "";
+    setApps((cur) => cur.filter((a) => a.id !== bizId));
+    await fetch("/api/founder/businesses", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ bizId, action, reason }) }).catch(() => {});
   }
 
   if (forbidden) {
@@ -106,6 +116,27 @@ export default function FounderAds() {
           </div>
         ))}
       </div>
+
+      {apps.length > 0 && (
+        <section className="mt-5">
+          <h2 className="mb-2 text-[13px] font-semibold text-ember">Businesses to call ({apps.length})</h2>
+          <div className="space-y-3">
+            {apps.map((a) => (
+              <div key={a.id} className="rounded-3xl border border-line bg-surface p-4">
+                <p className="font-display text-[17px] font-semibold text-ink">{a.name} <span className="text-[12.5px] font-medium text-ink-faint">· {a.kind}{a.reach ? ` · wants ${a.reach}` : ""}</span></p>
+                <p className="mt-1 text-[13px] text-ink-soft">{a.where}</p>
+                <p className="mt-1 text-[13px] font-semibold text-ink">{a.contact}</p>
+                <p className="mt-1 break-all text-[12.5px] text-ink-soft">{a.proof}</p>
+                {a.about && <p className="mt-1 text-[12.5px] italic text-ink-faint">{a.about}</p>}
+                <div className="mt-3 flex gap-2">
+                  <button onClick={() => review(a.id, "approve")} className="press flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-mint py-2.5 text-[13px] font-semibold text-white"><Check size={15} /> Called, approve</button>
+                  <button onClick={() => review(a.id, "reject")} className="press flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-line-strong py-2.5 text-[13px] font-semibold text-ink-soft"><X size={15} /> Reject</button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
 
       <LayoutGroup>
       <AnimatePresence initial={false}>

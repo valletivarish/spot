@@ -7,7 +7,7 @@ import { animate, useReducedMotion } from "framer-motion";
 import { Skeleton } from "@/components/Skeleton";
 import { coverFor } from "@/lib/covers";
 import { switchWorld } from "@/lib/worldSwitch";
-import { Sparkles, MapPin, CalendarDays, UsersRound, Flame, ArrowLeftRight, LogOut, Settings, Heart, PenLine, ChevronRight, ImageIcon, UserRoundPlus } from "lucide-react";
+import { Sparkles, MapPin, CalendarDays, UsersRound, Flame, ArrowLeftRight, LogOut, Settings, Heart, PenLine, ChevronRight, ImageIcon, UserRoundPlus, Megaphone } from "lucide-react";
 
 type Post = { id: string; text: string; image: string | null; likeCount: number; ago: string };
 type Me = {
@@ -212,6 +212,7 @@ export default function You() {
         ) : (
           <Row href="/dating/join" tile="bg-surface-2 text-ink-soft" Icon={Heart} label="Dating on Spot" sub="A separate, private space. Only if you want it." />
         )}
+        <Row href="/advertise" tile="bg-surface-2 text-ink-soft" Icon={Megaphone} label="Advertise on Spot" sub="For cafes, turfs, gyms and shops" />
         <Row href="/settings" tile="bg-ink text-bg" Icon={Settings} label="Settings" />
         <Row onClick={logout} tile="bg-surface-2 text-ink-soft" Icon={LogOut} label="Log out" last />
       </nav>

@@ -112,7 +112,15 @@ export default function BusinessAds() {
       </div>
     );
   }
-  if (!data.hasBusiness) return <div className="grid h-dvh place-items-center px-8 text-center text-ink-soft">This account does not own a business yet.</div>;
+  if (!data.hasBusiness)
+    return (
+      <div className="grid h-dvh place-items-center px-8 text-center text-ink-soft">
+        <div>
+          <p>This account has no approved business yet.</p>
+          <a href="/advertise" className="press mt-4 inline-flex h-11 items-center rounded-full bg-ink px-5 text-[14px] font-semibold text-bg">Advertise on Spot</a>
+        </div>
+      </div>
+    );
 
   const field = "w-full rounded-2xl border border-line-strong bg-bg-2 px-4 py-3 text-[15px] text-ink outline-none placeholder:text-ink-faint focus:border-ember";
 
