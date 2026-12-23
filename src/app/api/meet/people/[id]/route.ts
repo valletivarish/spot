@@ -6,7 +6,7 @@ import { getDb } from "@/lib/db";
 import { getCurrentUser } from "@/lib/session";
 import { DEFAULT_CATEGORIES } from "@/lib/config";
 import { datingAgeOf } from "@/lib/dating";
-import { shownDob } from "@/lib/dob";
+import { shownBirthday } from "@/lib/dob";
 import { friendMap, friendsOf, mutualCount } from "@/lib/friends";
 import { followId, followStatus, follows, tiesOf } from "@/lib/follows";
 import { photoOf } from "@/lib/photos";
@@ -49,7 +49,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
     place: [u.neighborhood, u.city].filter(Boolean).join(", "),
     bio: u.bio ?? "",
     age: datingAgeOf(u),
-    dob: shownDob(u), // public accounts only
+    birthday: shownBirthday(u), // public accounts only, and never the year
     private: u.privacy !== "public",
     work: [kindLabel(u.workKind), ...((u.fields as string[]) ?? []).map(fieldLabel)].filter(Boolean),
     interests: ((u.interests as string[]) ?? []).map((i) => LABEL.get(i) ?? i),

@@ -39,7 +39,7 @@ export function DobFields({ value, onChange }: { value: DobDraft; onChange: (v: 
 }
 
 const CHOICES: { id: Privacy; Icon: typeof Lock; title: string; line: string }[] = [
-  { id: "public", Icon: Globe, title: "Public account", line: "Anyone on Spot sees your full date of birth, and can follow you" },
+  { id: "public", Icon: Globe, title: "Public account", line: "Anyone on Spot sees your age and birthday (day and month), and can follow you" },
   { id: "private", Icon: Lock, title: "Private account", line: "Others see only your age. You approve who follows you" },
 ];
 

@@ -7,14 +7,13 @@ import { ArrowLeft, Ban, Cake, Flag, Lock, MapPin, MessageCircle, MoreHorizontal
 import { FollowButton } from "@/components/FollowButton";
 import { FriendButton } from "@/components/FriendButton";
 import { Skeleton } from "@/components/Skeleton";
-import { dobLabel } from "@/lib/dob";
 import type { FollowStatus } from "@/lib/follows";
 import type { FriendStatus } from "@/lib/friends";
 import { haptic } from "@/lib/haptics";
 import { Oops, useOops } from "../../plans/oops";
 
 type P = {
-  id: string; self: boolean; name: string; photo: string; place: string; bio: string; age: number | null; dob: string | null; private: boolean; work: string[]; interests: string[];
+  id: string; self: boolean; name: string; photo: string; place: string; bio: string; age: number | null; birthday: string | null; private: boolean; work: string[]; interests: string[];
   posts: { id: string; text: string; image: string | null; audience: string | null }[]; locked: boolean;
   counts: { friends: number; followers: number; following: number }; mutual: number; friend: FriendStatus; follow: FollowStatus; followsYou: boolean;
 };
@@ -79,8 +78,8 @@ export default function PersonPage({ params }: { params: Promise<{ id: string }>
         <img src={p.photo} alt={p.name} className="mx-auto size-28 rounded-full object-cover" style={{ boxShadow: "var(--shadow-pop)" }} />
         <h1 className="mt-3 font-display text-[30px] font-semibold leading-tight text-ink">{p.name}{p.age != null && <span className="tnum font-normal text-ink-soft">, {p.age}</span>}</h1>
         <p className="mt-1 flex items-center justify-center gap-1 text-[14px] text-ink-soft"><MapPin size={14} /> {p.place}</p>
-        {p.dob ? (
-          <p className="mt-1 flex items-center justify-center gap-1.5 text-[14px] text-ink-soft"><Cake size={14} /> Born {dobLabel(p.dob)}</p>
+        {p.birthday ? (
+          <p className="mt-1 flex items-center justify-center gap-1.5 text-[14px] text-ink-soft"><Cake size={14} /> Birthday {p.birthday}</p>
         ) : p.private ? (
           <p className="mt-1 flex items-center justify-center gap-1.5 text-[13px] text-ink-soft"><Lock size={13} /> Private account</p>
         ) : null}

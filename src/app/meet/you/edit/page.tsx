@@ -122,7 +122,7 @@ export default function EditProfile() {
           {born.dob && (
             <div>
               <p className="mb-1.5 text-[13px] font-semibold text-ink-faint">Date of birth</p>
-              <p className="rounded-2xl bg-surface-2 px-4 py-3 text-[15px] text-ink">{dobLabel(born.dob)}<span className="block text-[12.5px] text-ink-soft">{born.open ? "Shown on your profile, because your account is public" : "Others see only your age"}. It can&apos;t be changed.</span></p>
+              <p className="rounded-2xl bg-surface-2 px-4 py-3 text-[15px] text-ink">{dobLabel(born.dob)}<span className="block text-[12.5px] text-ink-soft">{born.open ? "Others see your age and the day and month, because your account is public" : "Others see only your age"}. It can&apos;t be changed.</span></p>
             </div>
           )}
 

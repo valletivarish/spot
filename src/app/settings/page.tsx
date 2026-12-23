@@ -100,7 +100,7 @@ export default function Settings() {
             <Group title="Privacy">
               <Toggle
                 label="Private account"
-                hint={me.privacy === "public" ? "Public: anyone sees your full date of birth, and can follow you" : "Others see only your age. You approve who follows you"}
+                hint={me.privacy === "public" ? "Public: anyone sees your age and birthday (day and month), and can follow you" : "Others see only your age. You approve who follows you"}
                 Icon={Lock}
                 tile="bg-ink"
                 on={me.privacy !== "public"}
