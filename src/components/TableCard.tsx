@@ -8,10 +8,12 @@ type T = { available: boolean; phase: "open" | "drawn" | "revealed"; joined: unk
 
 /** The Saturday Table on Home. Says only what's new for you, and steps aside when it isn't for you this week. */
 export function TableCard() {
-  const [t, setT] = useState<T | null>(null);
+  const [t, setT] = useState<T | null | undefined>(undefined); // undefined while loading
   useEffect(() => {
-    fetch("/api/meet/table").then((r) => r.json()).then((d) => d?.available && setT(d)).catch(() => {});
+    fetch("/api/meet/table").then((r) => r.json()).then((d) => setT(d?.available ? d : null)).catch(() => setT(null));
   }, []);
+  // hold its place while it loads, so the page below doesn't jump
+  if (t === undefined) return <div aria-hidden className="skeleton mx-4 mt-5 h-[222px] rounded-[28px]" />;
   if (!t || (t.phase !== "open" && !t.table)) return null;
 
   const [title, line, cta] = t.table

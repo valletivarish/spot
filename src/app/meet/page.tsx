@@ -169,6 +169,7 @@ export default function Home() {
 
       {/* What Spot is for, first: meet people this week. The Table, what you've said yes to, then plans to join. */}
       <TableCard />
+      {plans === null && <Skeleton className="mx-4 mt-5 h-[300px] w-auto! rounded-[28px]!" />}
       {mine && (
         <div className="mt-5 px-4">
           <UpNext plan={mine} />
