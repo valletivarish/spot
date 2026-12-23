@@ -13,6 +13,7 @@ import { LocationPill } from "@/components/LocationPill";
 import type { FeedAd } from "@/components/SponsoredCard";
 import { AdCarousel } from "@/components/AdCarousel";
 import { PlanPerk } from "@/components/PlanPerk";
+import { QuickMeetup } from "@/components/QuickMeetup";
 import { Skeleton } from "@/components/Skeleton";
 import { groupRooms, placesLabel, type RoomGroup } from "@/lib/rooms";
 import { Tick, LiveDot, Avatars, WhenChip, SectionHeader } from "@/components/ui";
@@ -249,6 +250,9 @@ export default function Home() {
         {me ? <img src={me.photo} alt="" className="size-9 rounded-full object-cover" /> : <span className="size-9 rounded-full bg-surface-2" />}
         <span className="flex-1 text-[14.5px] text-ink-faint">What does your day look like?</span>
       </button>
+
+      {/* Up for it now: a game, a jam, chai with people nearby, in two taps */}
+      <QuickMeetup />
 
       {/* The feed, with plans, rooms and one sponsored block placed between posts */}
       <div className="mt-6 space-y-8 pb-4">
