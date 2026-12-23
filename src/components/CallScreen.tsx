@@ -11,6 +11,7 @@ export type CallStart = { dir: "out" | "in"; video: boolean };
 
 const ICE: RTCConfiguration = { iceServers: [{ urls: ["stun:stun.l.google.com:19302", "stun:stun1.l.google.com:19302"] }] };
 const RING_FOR_MS = 35000;
+const DROP_AFTER_MS = 8000; // how long a "disconnected" call may try to recover
 const RE_RING_MS = 5000; // keep ringing, so someone who opens the chat a moment later still sees it
 
 type Phase = "ringing" | "incoming" | "connecting" | "live" | "ended";
@@ -45,6 +46,7 @@ export function CallScreen({
   const local = useRef<MediaStream | null>(null);
   const pendingIce = useRef<RTCIceCandidateInit[]>([]);
   const liveAt = useRef(0);
+  const gone = useRef(false); // the screen has unmounted
   const phaseRef = useRef<Phase>(phase);
   // the ref is read inside async handlers, so it changes together with the state
   const setPhase = (p: Phase) => {
@@ -55,7 +57,7 @@ export function CallScreen({
   const remoteEl = useRef<HTMLVideoElement>(null);
 
   const send = (type: Signal, data?: unknown, extra: Record<string, unknown> = {}) =>
-    fetch(`/api/chat/${convoId}/call`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ type, data, video, ...extra }) }).catch(() => null);
+    fetch(`/api/chat/${convoId}/call`, { method: "POST", keepalive: true, headers: { "content-type": "application/json" }, body: JSON.stringify({ type, data, video, ...extra }) }).catch(() => null);
 
   function cleanup() {
     local.current?.getTracks().forEach((t) => t.stop());
@@ -66,9 +68,8 @@ export function CallScreen({
 
   function finish(msg: string, notify = true) {
     if (phaseRef.current === "ended") return;
-    const wasLive = phaseRef.current === "live";
-    const length = liveAt.current ? (Date.now() - liveAt.current) / 1000 : 0;
-    if (notify) send("end", null, start.dir === "out" && wasLive ? { secs: length } : {});
+    // the server times the call from accept to end, so "end" carries no length
+    if (notify) send("end");
     cleanup();
     setPhase("ended");
     setNote(msg);
@@ -79,6 +80,11 @@ export function CallScreen({
   async function media(withVideo: boolean): Promise<MediaStream | null> {
     try {
       const s = await navigator.mediaDevices.getUserMedia({ audio: true, video: withVideo ? { facingMode: "user", width: { ideal: 720 } } : false });
+      // the call ended (or the screen closed) while the permission prompt was open: let go of the camera
+      if (phaseRef.current === "ended" || gone.current) {
+        s.getTracks().forEach((t) => t.stop());
+        return null;
+      }
       local.current = s;
       if (localEl.current) localEl.current.srcObject = s;
       return s;
@@ -101,6 +107,8 @@ export function CallScreen({
         setPhase("live");
         haptic("success");
       }
+      // "disconnected" can recover on its own; if it hasn't after a few seconds, the call is over
+      if (p.connectionState === "disconnected") setTimeout(() => pc.current === p && p.connectionState !== "connected" && finish("The connection dropped. Try calling again."), DROP_AFTER_MS);
       if (p.connectionState === "failed") finish("The connection dropped. Try calling again.");
     };
     pc.current = p;
@@ -122,6 +130,14 @@ export function CallScreen({
     peer(s);
     send("accept", null, { video: withVideo });
   }
+
+  // incoming: stop ringing after a while, in case the caller's hang-up never arrived
+  useEffect(() => {
+    if (start.dir !== "in") return;
+    const t = setTimeout(() => phaseRef.current === "incoming" && finish("Missed call", false), RING_FOR_MS);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // outgoing: ring until answered, or give up after a while
   useEffect(() => {
@@ -186,11 +202,20 @@ export function CallScreen({
 
   // hang up if the page goes away mid-call
   useEffect(() => {
+    gone.current = false;
     const bye = () => phaseRef.current !== "ended" && send("end");
     window.addEventListener("pagehide", bye);
     return () => {
       window.removeEventListener("pagehide", bye);
-      cleanup();
+      // leaving the chat by in-app navigation hangs up too, so the other phone stops ringing.
+      // A tick later, so React's dev-mode remount (which runs this cleanup once) can cancel it.
+      gone.current = true;
+      setTimeout(() => {
+        if (!gone.current || phaseRef.current === "ended") return;
+        phaseRef.current = "ended";
+        send("end");
+        cleanup();
+      }, 0);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);

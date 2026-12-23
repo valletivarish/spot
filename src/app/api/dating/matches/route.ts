@@ -34,7 +34,8 @@ export async function GET() {
 
   const users = (await d
     .collection("users")
-    .find({ _id: { $in: [...otherIds, ...likerIds].map((o) => new ObjectId(o)) } })
+    // people who left Dating drop out of matches and likes
+    .find({ _id: { $in: [...otherIds, ...likerIds].map((o) => new ObjectId(o)) }, datingJoinedAt: { $exists: true } })
     .toArray()) as U[];
   const byId = new Map(users.map((u) => [String(u._id), u]));
 

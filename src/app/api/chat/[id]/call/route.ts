@@ -3,13 +3,17 @@ import { ObjectId } from "mongodb";
 import { getDb } from "@/lib/db";
 import { getCurrentUser } from "@/lib/session";
 import { convoKey, publish } from "@/lib/liveBus";
-import { convoFor } from "@/lib/chatAccess";
-import { callState, fmtCall, isSignal } from "@/lib/calls";
+import { convoFor, typedCounts } from "@/lib/chatAccess";
+import { callState, fmtCall, isSignal, MAX_CALL_SECS } from "@/lib/calls";
+
+// Hanging up always goes through, so nobody is left ringing; everything else needs calls unlocked.
+const ALWAYS = new Set(["end", "decline", "busy"]);
 
 /**
  * Pass one call signal to the other person in the chat (ring, accept, offer, ice...).
  * The server never sees audio or video: it only relays the handshake, and only once
- * both people have talked enough for calls to unlock.
+ * both people have talked enough for calls to unlock. It times the call itself
+ * (from accept to end), so a call log in the thread is always a call that happened.
  */
 export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const me = await getCurrentUser();
@@ -24,31 +28,39 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   if (raw.length > 20000) return NextResponse.json({ error: "too big" }, { status: 413 });
   const b = (() => {
     try {
-      return JSON.parse(raw) as { type?: unknown; data?: unknown; video?: unknown; secs?: unknown };
+      return JSON.parse(raw) as { type?: unknown; data?: unknown; video?: unknown };
     } catch {
       return {};
     }
   })();
   if (!isSignal(b.type)) return NextResponse.json({ error: "bad signal" }, { status: 400 });
+  const video = b.video !== false;
+  const _id = new ObjectId(id);
 
-  if (b.type === "ring") {
-    const [mine, theirs] = await Promise.all([
-      d.collection("messages").countDocuments({ convoId: id, fromId: myId }),
-      d.collection("messages").countDocuments({ convoId: id, fromId: otherId }),
-    ]);
+  if (!ALWAYS.has(b.type)) {
+    const { mine, theirs } = await typedCounts(d, id, myId, otherId);
     if (!callState(mine, theirs, Boolean(convo.closed)).unlocked) return NextResponse.json({ error: "Calls aren't unlocked in this chat yet" }, { status: 409 });
   }
 
-  // the caller logs a finished call in the thread, so both see it happened and how long
-  const secs = Number(b.secs);
-  if (b.type === "end" && Number.isFinite(secs) && secs > 0) {
-    const now = new Date();
-    const text = `${b.video === false ? "Voice" : "Video"} call · ${fmtCall(secs)}`;
-    await d.collection("messages").insertOne({ convoId: id, fromId: myId, text, call: { secs: Math.round(secs), video: b.video !== false }, createdAt: now });
-    await d.collection("convos").updateOne({ _id: new ObjectId(id) }, { $set: { lastMessageAt: now, lastText: text, lastFrom: myId } });
-    publish(convoKey(id));
+  // a new ring clears any call left over from a page that closed mid-call
+  if (b.type === "ring") await d.collection("convos").updateOne({ _id }, { $unset: { callLive: "" } });
+  // the person being called picks up: the call starts now
+  if (b.type === "accept") await d.collection("convos").updateOne({ _id }, { $set: { callLive: { startedAt: new Date(), video } } });
+
+  // whoever hangs up first logs the call once, with the time the server measured
+  if (b.type === "end") {
+    const live = await d.collection("convos").findOneAndUpdate({ _id, callLive: { $exists: true } }, { $unset: { callLive: "" } });
+    const started = live?.callLive as { startedAt?: Date; video?: boolean } | undefined;
+    if (started?.startedAt) {
+      const now = new Date();
+      const secs = Math.min(MAX_CALL_SECS, Math.max(1, Math.round((now.getTime() - new Date(started.startedAt).getTime()) / 1000)));
+      const text = `${started.video === false ? "Voice" : "Video"} call · ${fmtCall(secs)}`;
+      await d.collection("messages").insertOne({ convoId: id, fromId: myId, text, call: { secs, video: started.video !== false }, createdAt: now });
+      await d.collection("convos").updateOne({ _id }, { $set: { lastMessageAt: now, lastText: text, lastFrom: myId } });
+      publish(convoKey(id));
+    }
   }
 
-  publish(convoKey(id), { to: otherId, from: myId, type: b.type, data: b.data ?? null, video: b.video !== false });
+  publish(convoKey(id), { to: otherId, from: myId, type: b.type, data: b.data ?? null, video });
   return NextResponse.json({ ok: true });
 }

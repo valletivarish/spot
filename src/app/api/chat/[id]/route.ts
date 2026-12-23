@@ -6,6 +6,7 @@ import { portraitFor } from "@/lib/photos";
 import { hiddenFor } from "@/lib/dating";
 import { convoKey, publish } from "@/lib/liveBus";
 import { callState } from "@/lib/calls";
+import { convoFor, typedCounts } from "@/lib/chatAccess";
 
 export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
   const me = await getCurrentUser();
@@ -23,16 +24,15 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   if ((await hiddenFor(d, me)).has(otherId)) return NextResponse.json({ error: "blocked" }, { status: 403 });
   const other = await d.collection("users").findOne({ _id: new ObjectId(otherId) });
   const messages = await d.collection("messages").find({ convoId: id }).sort({ createdAt: 1 }).limit(300).toArray();
-  const [mine, theirs] = await Promise.all([
-    d.collection("messages").countDocuments({ convoId: id, fromId: myId }),
-    d.collection("messages").countDocuments({ convoId: id, fromId: otherId }),
-  ]);
+  const { mine, theirs } = await typedCounts(d, id, myId, otherId);
+  // a dating chat ends when either person leaves Dating: history stays readable, nothing new goes through
+  const closed = Boolean(convo.closed) || (convo.kind === "dating" && (!me.datingJoinedAt || !other?.datingJoinedAt));
 
   return NextResponse.json({
     meId: myId,
     kind: convo.kind,
-    closed: Boolean(convo.closed),
-    call: callState(mine, theirs, Boolean(convo.closed)),
+    closed,
+    call: callState(mine, theirs, closed),
     // the match's own opener, offered as a first line in a new dating chat
     opener: convo.kind === "dating" ? ((other?.openingQuestion as string | undefined) ?? "") : "",
     other: {
@@ -54,12 +54,9 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   if (!text || !String(text).trim()) return NextResponse.json({ error: "empty" }, { status: 400 });
 
   const d = await getDb();
-  const convo = await d.collection("convos").findOne({ _id: new ObjectId(id) });
-  if (!convo) return NextResponse.json({ error: "not found" }, { status: 404 });
-  const myId = String(me._id);
-  if (!(convo.members as string[]).includes(myId)) return NextResponse.json({ error: "forbidden" }, { status: 403 });
-  const otherId = (convo.members as string[]).find((m) => m !== myId)!;
-  if ((await hiddenFor(d, me)).has(otherId)) return NextResponse.json({ error: "blocked" }, { status: 403 });
+  const ctx = await convoFor(d, me, id);
+  if ("status" in ctx) return NextResponse.json({ error: "not allowed" }, { status: ctx.status });
+  const { convo, myId } = ctx;
   if (convo.closed) return NextResponse.json({ error: "closed" }, { status: 409 });
 
   const now = new Date();

@@ -135,7 +135,9 @@ export default function ChatThread() {
             moved = true;
             return { ...m, date: { ...m.date!, status: s } };
           });
-          if (!fresh.length && !moved && Boolean(d.closed) === Boolean(cur.closed)) return cur;
+          // the call lock can change from my own message too (the one that unlocks calls)
+          const sameCall = JSON.stringify(d.call) === JSON.stringify(cur.call);
+          if (!fresh.length && !moved && sameCall && Boolean(d.closed) === Boolean(cur.closed)) return cur;
           return { ...cur, closed: d.closed, call: d.call, messages: [...kept, ...fresh] };
         });
       } catch {}

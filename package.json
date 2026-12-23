@@ -9,6 +9,7 @@
     "lint": "eslint",
     "seed": "tsx scripts/seed.ts",
     "demo:refresh": "tsx scripts/refresh-demo-plans.ts",
+    "backfill:dating": "tsx scripts/backfill-dating.ts",
     "test": "vitest run",
     "test:e2e": "playwright test"
   },

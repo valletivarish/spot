@@ -12,8 +12,9 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   const { id } = await params;
   if (!ObjectId.isValid(id)) return NextResponse.json({ error: "bad id" }, { status: 400 });
   const d = await getDb();
-  const perk = (await livePerks(d, "", latLngOf((me as { location?: unknown }).location))).find((p) => p.id === id);
   const mine = await d.collection("redemptions").findOne({ offerId: new ObjectId(id), userId: new ObjectId(String(me._id)) });
+  // with a code in hand you still see the perk after it fills up or ends, so you can show the code
+  const [perk] = await livePerks(d, "", latLngOf((me as { location?: unknown }).location), { id, held: Boolean(mine) });
   if (!perk && !mine) return NextResponse.json({ error: "This perk has ended" }, { status: 404 });
   return NextResponse.json({ perk: perk ?? null, code: mine?.code ?? null, status: mine?.status ?? null });
 }
@@ -29,7 +30,7 @@ export async function POST(_req: Request, { params }: { params: Promise<{ id: st
   const offerId = new ObjectId(id);
   const existing = await d.collection("redemptions").findOne({ offerId, userId });
   if (existing) return NextResponse.json({ code: existing.code, status: existing.status });
-  const perk = (await livePerks(d, "", null)).find((p) => p.id === id);
+  const [perk] = await livePerks(d, "", null, { id });
   if (!perk) return NextResponse.json({ error: "This perk has ended" }, { status: 409 });
   // claim a slot only while under the cap, so two last-second claims can't both pass
   const offer = await d.collection("offers").findOneAndUpdate(
@@ -38,6 +39,14 @@ export async function POST(_req: Request, { params }: { params: Promise<{ id: st
   );
   if (!offer) return NextResponse.json({ error: "All the codes for this perk are taken" }, { status: 409 });
   const code = perkCode();
-  await d.collection("redemptions").insertOne({ offerId, businessId: offer.businessId, userId, code, status: "claimed", sourceChannel: "spot", claimedAt: new Date() });
+  try {
+    await d.collection("redemptions").insertOne({ offerId, businessId: offer.businessId, userId, code, status: "claimed", sourceChannel: "spot", claimedAt: new Date() });
+  } catch (e) {
+    // a double tap: the other request already got this person a code (one per person per perk)
+    if ((e as { code?: number }).code !== 11000) throw e;
+    await d.collection("offers").updateOne({ _id: offerId }, { $inc: { claimedCount: -1 } });
+    const won = await d.collection("redemptions").findOne({ offerId, userId });
+    return NextResponse.json({ code: won?.code ?? null, status: won?.status ?? "claimed" });
+  }
   return NextResponse.json({ code, status: "claimed" });
 }
