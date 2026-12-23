@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { endStaleSession } from "@/lib/staleSession";
 import { useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { motion } from "framer-motion";
@@ -43,8 +44,15 @@ export default function MeetLayout({ children }: { children: React.ReactNode }) 
 
   useEffect(() => {
     fetch("/api/me/profile")
-      .then((r) => r.json())
+      .then((r) => {
+        if (r.status === 401) {
+          endStaleSession();
+          return null;
+        }
+        return r.json();
+      })
       .then((d) => {
+        if (!d) return;
         if (d?.photo) setPhoto(d.photo);
         setDatingOff(d?.datingStatus !== "on");
       })

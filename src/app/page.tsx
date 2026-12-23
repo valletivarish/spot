@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import { endStaleSession } from "@/lib/staleSession";
 import { useRouter } from "next/navigation";
 import { motion, useReducedMotion, type Variants } from "framer-motion";
 import { Heart, Users, ArrowUpRight } from "lucide-react";
@@ -48,7 +49,7 @@ export default function Entry() {
     fetch("/api/me/profile")
       .then((r) => {
         if (!r.ok) {
-          router.replace("/welcome");
+          endStaleSession();
           return null;
         }
         return r.json();
