@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { datingStatus } from "@/lib/datingAccess";
 import { ObjectId } from "mongodb";
 import { getDb } from "@/lib/db";
 import { getCurrentUser } from "@/lib/session";
@@ -9,6 +10,7 @@ import { cleanDetails, cleanFilters } from "@/lib/datingProfile";
 export async function GET() {
   const me = await getCurrentUser();
   if (!me?._id) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  if (datingStatus(me) === "new") return NextResponse.json({ error: "Join Dating first" }, { status: 403 });
   return NextResponse.json({
     prompts: me.datingPrompts ?? [],
     openingQuestion: me.openingQuestion ?? "",
@@ -22,6 +24,7 @@ export async function GET() {
 export async function PATCH(req: Request) {
   const me = await getCurrentUser();
   if (!me?._id) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  if (datingStatus(me) === "new") return NextResponse.json({ error: "Join Dating first" }, { status: 403 });
   const body = await req.json().catch(() => ({}));
   const set: Record<string, unknown> = {};
   if ("prompts" in body) set.datingPrompts = cleanPrompts(body.prompts);

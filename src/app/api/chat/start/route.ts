@@ -13,7 +13,9 @@ export async function POST(req: Request) {
   if (!targetId || (kind !== "dating" && kind !== "friends")) {
     return NextResponse.json({ error: "bad request" }, { status: 400 });
   }
+  if (!ObjectId.isValid(String(targetId)) || String(targetId) === String(me._id)) return NextResponse.json({ error: "bad request" }, { status: 400 });
   const d = await getDb();
+  if (!(await d.collection("users").findOne({ _id: new ObjectId(String(targetId)) }, { projection: { _id: 1 } }))) return NextResponse.json({ error: "not found" }, { status: 404 });
   if ((await hiddenFor(d, me)).has(String(targetId))) return NextResponse.json({ error: "blocked" }, { status: 403 });
   // a dating chat is only for a match, and only while both of you are in Dating
   if (kind === "dating") {

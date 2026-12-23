@@ -4,7 +4,8 @@ import { getDb } from "@/lib/db";
 import { getCurrentUser } from "@/lib/session";
 import { businessPhotoFor } from "@/lib/covers";
 import { convoKey, publish } from "@/lib/liveBus";
-import { areaFor, hiddenFor, isJunkName } from "@/lib/dating";
+import { areaFor, isJunkName } from "@/lib/dating";
+import { convoFor } from "@/lib/chatAccess";
 
 // Plan a date inside a dating chat: an invite is a chat message carrying a `date`
 // (place + time + status). The other person accepts or can't make it; a new invite
@@ -18,13 +19,11 @@ async function load(id: string) {
   if (!me?._id) return { err: NextResponse.json({ error: "unauthorized" }, { status: 401 }) };
   if (!ObjectId.isValid(id)) return { err: NextResponse.json({ error: "bad id" }, { status: 400 }) };
   const db = await getDb();
-  const convo = await db.collection("convos").findOne({ _id: new ObjectId(id) });
-  const myId = String(me._id);
-  if (!convo) return { err: NextResponse.json({ error: "not found" }, { status: 404 }) };
-  if (!(convo.members as string[]).includes(myId)) return { err: NextResponse.json({ error: "forbidden" }, { status: 403 }) };
+  // same gate as the chat itself: a member, nobody blocked, and both still in Dating
+  const r = await convoFor(db, me, id);
+  if (!("convo" in r) || !r.convo) return { err: NextResponse.json({ error: r.status === 404 ? "not found" : "forbidden" }, { status: r.status ?? 403 }) };
+  const { convo, myId } = r;
   if (convo.kind !== "dating") return { err: NextResponse.json({ error: "dating only" }, { status: 400 }) };
-  const hidden = await hiddenFor(db, me);
-  if ((convo.members as string[]).some((m) => m !== myId && hidden.has(m))) return { err: NextResponse.json({ error: "blocked" }, { status: 403 }) };
   return { me, myId, db, convo };
 }
 

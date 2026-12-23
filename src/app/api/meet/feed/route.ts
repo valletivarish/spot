@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { hiddenFor } from "@/lib/dating";
 import { ObjectId, type Document } from "mongodb";
 import { getDb } from "@/lib/db";
 import { getCurrentUser } from "@/lib/session";
@@ -36,7 +37,10 @@ export async function GET(req: Request) {
   const cursor = decode(new URL(req.url).searchParams.get("cursor"));
   const city = me.city ?? "";
 
-  const match: Document = { city, createdAt: { $gte: new Date(Date.now() - 30 * 864e5) } };
+  // people I blocked, or who blocked me, are out of my feed and stories
+  const hidden = [...(await hiddenFor(d, me))];
+  const notHidden = { $nin: [...hidden, ...hidden.filter((x) => ObjectId.isValid(x)).map((x) => new ObjectId(x))] };
+  const match: Document = { city, authorId: notHidden, createdAt: { $gte: new Date(Date.now() - 30 * 864e5) } };
   if (cursor) match.$or = [{ createdAt: { $lt: cursor.at } }, { createdAt: cursor.at, _id: { $lt: cursor.id } }];
 
   const posts = await d
@@ -66,7 +70,7 @@ export async function GET(req: Request) {
     : await d
         .collection("posts")
         .aggregate([
-          { $match: { city, createdAt: { $gte: new Date(Date.now() - STORY_HOURS * 3600e3) } } },
+          { $match: { city, authorId: notHidden, createdAt: { $gte: new Date(Date.now() - STORY_HOURS * 3600e3) } } },
           { $sort: { createdAt: -1 } },
           {
             $group: {

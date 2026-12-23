@@ -9,7 +9,7 @@ export async function GET() {
   const me = await getCurrentUser();
   if (!me?._id) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   const d = await getDb();
-  const docs = await d.collection("recaps").find({}).sort({ createdAt: -1 }).limit(12).toArray();
+  const docs = await d.collection("recaps").find(me.city ? { city: me.city } : {}).sort({ createdAt: -1 }).limit(12).toArray();
   const authorIds = [...new Set(docs.map((r) => String(r.authorId)))];
   const users = await d.collection("users").find({ _id: { $in: authorIds.map((a) => new ObjectId(a)) } }).toArray();
   const byId = new Map(users.map((u) => [String(u._id), u]));

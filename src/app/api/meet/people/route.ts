@@ -23,7 +23,7 @@ export async function GET() {
 
   const myId = String(me._id);
   const [docs, myPlans] = await Promise.all([
-    d.collection("users").find(me.city ? { city: me.city } : {}).limit(80).toArray(),
+    d.collection("users").find({ ...(me.city ? { city: me.city } : {}), name: { $nin: ["", null] } }).limit(80).toArray(),
     d
       .collection("activities")
       .find({ startAt: { $gte: new Date() }, rsvps: { $elemMatch: { userId: myId, status: "in" } } }, { projection: { title: 1, rsvps: 1 } })

@@ -43,9 +43,15 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   }
 
   // a new ring clears any call left over from a page that closed mid-call
-  if (b.type === "ring") await d.collection("convos").updateOne({ _id }, { $unset: { callLive: "" } });
-  // the person being called picks up: the call starts now
-  if (b.type === "accept") await d.collection("convos").updateOne({ _id }, { $set: { callLive: { startedAt: new Date(), video } } });
+  if (b.type === "ring") await d.collection("convos").updateOne({ _id }, { $unset: { callLive: "" }, $set: { callRing: { from: myId, at: new Date() } } });
+  // the person being called picks up: the call starts now, but only if the other person rang in the last minute
+  if (b.type === "accept") {
+    const r = await d.collection("convos").updateOne(
+      { _id, "callRing.from": otherId, "callRing.at": { $gte: new Date(Date.now() - 60_000) } },
+      { $set: { callLive: { startedAt: new Date(), video } }, $unset: { callRing: "" } },
+    );
+    if (!r.modifiedCount) return NextResponse.json({ error: "No call to answer" }, { status: 409 });
+  }
 
   // whoever hangs up first logs the call once, with the time the server measured
   if (b.type === "end") {
