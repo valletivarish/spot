@@ -125,6 +125,8 @@ export async function POST(req: Request) {
   const now = new Date();
   const doc = {
     name: draft.name,
+    // unique in the database, and names repeat across cities
+    slug: `${draft.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "group"}-${new ObjectId().toHexString().slice(-8)}`,
     category: draft.category,
     neighborhood: draft.neighborhood,
     city: me.city,
