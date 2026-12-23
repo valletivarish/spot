@@ -1,3 +1,4 @@
+import { plansFor, viewerOf } from "@/lib/audience";
 import { NextResponse } from "next/server";
 import { ObjectId } from "mongodb";
 import { getDb } from "@/lib/db";
@@ -37,6 +38,7 @@ export async function GET(req: Request) {
         ...city,
         startAt: { $gte: new Date(Date.now() - 3600 * 1000) },
         tableId: { $exists: false }, // Saturday Tables are only for the people seated
+        $and: [plansFor(await viewerOf(d, me))],
         $or: [{ title: rx }, { venueName: rx }, { neighborhood: rx }, { category: { $in: cats } }],
       })
       .sort({ startAt: 1 })

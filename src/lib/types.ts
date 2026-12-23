@@ -66,6 +66,7 @@ export interface User {
   dob?: string; // YYYY-MM-DD, set once
   privacy?: "public" | "private"; // public shows the date of birth; private shows only age and approves followers
   workKind?: string;
+  feed?: { from?: string; fields?: string[] }; // what they want Home to show
   fields?: string[];
   passedIds?: Id[]; // people passed in dating discover (kept out of the stack)
   blockedIds?: Id[]; // people this user blocked (hidden everywhere, both directions)

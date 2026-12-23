@@ -9,6 +9,8 @@ import { VenueInput } from "@/components/VenueInput";
 import { WhenChip } from "@/components/ui";
 import { coverFor } from "@/lib/covers";
 import { haptic } from "@/lib/haptics";
+import { AudiencePicker } from "@/components/AudiencePicker";
+import { ANYONE, type Audience } from "@/lib/audienceText";
 
 const SKILLS = ["all-levels", "beginner", "intermediate", "advanced"];
 const cats = (DEFAULT_CATEGORIES as { id: string; label: string }[]) ?? [];
@@ -51,6 +53,7 @@ function CreatePlan() {
   const [capacity, setCapacity] = useState(8);
   const [skillLevel, setSkill] = useState("all-levels");
   const [womenOnly, setWomen] = useState(false);
+  const [audience, setAudience] = useState<Audience>(ANYONE);
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
   const [err, setErr] = useState("");
@@ -89,6 +92,7 @@ function CreatePlan() {
           capacity,
           skillLevel,
           womenOnly,
+          audience,
           lat: coords?.lat,
           lng: coords?.lng,
         }),
@@ -330,6 +334,7 @@ function CreatePlan() {
             </span>
           </button>
         </div>
+        <AudiencePicker value={audience} onChange={setAudience} />
       </div>
 
       <AnimatePresence>

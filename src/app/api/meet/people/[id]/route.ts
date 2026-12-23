@@ -1,3 +1,5 @@
+import { postsFor, viewerOf } from "@/lib/audience";
+import { audienceLabel } from "@/lib/audienceText";
 import { NextResponse } from "next/server";
 import { ObjectId } from "mongodb";
 import { getDb } from "@/lib/db";
@@ -30,7 +32,16 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
     follows(d).countDocuments({ to: id, status: "accepted" }),
     follows(d).countDocuments({ from: id, status: "accepted" }),
   ]);
+  const posts = await d
+    .collection("posts")
+    .find({ $and: [{ authorId: id, storyOnly: { $ne: true } }, postsFor(await viewerOf(d, me))] }, { projection: { text: 1, photo: 1, audience: 1, hasImage: { $gt: [{ $strLenCP: { $ifNull: ["$image", ""] } }, 0] } } })
+    .sort({ createdAt: -1 })
+    .limit(12)
+    .toArray();
   return NextResponse.json({
+    posts: posts.filter((p) => p.text || p.photo || p.hasImage).map((p) => ({ id: String(p._id), text: p.text ?? "", image: p.hasImage ? `/api/meet/posts/${p._id}/image` : (p.photo ?? null), audience: audienceLabel(p.audience) })),
+    // private, and you're not a friend or an approved follower
+    locked: !self && u.privacy === "private" && !ties.friends.has(id) && !ties.following.has(id),
     id,
     self,
     name: u.name,

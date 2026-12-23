@@ -1,3 +1,4 @@
+import { OPEN_TO_ALL } from "@/lib/audience";
 import { NextResponse } from "next/server";
 import { ObjectId } from "mongodb";
 import { getDb } from "@/lib/db";
@@ -119,9 +120,10 @@ export async function GET() {
     .slice(0, 40);
 
   // Their own recent posts: photos lead the collage, the newest post is their vibe right now.
+  const shut = new Set(rawDocs.filter((u) => u.privacy === "private").map((u) => String(u._id)));
   const recent = await d
     .collection("posts")
-    .find({ authorId: { $in: cards.map((c) => c.id) }, createdAt: { $gte: new Date(Date.now() - 30 * 864e5) } }, { projection: { image: 0 } })
+    .find({ ...OPEN_TO_ALL, authorId: { $in: cards.filter((c) => !shut.has(c.id)).map((c) => c.id) }, createdAt: { $gte: new Date(Date.now() - 30 * 864e5) } }, { projection: { image: 0 } })
     .sort({ createdAt: -1 })
     .limit(400)
     .toArray();

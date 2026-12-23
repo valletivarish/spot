@@ -16,6 +16,7 @@ import { AdCarousel } from "@/components/AdCarousel";
 import { PlanPerk } from "@/components/PlanPerk";
 import { FirstWeek } from "@/components/FirstWeek";
 import { QuickMeetup } from "@/components/QuickMeetup";
+import { FeedChoice, type FeedPref } from "@/components/feed/FeedChoice";
 import { CityLaunch } from "@/components/CityLaunch";
 import { TableCard } from "@/components/TableCard";
 import { Skeleton } from "@/components/Skeleton";
@@ -52,7 +53,8 @@ export default function Home() {
   const [myId, setMyId] = useState("");
   const [next, setNext] = useState<string | null>(null);
   const [stories, setStories] = useState<Story[]>([]);
-  const [me, setMe] = useState<{ photo: string; name: string; city: string } | null>(null);
+  const [me, setMe] = useState<{ photo: string; name: string; city: string; isPrivate?: boolean } | null>(null);
+  const [pref, setPref] = useState<FeedPref>({ from: "everyone", fields: [] });
   const [composing, setComposing] = useState(false);
   const [commentsFor, setCommentsFor] = useState<Post | null>(null);
   const loadingMore = useRef(false);
@@ -62,15 +64,19 @@ export default function Home() {
 
 
   useEffect(() => {
-    fetch("/api/me/profile").then((r) => r.json()).then((d) => d?.photo && setMe({ photo: d.photo, name: d.name ?? "", city: d.city ?? "" })).catch(() => {});
+    fetch("/api/me/profile").then((r) => r.json()).then((d) => d?.photo && setMe({ photo: d.photo, name: d.name ?? "", city: d.city ?? "", isPrivate: d.privacy === "private" })).catch(() => {});
     fetch("/api/meet/plans").then((r) => r.json()).then((d) => setPlans(d.plans ?? [])).catch(() => setPlans([]));
     fetch("/api/ads/feed").then((r) => r.json()).then((d) => setAds(d.ads ?? [])).catch(() => setAds([]));
   }, []);
 
-  const loadFeed = useCallback(() => {
-    fetch("/api/meet/feed")
+  const latest = useRef(0); // quick taps on the feed choice: only the last answer counts
+  const loadFeed = useCallback((want?: FeedPref) => {
+    const n = ++latest.current;
+    fetch(`/api/meet/feed${want ? `?from=${want.from}&fields=${want.fields.join(",")}` : ""}`)
       .then((r) => (r.ok ? r.json() : Promise.reject(r.status)))
       .then((d) => {
+        if (n !== latest.current) return;
+        if (d.pref) setPref(d.pref);
         setFeed(d.feed ?? []);
         setNext(d.next ?? null);
         setStories(d.stories ?? []);
@@ -240,7 +246,7 @@ export default function Home() {
         <LocationPill />
       </div>
 
-      {/* Stories: people nearby who posted today */}
+      {/* Stories: friends, and people you follow who follow you back */}
       <div className="mt-3">
         <StoriesRow stories={stories} me={me} onCompose={() => setComposing(true)} />
       </div>
@@ -270,8 +276,13 @@ export default function Home() {
       {/* a city that's just starting says so, and hands you the first plan and an invite */}
       <CityLaunch />
 
+      {/* You decide what the feed is */}
+      <div className="mt-7">
+        <FeedChoice value={pref} onChange={(p) => { setPref(p); setFeed(null); setNext(null); loadFeed(p); }} />
+      </div>
+
       {/* The feed, with plans, rooms and one sponsored block placed between posts */}
-      <div className="mt-6 space-y-8 pb-4">
+      <div className="mt-5 space-y-8 pb-4">
         {feed === null ? (
           <div className="space-y-6 px-4" role="status" aria-label="Loading posts">
             <CardSkeleton media />
@@ -283,15 +294,15 @@ export default function Home() {
               <div role="alert" className="rise mx-4 rounded-3xl bg-surface px-6 py-8 text-center" style={{ boxShadow: "var(--shadow-card)" }}>
                 <p className="font-display text-lg font-semibold text-ink">Couldn&apos;t load the feed</p>
                 <p className="mt-1 text-[13px] text-ink-soft">Check your connection and try again.</p>
-                <button onClick={loadFeed} className="press mt-4 inline-flex h-11 items-center rounded-full bg-mint px-5 text-[14px] font-semibold text-white">
+                <button onClick={() => loadFeed()} className="press mt-4 inline-flex h-11 items-center rounded-full bg-mint px-5 text-[14px] font-semibold text-white">
                   Try again
                 </button>
               </div>
             )}
             {feed.length === 0 && !feedFailed && (
               <div className="rise mx-4 rounded-3xl border border-dashed border-line-strong bg-surface px-6 py-10 text-center">
-                <p className="font-display text-lg font-semibold text-ink">Nobody has shared their day yet</p>
-                <p className="mt-1 text-[13px] text-ink-soft">Post your morning chai, your run, your dinner. People nearby will see it.</p>
+                <p className="font-display text-lg font-semibold text-ink">{pref.fields.length ? "Nothing from those fields yet" : pref.from === "everyone" ? "Nobody has shared their day yet" : pref.from === "friends" ? "Nothing from friends yet" : "Nothing from people you follow yet"}</p>
+                <p className="mt-1 text-[13px] text-ink-soft">{pref.from === "everyone" && !pref.fields.length ? "Post your morning chai, your run, your dinner. People nearby will see it." : "Switch to Nearby to see everyone, or find more people to follow."}</p>
               </div>
             )}
             {feed.map((p, i) => (

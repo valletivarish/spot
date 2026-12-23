@@ -52,7 +52,7 @@ export function PostCard({ post: p, onLike, onComments, onVote }: {
           <img src={p.author.photo} alt="" className="size-9 rounded-full object-cover" />
           <span className="min-w-0 leading-tight">
             <span className="block truncate text-[14px] font-semibold text-ink">{p.author.name}</span>
-            <span className="block truncate text-[12px] text-ink-faint">{[p.neighborhood, p.ago].filter(Boolean).join(" · ")}</span>
+            <span className="block truncate text-[12px] text-ink-faint">{[p.neighborhood, p.ago, p.audience].filter(Boolean).join(" · ")}</span>
           </span>
         </Link>
         {moment && <span className="shrink-0 rounded-full bg-mint-soft px-2.5 py-1 text-[11.5px] font-semibold text-mint-deep">{moment}</span>}

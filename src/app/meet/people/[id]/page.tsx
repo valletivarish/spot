@@ -15,6 +15,7 @@ import { Oops, useOops } from "../../plans/oops";
 
 type P = {
   id: string; self: boolean; name: string; photo: string; place: string; bio: string; age: number | null; dob: string | null; private: boolean; work: string[]; interests: string[];
+  posts: { id: string; text: string; image: string | null; audience: string | null }[]; locked: boolean;
   counts: { friends: number; followers: number; following: number }; mutual: number; friend: FriendStatus; follow: FollowStatus; followsYou: boolean;
 };
 
@@ -114,6 +115,24 @@ export default function PersonPage({ params }: { params: Promise<{ id: string }>
           ))}
         </section>
       )}
+
+      <section className="mt-6">
+        <h2 className="px-1 font-display text-[21px] font-semibold text-ink">Posts</h2>
+        {p.locked ? (
+          <p className="mt-3 rounded-[28px] border border-line bg-surface px-6 py-8 text-center text-[14.5px] text-ink-soft"><Lock size={18} className="mx-auto mb-2 text-ink" />{first}&apos;s posts are for friends and followers. Ask to follow to see them.</p>
+        ) : p.posts.length === 0 ? (
+          <p className="mt-2 px-1 text-[14px] text-ink-soft">Nothing here for you yet.</p>
+        ) : (
+          <ul className="mt-3 grid grid-cols-2 gap-2">
+            {p.posts.map((x) => (
+              <li key={x.id} className="relative aspect-square overflow-hidden rounded-2xl bg-surface" style={{ boxShadow: "var(--shadow-card)" }}>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                {x.image ? <img src={x.image} alt={x.text} loading="lazy" className="size-full object-cover" /> : <p className="line-clamp-6 p-3.5 font-display text-[16px] leading-snug text-ink">{x.text}</p>}
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
     </div>
   );
 }

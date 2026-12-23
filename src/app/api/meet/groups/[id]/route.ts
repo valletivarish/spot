@@ -1,3 +1,4 @@
+import { plansFor, viewerOf } from "@/lib/audience";
 import { NextResponse } from "next/server";
 import { ObjectId } from "mongodb";
 import { getDb } from "@/lib/db";
@@ -48,7 +49,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   const horizon = new Date(now + 28 * 24 * 3600 * 1000);
   const acts = await d
     .collection("activities")
-    .find({ groupId: g._id, startAt: { $gte: new Date(now - 2 * 3600 * 1000), $lte: horizon } })
+    .find({ ...plansFor(await viewerOf(d, me)), groupId: g._id, startAt: { $gte: new Date(now - 2 * 3600 * 1000), $lte: horizon } })
     .sort({ startAt: 1 })
     .limit(8)
     .toArray();

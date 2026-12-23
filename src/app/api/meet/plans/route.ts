@@ -1,3 +1,4 @@
+import { cleanAudience, plansFor, viewerOf } from "@/lib/audience";
 import { NextResponse } from "next/server";
 import { ObjectId } from "mongodb";
 import { getDb } from "@/lib/db";
@@ -37,10 +38,11 @@ export async function GET(req: Request) {
     : me.city
       ? { ...live, city: me.city }
       : live;
+  const v = await viewerOf(d, me);
   const [cityActs, myActs, weekCount] = await Promise.all([
-    d.collection("activities").find({ ...inCity, tableId: { $exists: false } }).sort({ startAt: 1 }).limit(40).toArray(),
+    d.collection("activities").find({ $and: [inCity, plansFor(v), { tableId: { $exists: false } }] }).sort({ startAt: 1 }).limit(40).toArray(),
     d.collection("activities").find({ ...live, rsvps: { $elemMatch: { userId: meId, status: "in" } } }).toArray(),
-    d.collection("activities").countDocuments({ ...inCity, tableId: { $exists: false }, startAt: { $gte: new Date(now), $lt: new Date(now + 7 * 864e5) } }),
+    d.collection("activities").countDocuments({ $and: [inCity, plansFor(v)], tableId: { $exists: false }, startAt: { $gte: new Date(now), $lt: new Date(now + 7 * 864e5) } }),
   ]);
   const seen = new Set(cityActs.map((a) => String(a._id)));
   const near = new Set(seen);
@@ -156,6 +158,7 @@ export async function POST(req: Request) {
     skillLevel: b.skillLevel ?? "all-levels",
     womenOnly: Boolean(b.womenOnly),
     access: "public",
+    audience: cleanAudience(b.audience),
     recurrence: "once",
     rsvps: [{ userId: myId, status: "in", at: new Date() }],
     status: "active",

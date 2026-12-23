@@ -15,6 +15,7 @@ export type Post = {
   likers: string[];
   commentCount: number;
   ago: string;
+  audience?: string | null;
 };
 export type StoryPost = { id: string; text: string; moment: string | null; image: string | null; ago: string };
 export type Story = Person & { mine: boolean; posts: StoryPost[] };

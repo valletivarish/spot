@@ -5,13 +5,17 @@ import { motion } from "framer-motion";
 import { ImagePlus, X } from "lucide-react";
 import { fileToResizedDataUrl } from "@/lib/img";
 import { haptic } from "@/lib/haptics";
+import { AudiencePicker } from "@/components/AudiencePicker";
+import { ANYONE, type Audience } from "@/lib/audienceText";
 import { MOMENTS, type MomentId } from "@/lib/moments";
 
 /** "Share your day": pick the part of your day, add a photo and a line, post to people nearby. */
-export function Composer({ me, onClose, onPosted }: { me: { photo: string; name: string } | null; onClose: () => void; onPosted: () => void }) {
+export function Composer({ me, onClose, onPosted }: { me: { photo: string; name: string; isPrivate?: boolean } | null; onClose: () => void; onPosted: () => void }) {
   const [moment, setMoment] = useState<MomentId | null>(null);
   const [text, setText] = useState("");
   const [image, setImage] = useState("");
+  const [story, setStory] = useState(false);
+  const [audience, setAudience] = useState<Audience>(me?.isPrivate ? { ...ANYONE, who: "followers" } : ANYONE);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const file = useRef<HTMLInputElement>(null);
@@ -35,7 +39,7 @@ export function Composer({ me, onClose, onPosted }: { me: { photo: string; name:
     const r = await fetch("/api/meet/feed", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ text: text.trim(), image, moment }),
+      body: JSON.stringify({ text: text.trim(), image, moment, ...(story ? { storyOnly: true } : { audience }) }),
     }).catch(() => null);
     const d = await r?.json().catch(() => null);
     setBusy(false);
@@ -118,6 +122,15 @@ export function Composer({ me, onClose, onPosted }: { me: { photo: string; name:
         )}
         <input ref={file} type="file" accept="image/*" className="hidden" onChange={pick} />
 
+        <div role="radiogroup" aria-label="Post or story" className="mt-4 flex rounded-full bg-surface-2 p-1">
+          {([[false, "Post"], [true, "Story, 24 hours"]] as const).map(([v, l]) => (
+            <button key={l} type="button" role="radio" aria-checked={story === v} onClick={() => { haptic("tick"); setStory(v); }} className={`press flex-1 rounded-full py-2 text-[13.5px] font-semibold ${story === v ? "bg-surface text-ink shadow-sm" : "text-ink-soft"}`}>{l}</button>
+          ))}
+        </div>
+        <div className="mt-3">
+          {story ? <p className="px-1 text-[13px] leading-snug text-ink-soft">Only your friends, and people you follow who follow you back, can see it. It goes after a day.</p> : <AudiencePicker value={audience} onChange={setAudience} isPrivate={me?.isPrivate} />}
+        </div>
+
         {err && <p className="mt-3 text-[13px] text-rose">{err}</p>}
         <button
           onClick={post}
@@ -125,7 +138,7 @@ export function Composer({ me, onClose, onPosted }: { me: { photo: string; name:
           className="press mt-4 h-12 w-full rounded-full bg-mint text-[15px] font-semibold text-white transition-opacity disabled:opacity-40"
           style={{ boxShadow: can ? "var(--shadow-mint)" : undefined }}
         >
-          {busy ? "Posting" : "Post"}
+          {busy ? "Posting" : story ? "Share story" : "Post"}
         </button>
       </motion.div>
     </>
