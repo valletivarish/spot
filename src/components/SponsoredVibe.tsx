@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { FeedAd } from "./SponsoredCard";
+import { AdMenu, adLabel, openAd } from "./AdMeta";
 import { Skeleton } from "./Skeleton";
 
 // Native sponsored row among the rooms: same surface and radius as content, quiet label, no live cues.
@@ -12,11 +13,11 @@ export function SponsoredVibe() {
   const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
-    fetch("/api/ads/feed")
+    fetch("/api/ads/feed?limit=3")
       .then((r) => r.json())
       .then((d) => {
         const l: FeedAd[] = d.ads ?? [];
-        if (l.length) setAd(l[Math.floor(Math.random() * l.length)]);
+        if (l.length) setAd(l[0]);
       })
       .catch(() => {})
       .finally(() => setLoaded(true));
@@ -26,18 +27,10 @@ export function SponsoredVibe() {
   if (!loaded) return <Skeleton className="h-[96px] w-full rounded-3xl" />;
   if (!ad) return null;
 
-  async function go() {
-    let href = ad!.ctaHref || "/";
-    try {
-      const r = await fetch(`/api/ads/${ad!.id}/click`, { method: "POST" });
-      const d = await r.json();
-      href = d.ctaHref || href;
-    } catch {}
-    if (/^https?:\/\//.test(href)) window.open(href, "_blank");
-    else router.push(href);
-  }
+  const go = () => openAd(ad, router.push);
 
   return (
+    <div className="relative">
     <button onClick={go} className="press flex w-full items-center gap-3 rounded-3xl bg-surface p-3 text-left" style={{ boxShadow: "var(--shadow-card)" }}>
       {ad.cover ? (
         // eslint-disable-next-line @next/next/no-img-element
@@ -46,10 +39,12 @@ export function SponsoredVibe() {
         <span className="size-[72px] shrink-0 rounded-2xl bg-surface-2" />
       )}
       <div className="min-w-0 flex-1">
-        <p className="truncate text-[12px] text-ink-faint">Sponsored · {ad.business.name}</p>
+        <p className="truncate pr-8 text-[12px] text-ink-faint">{adLabel(ad)}</p>
         <h3 className="mt-0.5 line-clamp-2 font-display text-[16px] font-semibold leading-snug text-ink">{ad.headline}</h3>
-        <p className="mt-1 text-[13px] font-semibold text-mint-deep">{ad.ctaLabel}</p>
+        <p className="mt-1 truncate text-[13px]"><span className="font-semibold text-ink-soft">{ad.business.name}</span> · <span className="font-semibold text-mint-deep">{ad.ctaLabel}</span></p>
       </div>
     </button>
+    <AdMenu ad={ad} className="absolute right-2.5 top-2.5" onHide={() => setAd(null)} />
+    </div>
   );
 }

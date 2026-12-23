@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { ContextAd } from "@/components/ContextAd";
 import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
@@ -318,6 +319,8 @@ export default function GroupDetail() {
                     </div>
                   </div>
                 )}
+                {/* one ad that fits this group: a turf for box cricket, a bookshop for a book club */}
+                <ContextAd interest={g.categoryId} className="mt-5" />
               </div>
             )}
 

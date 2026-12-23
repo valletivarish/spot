@@ -15,6 +15,7 @@ import {
 } from "framer-motion";
 import { Heart, X, BadgeCheck, MapPin, RotateCcw, RefreshCw, Sparkles, ChevronUp, Star, SlidersHorizontal, MessageCircle } from "lucide-react";
 import type { FeedAd } from "@/components/SponsoredCard";
+import { adLabel } from "@/components/AdMeta";
 import { Skeleton } from "@/components/Skeleton";
 import { LikeBurst } from "@/components/LikeBurst";
 import { Reaction, type ReactionKind } from "@/components/Reaction";
@@ -230,7 +231,7 @@ function CardFace({ card, onCta, onInfo, bare }: { card: Card; onCta?: (ad: Feed
       <div className="absolute inset-0 overflow-hidden rounded-[32px] bg-surface-2" style={{ boxShadow: "var(--shadow-card)" }}>
         <img src={ad.cover} alt="" className="h-full w-full object-cover" draggable={false} />
         <div className="photo-scrim absolute inset-0" />
-        <span className="absolute left-4 top-4 rounded-full bg-white/15 px-3 py-1.5 text-[12px] font-semibold text-white backdrop-blur-md">Sponsored</span>
+        <span className="absolute left-4 top-4 max-w-[80%] truncate rounded-full bg-white/15 px-3 py-1.5 text-[12px] font-semibold text-white backdrop-blur-md">{adLabel(ad)}</span>
         <div className="absolute inset-x-0 bottom-0 p-5">
           <p className="text-[12px] font-semibold text-white/80">{ad.business.name}</p>
           <h2 className="mt-1 font-display text-[1.9rem] font-normal leading-tight text-white">{ad.headline}</h2>

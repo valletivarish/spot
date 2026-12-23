@@ -2,6 +2,10 @@ import { NextResponse } from "next/server";
 import { ObjectId } from "mongodb";
 import { getDb } from "@/lib/db";
 import { getCurrentUser } from "@/lib/session";
+import { targetProblem, type Reach } from "@/lib/adTargeting";
+import { DEFAULT_CATEGORIES } from "@/lib/config";
+
+const CATEGORY_IDS = (DEFAULT_CATEGORIES as { id: string }[]).map((c) => c.id);
 
 async function myBusiness() {
   const me = await getCurrentUser();
@@ -19,7 +23,7 @@ export async function GET() {
   const ads = await d.collection("ads").find({ businessId: String(biz._id) }).sort({ createdAt: -1 }).toArray();
   return NextResponse.json({
     hasBusiness: true,
-    business: { name: biz.name, walletBalanceCents: biz.walletBalanceCents ?? 0, city: biz.city ?? "", neighborhood: biz.neighborhood ?? "" },
+    business: { name: biz.name, walletBalanceCents: biz.walletBalanceCents ?? 0, city: biz.city ?? "", neighborhood: biz.neighborhood ?? "", hasLocation: !!biz.location },
     ads: ads.map((a) => ({
       id: String(a._id),
       headline: a.headline,
@@ -28,6 +32,7 @@ export async function GET() {
       budgetCents: a.budgetCents,
       spentCents: a.spentCents ?? 0,
       clicks: a.clicks ?? 0,
+      reach: a.reach ?? "everyone",
     })),
   });
 }
@@ -43,6 +48,9 @@ export async function POST(req: Request) {
   if (!Number.isFinite(budget) || budget < 10000 || budget > 10000000) return NextResponse.json({ error: "Budget must be Rs 100 to Rs 1,00,000" }, { status: 400 });
   const link = String(b.ctaHref ?? "").trim();
   if (link && !/^https:\/\/[^\s]+\.[^\s]+$/.test(link)) return NextResponse.json({ error: "Link must start with https://" }, { status: 400 });
+  const problem = targetProblem({ reach: b.reach, radiusKm: b.radiusKm, interests: b.interests, hasLocation: !!biz.location }, CATEGORY_IDS);
+  if (problem) return NextResponse.json({ error: problem }, { status: 400 });
+  const reach = b.reach as Reach;
   const d = await getDb();
   const doc = {
     businessId: String(biz._id),
@@ -51,8 +59,12 @@ export async function POST(req: Request) {
     ctaLabel: b.ctaLabel || "Learn more",
     ctaHref: link, // empty: the ad opens the business on Maps
     coverSeed: `${biz.name}-${Date.now()}`,
-    city: b.targetCity ? biz.city : "", // local = your city, else everywhere
-    neighborhood: b.targetCity ? biz.neighborhood : "",
+    // who sees it: people within radiusKm of the business, people into these interests (in its city), or everyone
+    reach,
+    location: reach === "nearby" ? biz.location : undefined,
+    radiusKm: reach === "nearby" ? Number(b.radiusKm) : undefined,
+    interests: reach === "interest" ? (b.interests as string[]) : [],
+    city: reach === "everyone" && !b.allIndia ? biz.city ?? "" : reach === "interest" ? biz.city ?? "" : "",
     placements: ["feed"],
     pricing: "cpc",
     rateCents: Math.round(rate),

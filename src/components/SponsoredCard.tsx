@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { BadgeCheck, ArrowUpRight } from "lucide-react";
+import { adLabel } from "./AdMeta";
 
 export type FeedAd = {
   id: string;
@@ -11,6 +12,9 @@ export type FeedAd = {
   ctaHref: string;
   cover: string;
   business: { name: string; verified: boolean };
+  /** why this person sees it: "Near you · 1.2 km", "Because you're into Box Cricket" */
+  reason?: string;
+  reach?: "nearby" | "interest" | "everyone";
 };
 
 export function SponsoredCard({ ad }: { ad: FeedAd }) {
@@ -30,7 +34,7 @@ export function SponsoredCard({ ad }: { ad: FeedAd }) {
   return (
     <article className="overflow-hidden rounded-3xl border border-line bg-surface">
       <div className="flex items-center justify-between px-4 pt-3">
-        <span className="text-[12px] text-ink-faint">Sponsored</span>
+        <span className="truncate text-[12px] text-ink-faint">{adLabel(ad)}</span>
         <span className="flex items-center gap-1 text-[12px] font-semibold text-ink">
           {ad.business.name}
           {ad.business.verified && <BadgeCheck size={13} className="text-mint-deep" fill="currentColor" />}

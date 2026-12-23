@@ -30,9 +30,9 @@ const TABS = [
 
 export default function MeetLayout({ children }: { children: React.ReactNode }) {
   const path = usePathname();
-  // the slim ad rides above the tab bar on the four main tabs only
-  // Home already carries a sponsored card in the feed, so the floating strip stays off there
-  const showStrip = path !== "/meet" && TABS.some((t) => !t.center && t.href === path);
+  // One ad per screen, never two: Home, Plans and Nearby carry theirs in the list,
+  // so the slim strip above the tab bar is only on Inbox (and can be closed for the visit).
+  const showStrip = path === "/meet/chats";
   const router = useRouter();
   const [photo, setPhoto] = useState("");
   // the Friends | Dating switch only exists for people who joined Dating
