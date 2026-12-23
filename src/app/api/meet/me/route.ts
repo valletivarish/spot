@@ -1,3 +1,5 @@
+import { datingAgeOf } from "@/lib/dating";
+import { MAX_FIELDS, cleanFields, isWorkKind } from "@/lib/work";
 import { NextResponse } from "next/server";
 import { areasIn as sharedAreasIn } from "@/lib/areas";
 import { ObjectId } from "mongodb";
@@ -50,6 +52,11 @@ export async function GET() {
     // for the edit sheet
     bio: me.bio ?? "",
     interestIds: me.interests ?? [],
+    workKind: me.workKind ?? "",
+    fields: me.fields ?? [],
+    dob: me.dob ?? null,
+    age: datingAgeOf(me),
+    privacy: me.privacy ?? null,
     areas: await areasIn(me.city),
     streak: me.streak ?? 0,
     groupsJoined,
@@ -59,7 +66,7 @@ export async function GET() {
     posts: postDocs.map((p) => ({
       id: String(p._id),
       text: (p.text as string) ?? "",
-      image: p.hasImage ? `/api/meet/posts/${p._id}/image` : ((p.photo as string) ?? null),
+      image: p.image ? `/api/meet/posts/${p._id}/image` : ((p.photo as string) ?? null),
       likeCount: ((p.likes as string[]) ?? []).length,
       ago: ago(p.createdAt as Date),
     })),
@@ -85,6 +92,8 @@ export async function PATCH(req: Request) {
     if (!(await areasIn(me.city)).includes(b.neighborhood)) return NextResponse.json({ error: "Pick an area from the list" }, { status: 400 });
     set.neighborhood = b.neighborhood;
   }
+  if (b.workKind === "" || isWorkKind(b.workKind)) set.workKind = b.workKind;
+  if (Array.isArray(b.fields)) set.fields = cleanFields(b.fields, MAX_FIELDS);
   if (Array.isArray(b.interests)) {
     const ok = new Set(Object.keys(CAT));
     set.interests = [...new Set(b.interests.filter((x: unknown): x is string => typeof x === "string" && ok.has(x)))].slice(0, 8);

@@ -62,7 +62,11 @@ export interface User {
   seeking?: "women" | "men" | "everyone";
   datingAge?: [number, number]; // age range to show, default 18-45
   datingScope?: "city" | "anywhere"; // only my city, or everyone (my city first)
-  age?: number;
+  age?: number; // typed by people who joined before dates of birth; use ageOf()
+  dob?: string; // YYYY-MM-DD, set once
+  privacy?: "public" | "private"; // public shows the date of birth; private shows only age and approves followers
+  workKind?: string;
+  fields?: string[];
   passedIds?: Id[]; // people passed in dating discover (kept out of the stack)
   blockedIds?: Id[]; // people this user blocked (hidden everywhere, both directions)
   createdAt: Date;

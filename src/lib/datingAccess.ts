@@ -24,7 +24,7 @@ export type JoinInput = { age?: unknown; gender?: unknown; seeking?: unknown; pl
 /** Why this join can't go ahead, in words for the person, or null if it can. */
 export function joinProblem(b: JoinInput): string | null {
   const age = Number(b.age);
-  if (!Number.isInteger(age)) return "Tell us your age";
+  if (!Number.isInteger(age)) return "Add your date of birth first";
   if (age < 18) return "Dating on Spot is for people 18 and over";
   if (age > 99) return "Check your age";
   if (!GENDERS.includes(b.gender as (typeof GENDERS)[number])) return "Pick how you identify";

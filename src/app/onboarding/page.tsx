@@ -5,6 +5,10 @@ import { haptic } from "@/lib/haptics";
 import { useRouter } from "next/navigation";
 import { takeNext } from "@/lib/nextPath";
 import { PhotoEdit } from "@/components/PhotoEdit";
+import { DobFields, EMPTY_DOB, PrivacyChoice, toDob, type DobDraft } from "@/components/DobFields";
+import { WorkFields } from "@/components/WorkFields";
+import { dobProblem, type Privacy } from "@/lib/dob";
+import type { Field, WorkKind } from "@/lib/work";
 import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import { Loader2, Check, ArrowRight, ArrowLeft, LocateFixed, MapPin } from "lucide-react";
 import { DEFAULT_CATEGORIES } from "@/lib/config";
@@ -33,14 +37,16 @@ export default function Onboarding() {
   // a refresh keeps what you typed (this tab only)
   const draft = useState(() => {
     try {
-      return JSON.parse(sessionStorage.getItem(DRAFT) ?? "{}") as Partial<{ name: string; gender: string; age: string; interests: string[] }>;
+      return JSON.parse(sessionStorage.getItem(DRAFT) ?? "{}") as Partial<{ name: string; gender: string; dob: DobDraft; privacy: Privacy; interests: string[] }>;
     } catch {
       return {};
     }
   })[0];
   const [name, setName] = useState(draft.name ?? "");
   const [gender, setGender] = useState(draft.gender ?? "");
-  const [age, setAge] = useState(draft.age ?? "");
+  const [dob, setDob] = useState<DobDraft>(draft.dob ?? EMPTY_DOB);
+  const [privacy, setPrivacy] = useState<Privacy | "">(draft.privacy ?? "");
+  const [work, setWork] = useState<{ kind: WorkKind | ""; fields: Field[] }>({ kind: "", fields: [] });
   const [interests, setInterests] = useState<string[]>(draft.interests ?? []);
   const [photo, setPhoto] = useState("");
   const [error, setError] = useState("");
@@ -111,12 +117,10 @@ export default function Onboarding() {
   }, []);
 
   useEffect(() => {
-    sessionStorage.setItem(DRAFT, JSON.stringify({ name, gender, age, interests }));
-  }, [name, gender, age, interests]);
+    sessionStorage.setItem(DRAFT, JSON.stringify({ name, gender, dob, privacy, interests }));
+  }, [name, gender, dob, privacy, interests]);
 
-  const ageN = Number(age);
-  const tooYoung = age.length === 2 && ageN < 18;
-  const step0Ok = name.trim() && ageN >= 18;
+  const step0Ok = name.trim() && privacy && !dobProblem(toDob(dob));
   const valid = step0Ok && interests.length > 0;
 
   async function finish() {
@@ -126,11 +130,12 @@ export default function Onboarding() {
       const r = await fetch("/api/auth/onboard", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ name, gender: gender || "unspecified", age: ageN, interests, cityTenure: tenure || undefined, city: elsewhere ? city : undefined }),
+        body: JSON.stringify({ name, gender: gender || "unspecified", dob: toDob(dob), privacy, workKind: work.kind || undefined, fields: work.fields, interests, cityTenure: tenure || undefined, city: elsewhere ? city : undefined }),
       }).catch(() => null);
       if (!r?.ok) {
         haptic("warning");
-        setError(r?.status === 401 ? "Your sign-in ran out. Sign in again" : r ? "Couldn't save that. Check your details" : "No connection. Try again");
+        const why = (await r?.json().catch(() => null))?.error;
+        setError(r?.status === 401 ? "Your sign-in ran out. Sign in again" : r ? (why ?? "Couldn't save that. Check your details") : "No connection. Try again");
         return;
       }
       sessionStorage.removeItem(DRAFT);
@@ -212,9 +217,6 @@ export default function Onboarding() {
                 <input id="name" value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === "Enter" && step0Ok && go(1)}
                   placeholder="What should people call you?" maxLength={60} autoComplete="given-name"
                   className="h-13 w-full rounded-2xl border border-line-strong bg-surface px-4 py-3.5 text-[15px] text-ink outline-none transition-colors placeholder:text-ink-faint focus:border-rose" />
-                <p id="age-note" className={`mt-2 text-[12.5px] ${tooYoung ? "font-semibold text-rose" : "text-ink-faint"}`}>
-                  {tooYoung ? "Spot is for people 18 and over" : "You need to be 18 or over"}
-                </p>
               </div>
 
               <div>
@@ -229,10 +231,11 @@ export default function Onboarding() {
                 </div>
               </div>
 
+              <DobFields value={dob} onChange={setDob} />
+
               <div>
-                <label htmlFor="age" className="mb-2 block text-[13px] font-semibold text-ink-faint">Age</label>
-                <input id="age" inputMode="numeric" value={age} onChange={(e) => setAge(e.target.value.replace(/\D/g, "").slice(0, 2))} placeholder="Years" aria-describedby="age-note"
-                  className="tnum h-13 w-28 rounded-2xl border border-line-strong bg-surface px-4 py-3.5 text-[15px] text-ink outline-none transition-colors placeholder:text-ink-faint focus:border-rose" />
+                <p className="mb-2 text-[13px] font-semibold text-ink-faint">Your account</p>
+                <PrivacyChoice value={privacy} onChange={setPrivacy} />
               </div>
             </div>
           ) : step === 2 ? (
@@ -327,6 +330,9 @@ export default function Onboarding() {
                   );
                 })}
               </div>
+              <h2 className="mb-1 mt-9 font-display text-[22px] font-semibold text-ink">What do you do?</h2>
+              <p className="mb-3 text-[13px] text-ink-soft">Optional. Some posts and plans are only for students, or for people in tech, say.</p>
+              <WorkFields kind={work.kind} fields={work.fields} onChange={setWork} />
             </div>
           )}
         </motion.section>

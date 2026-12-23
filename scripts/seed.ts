@@ -3,6 +3,7 @@
  * the city's neighbourhoods, from Gachibowli to the Old City. Run with: pnpm seed
  * Uses the native MongoDB driver directly (no @/ alias) so it runs under tsx.
  */
+import { fillDemoPeople } from "../src/lib/demoPeople";
 import { signUpDemo } from "../src/lib/tableDemo";
 import { ObjectId } from "mongodb";
 import { getDb } from "../src/lib/db";
@@ -405,6 +406,7 @@ async function main() {
   await d.collection("friendships").createIndex({ members: 1 }); // multikey; a pair is one doc, matched by its sorted members array
   await d.collection("planMessages").createIndex({ planId: 1, createdAt: 1 });
 
+  await fillDemoPeople(d);
   await signUpDemo(d);
 
   console.log("Seed complete (Hyderabad):");

@@ -1,3 +1,4 @@
+import { ageOf } from "./dob";
 import { ObjectId, type Db, type Document } from "mongodb";
 import { distanceKm, latLngOf, toPoint, type LatLng } from "./geo";
 import { isDemoSeed } from "./photos";
@@ -28,7 +29,7 @@ export async function comingTo(d: Db, city: string, key: string) {
   return { users, list: list.filter((s) => users.has(s.userId) && (process.env.NODE_ENV !== "production" || !isDemoSeed(users.get(s.userId)!.avatarSeed))) };
 }
 
-const guest = (s: Signup, u: Document): Guest => ({ id: s.userId, interests: (u.interests as string[]) ?? [], gender: u.gender, pref: s.pref, at: latLngOf(u.location), age: typeof u.age === "number" ? u.age : null });
+const guest = (s: Signup, u: Document): Guest => ({ id: s.userId, interests: (u.interests as string[]) ?? [], gender: u.gender, pref: s.pref, at: latLngOf(u.location), age: ageOf(u) });
 const apartOf = (users: Map<string, Document>) => new Set([...users.values()].flatMap((u) => ((u.blockedIds as unknown[]) ?? []).map((b) => pairKey(String(u._id), String(b)))));
 
 /** Works out the tables without saving anything. The developer preview uses this too. */

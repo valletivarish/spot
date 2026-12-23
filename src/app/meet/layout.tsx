@@ -1,5 +1,6 @@
 "use client";
 
+import { DobGate } from "@/components/DobGate";
 import Link from "next/link";
 import { endStaleSession } from "@/lib/staleSession";
 import { useEffect, useState } from "react";
@@ -38,6 +39,7 @@ export default function MeetLayout({ children }: { children: React.ReactNode }) 
   const [photo, setPhoto] = useState("");
   // the Friends | Dating switch only exists for people who joined Dating
   const [datingOff, setDatingOff] = useState(true);
+  const [needsDob, setNeedsDob] = useState(false);
   const [unread, setUnread] = useState(0);
   const [chatUnread, setChatUnread] = useState(0);
   const [pending, setPending] = useState(false); // a tab was tapped and its screen is still on the way
@@ -55,6 +57,7 @@ export default function MeetLayout({ children }: { children: React.ReactNode }) 
         if (!d) return;
         if (d?.photo) setPhoto(d.photo);
         setDatingOff(d?.datingStatus !== "on");
+        setNeedsDob(Boolean(d?.needsDob));
       })
       .catch(() => {});
   }, []);
@@ -170,6 +173,7 @@ export default function MeetLayout({ children }: { children: React.ReactNode }) 
           })}
         </div>
       </nav>
+      {needsDob && <DobGate onDone={() => setNeedsDob(false)} />}
     </div>
   );
 }

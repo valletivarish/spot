@@ -1,3 +1,5 @@
+import { dobProblem, isPrivacy, parseDob } from "@/lib/dob";
+import { MAX_FIELDS, cleanFields, isWorkKind } from "@/lib/work";
 import { NextResponse } from "next/server";
 import { DEFAULT_CATEGORIES } from "@/lib/config";
 import { ObjectId } from "mongodb";
@@ -22,8 +24,16 @@ export async function POST(req: Request) {
     profileComplete: 100,
   };
   if (["female", "male", "nonbinary", "unspecified"].includes(b.gender)) set.gender = b.gender;
-  if (typeof b.age !== "number" || b.age < 18 || b.age > 99) return NextResponse.json({ error: "Spot is for people 18 and over" }, { status: 400 });
-  set.age = Math.round(b.age);
+  // once saved, a date of birth stays: going through this screen again can't change it
+  if (!me.dob) {
+    const problem = dobProblem(b.dob);
+    if (problem) return NextResponse.json({ error: problem }, { status: 400 });
+    set.dob = parseDob(b.dob);
+  }
+  if (!isPrivacy(b.privacy)) return NextResponse.json({ error: "Choose a public or private account" }, { status: 400 });
+  set.privacy = b.privacy;
+  if (isWorkKind(b.workKind)) set.workKind = b.workKind;
+  if (Array.isArray(b.fields)) set.fields = cleanFields(b.fields, MAX_FIELDS);
   if (isTenure(b.cityTenure)) set.cityTenure = b.cityTenure;
   // a city we don't list yet, typed in (launch cities are saved with your location instead)
   const city = canonicalCity(String(b.city ?? "").replace(/[^\p{L} .'-]/gu, ""));

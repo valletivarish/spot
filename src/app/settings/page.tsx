@@ -4,13 +4,13 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import Link from "next/link";
-import { ArrowLeft, Bell, Ban, ChevronRight, Heart, LogOut, MapPin, ShieldCheck, Vibrate, Volume2 } from "lucide-react";
+import { ArrowLeft, Bell, Ban, ChevronRight, Heart, Lock, LogOut, MapPin, ShieldCheck, Vibrate, Volume2 } from "lucide-react";
 import { Skeleton } from "@/components/Skeleton";
 import { haptic, hapticsEnabled, setHapticsEnabled, subscribeHaptics } from "@/lib/haptics";
 import { setSoundEnabled, soundEnabled, subscribeSound } from "@/lib/sound";
 
 type Blocked = { id: string; name: string; photo: string };
-type Me = { name: string; neighborhood: string; city: string; photo: string; verified: boolean; datingOff?: boolean; datingStatus?: "new" | "on" | "paused" };
+type Me = { name: string; neighborhood: string; city: string; photo: string; verified: boolean; privacy?: "public" | "private" | null; datingOff?: boolean; datingStatus?: "new" | "on" | "paused" };
 
 export default function Settings() {
   const router = useRouter();
@@ -45,6 +45,14 @@ export default function Settings() {
       haptic("success");
       setMe({ ...me, datingOff: true, datingStatus: "new" });
     }
+  }
+
+  async function setPrivate(on: boolean) {
+    if (!me) return;
+    const before = me;
+    setMe({ ...me, privacy: on ? "private" : "public" });
+    const r = await fetch("/api/me/privacy", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ privacy: on ? "private" : "public" }) }).catch(() => null);
+    if (!r?.ok) setMe(before);
   }
 
   async function logout() {
@@ -87,6 +95,20 @@ export default function Settings() {
               </div>
             )}
           </section>
+
+          {me && (
+            <Group title="Privacy">
+              <Toggle
+                label="Private account"
+                hint={me.privacy === "public" ? "Public: anyone sees your full date of birth, and can follow you" : "Others see only your age. You approve who follows you"}
+                Icon={Lock}
+                tile="bg-ink"
+                on={me.privacy !== "public"}
+                set={setPrivate}
+                last
+              />
+            </Group>
+          )}
 
           {/* Dating is opt-in and kept out of the way: here is the only door, for people who look for it */}
           {me && (

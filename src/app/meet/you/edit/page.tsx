@@ -1,5 +1,8 @@
 "use client";
 
+import { WorkFields } from "@/components/WorkFields";
+import { dobLabel } from "@/lib/dob";
+import type { Field, WorkKind } from "@/lib/work";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, Check, Loader2 } from "lucide-react";
@@ -11,13 +14,14 @@ import { Oops, errorOf, useOops } from "../../plans/oops";
 
 const cats = DEFAULT_CATEGORIES as { id: string; label: string }[];
 const MAX_INTERESTS = 8;
-type Form = { name: string; bio: string; neighborhood: string; interests: string[] };
+type Form = { name: string; bio: string; neighborhood: string; interests: string[]; workKind: WorkKind | ""; fields: Field[] };
 
 export default function EditProfile() {
   const router = useRouter();
   const [f, setF] = useState<Form | null>(null);
   const [areas, setAreas] = useState<string[]>([]);
   const [photo, setPhoto] = useState({ url: "", own: false });
+  const [born, setBorn] = useState({ dob: "", open: false });
   const [busy, setBusy] = useState(false);
   const [msg, oops] = useOops();
 
@@ -26,7 +30,8 @@ export default function EditProfile() {
       .then((r) => r.json())
       .then((d) => {
         if (d.error) return;
-        setF({ name: d.name ?? "", bio: d.bio ?? "", neighborhood: d.neighborhood ?? "", interests: d.interestIds ?? [] });
+        setF({ name: d.name ?? "", bio: d.bio ?? "", neighborhood: d.neighborhood ?? "", interests: d.interestIds ?? [], workKind: d.workKind ?? "", fields: d.fields ?? [] });
+        setBorn({ dob: d.dob ?? "", open: d.privacy === "public" });
         setAreas(d.areas ?? []);
         setPhoto({ url: d.photo ?? "", own: Boolean(d.hasPhoto) });
       })
@@ -113,6 +118,18 @@ export default function EditProfile() {
               </select>
             </label>
           )}
+
+          {born.dob && (
+            <div>
+              <p className="mb-1.5 text-[13px] font-semibold text-ink-faint">Date of birth</p>
+              <p className="rounded-2xl bg-surface-2 px-4 py-3 text-[15px] text-ink">{dobLabel(born.dob)}<span className="block text-[12.5px] text-ink-soft">{born.open ? "Shown on your profile, because your account is public" : "Others see only your age"}. It can&apos;t be changed.</span></p>
+            </div>
+          )}
+
+          <div>
+            <p className="mb-2 text-[13px] font-semibold text-ink-faint">What you do</p>
+            <WorkFields kind={f.workKind} fields={f.fields} onChange={(w) => setF({ ...f, workKind: w.kind, fields: w.fields })} />
+          </div>
 
           <fieldset>
             <legend className="mb-1.5 flex w-full justify-between text-[13px] font-semibold text-ink-faint">

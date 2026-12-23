@@ -6,7 +6,7 @@ import { getCurrentUser } from "@/lib/session";
 import { datingPhotoOf } from "@/lib/photos";
 import { yourTurnFor, hiddenFor, datingAgeOf } from "@/lib/dating";
 
-type U = { _id: ObjectId; name?: string; age?: number; phone?: string; avatarSeed?: string; gender?: string; neighborhood?: string };
+type U = { _id: ObjectId; name?: string; age?: number; dob?: string; phone?: string; avatarSeed?: string; gender?: string; neighborhood?: string };
 
 export async function GET() {
   const me = await getCurrentUser();

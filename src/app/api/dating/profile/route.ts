@@ -1,3 +1,4 @@
+import { ageOf } from "@/lib/dob";
 import { NextResponse } from "next/server";
 import { datingStatus } from "@/lib/datingAccess";
 import { ObjectId } from "mongodb";
@@ -16,7 +17,7 @@ export async function GET() {
     openingQuestion: me.openingQuestion ?? "",
     details: me.datingDetails ?? {},
     filters: me.datingFilters ?? {},
-    age: typeof me.age === "number" ? me.age : null,
+    age: ageOf(me),
     options: DATING_PROMPTS,
   });
 }

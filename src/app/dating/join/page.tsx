@@ -80,7 +80,6 @@ export default function JoinDating() {
   const next = () => go(STEPS[Math.min(i + 1, STEPS.length - 1)]);
   const back = () => (i === 0 ? router.push("/meet") : go(STEPS[i - 1]));
   const ageN = Number(age);
-  const under = age !== "" && Number.isFinite(ageN) && ageN < 18;
 
   async function join() {
     setBusy(true);
@@ -88,7 +87,7 @@ export default function JoinDating() {
     const r = await fetch("/api/me/dating", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ join: { age: ageN, gender, seeking, details, pledges: [...pledges] } }),
+      body: JSON.stringify({ join: { gender, seeking, details, pledges: [...pledges] } }),
     }).catch(() => null);
     const d = await r?.json().catch(() => null);
     setBusy(false);
@@ -160,18 +159,16 @@ export default function JoinDating() {
             <>
               <h1 className="font-display text-[30px] font-normal leading-tight text-ink">About you</h1>
               <p className="mt-2 text-[14.5px] text-ink-soft">Just the basics. Dating on Spot is for adults only.</p>
-              <label className="mt-6 block text-[13px] font-semibold text-ink-soft" htmlFor="age">
-                Your age
-              </label>
-              <input
-                id="age"
-                inputMode="numeric"
-                value={age}
-                onChange={(e) => setAge(e.target.value.replace(/\D/g, "").slice(0, 2))}
-                placeholder="26"
-                className="tnum mt-2 h-14 w-28 rounded-2xl border border-white/10 bg-white/[0.04] px-4 text-[22px] font-semibold text-ink outline-none focus:border-rose/60"
-              />
-              {under && <p className="mt-2 text-[13.5px] font-semibold text-rose">Dating is for 18 and over. Friends on Spot is all yours.</p>}
+              {age ? (
+                <p className="mt-6 rounded-2xl border border-white/10 bg-white/[0.04] px-4 py-3 text-[14.5px] text-ink">
+                  You&apos;ll show as <b className="tnum font-semibold">{age}</b>
+                  <span className="block text-[12.5px] text-ink-faint">From your date of birth. Dating only ever shows your age.</span>
+                </p>
+              ) : (
+                <p className="mt-6 rounded-2xl border border-white/10 bg-white/[0.04] px-4 py-3 text-[14.5px] text-ink">
+                  Dating needs your date of birth. <Link href="/meet/you" className="font-semibold text-rose">Add it on your profile</Link>
+                </p>
+              )}
               <p className="mb-2 mt-6 text-[13px] font-semibold text-ink-soft">I am</p>
               <div className="flex gap-2" role="radiogroup">
                 {GENDERS.map((g) => (
