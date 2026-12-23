@@ -40,8 +40,12 @@ export async function GET(req: Request) {
     seat = t ? { memberIds: t.ids, womenOnly: t.womenOnly, venue: t.venue } : null;
   } else if (mine && phase !== "open") seat = await tables(d).findOne({ round: round.key, city, memberIds: myId });
 
+  // already busy then? Say so before they write an answer
+  const clash = !mine && phase === "open" ? await findClash(d, myId, round.startsAt, TABLE_MINS) : null;
+
   return NextResponse.json({
     available: true,
+    clash: clash ? { id: clash.id, label: clashLabel(clash) } : null,
     city,
     phase,
     preview: Boolean(preview),

@@ -13,6 +13,7 @@ import { haptic } from "@/lib/haptics";
 type Pref = "women" | "company" | "any";
 type State = {
   available: boolean; city: string; phase: "open" | "drawn" | "revealed"; preview: boolean; dev: boolean; startsAt: string; question: string; count: number;
+  clash: { id: string; label: string } | null;
   joined: { answer: string; pref: Pref } | null; woman: boolean; needsPhoto: boolean; called: boolean;
   table: { seats: number; womenOnly: boolean; clues: string[]; answers: string[]; people?: { id: string; name: string; photo: string }[]; venue?: { name: string; area: string } | null; planId?: string | null } | null;
   last: { planId: string; question: string; said: { name: string; photo: string; answer: string }[] } | null;
@@ -123,7 +124,13 @@ export default function SaturdayTable() {
               ))}
             </ol>
           )}
-          {s.needsPhoto ? (
+          {s.clash ? (
+            <section className={card}>
+              <p className="font-display text-[20px] font-semibold leading-snug text-ink">You&apos;re busy that evening</p>
+              <p className="mt-1 text-[14px] text-ink-soft">You&apos;re going to {s.clash.label}. Leave that plan if you&apos;d rather come to the table.</p>
+              <Link href={`/meet/plans/${s.clash.id}`} className="press mt-4 flex h-12 items-center justify-center rounded-full bg-surface-2 text-[15px] font-semibold text-ink">Open that plan</Link>
+            </section>
+          ) : s.needsPhoto ? (
             <section className={`${card} flex items-center gap-4`}>
               <PhotoEdit photo="" name="" onChange={() => load()} />
               <p className="text-[13.5px] leading-snug text-ink-soft"><span className="block text-[16px] font-semibold text-ink">First, a photo of you</span>So your table can find you. They only see it on Saturday.</p>
