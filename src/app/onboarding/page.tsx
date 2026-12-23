@@ -9,6 +9,7 @@ import { Loader2, Check, ArrowRight, ArrowLeft, LocateFixed, MapPin } from "luci
 import { DEFAULT_CATEGORIES } from "@/lib/config";
 import { NEIGHBORHOODS } from "@/lib/geo";
 import { locateMe } from "@/lib/locate";
+import { TENURES, type Tenure } from "@/lib/newcomer";
 
 const cats = (DEFAULT_CATEGORIES as { id: string; label: string }[]) ?? [];
 const GENDERS = [
@@ -45,6 +46,7 @@ export default function Onboarding() {
   const [dir, setDir] = useState(1);
   const [place, setPlace] = useState(""); // the area you're in, once found or picked
   const [finding, setFinding] = useState(false);
+  const [tenure, setTenure] = useState<Tenure | "">("");
   const [placeErr, setPlaceErr] = useState("");
   const reduce = useReducedMotion();
   const slide = reduce ? 0 : 40;
@@ -99,7 +101,7 @@ export default function Onboarding() {
       const r = await fetch("/api/auth/onboard", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ name, gender: gender || "unspecified", age: ageN, interests }),
+        body: JSON.stringify({ name, gender: gender || "unspecified", age: ageN, interests, cityTenure: tenure || undefined }),
       }).catch(() => null);
       if (!r?.ok) {
         haptic("warning");
@@ -203,6 +205,20 @@ export default function Onboarding() {
             </div>
           ) : step === 2 ? (
             <div className="mt-8 space-y-6">
+              <div>
+                <p className="mb-3 text-[13px] font-semibold text-ink-faint">How long have you been in Hyderabad?</p>
+                <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="How long you've been in the city">
+                  {TENURES.map((t) => (
+                    <button key={t.id} role="radio" aria-checked={tenure === t.id} onClick={() => { haptic("tick"); setTenure(tenure === t.id ? "" : t.id); }}
+                      className={`press rounded-full border px-3.5 py-2 text-[13px] font-semibold transition-colors duration-200 ${tenure === t.id ? "border-rose bg-rose-soft text-rose" : "border-line-strong text-ink-soft"}`}>
+                      {t.label}
+                    </button>
+                  ))}
+                </div>
+                {(tenure === "new" || tenure === "year") && (
+                  <p className="mt-2 text-[12.5px] text-ink-soft">Welcome! We&apos;ll help you find your people in your first weeks.</p>
+                )}
+              </div>
               <button
                 onClick={useMyLocation}
                 disabled={finding}
