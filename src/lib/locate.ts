@@ -30,7 +30,9 @@ export function locateMe(): Promise<Located> {
             body: JSON.stringify({ lat, lng, city, neighborhood }),
           });
           if (!r.ok) throw new Error();
-          resolve({ lat, lng, neighborhood, city });
+          // the server names launch cities from the coordinates ("Bangalore" comes back as Bengaluru)
+          const saved = await r.json().catch(() => ({}));
+          resolve({ lat, lng, neighborhood: saved.neighborhood || neighborhood, city: saved.city || city });
         } catch {
           reject(new Error("Couldn't save your location. Try again."));
         }

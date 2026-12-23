@@ -5,23 +5,13 @@ import { useRouter } from "next/navigation";
 import maplibregl from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import { ArrowLeft, Loader2 } from "lucide-react";
+import type { Landmark } from "@/lib/geo";
 
 type Ad = { id: string; headline: string; body: string; ctaLabel: string; ctaHref: string; cover: string; business: { name: string; verified: boolean } };
 type PerkLite = { id: string; title: string; photo: string; lat: number | null; lng: number | null; neighborhood: string; business: { name: string; verified: boolean } };
 // A stop on the tour: a paid ad over a landmark, or a partner perk at the business's real spot.
 type Stop = Ad & { kind: "ad" | "perk"; at: { name: string; lng: number; lat: number; bearing: number } };
 
-// Famous, genuinely built-up Hyderabad places so the 3D skyline reads at each stop.
-// Per-stop bearing gives the camera a fresh angle on every fly.
-const LANDMARKS = [
-  { name: "Hi-Tech City", lng: 78.3815, lat: 17.4475, bearing: -24 },
-  // on the east shore road, looking east over the city with Hussain Sagar behind the camera
-  { name: "Tank Bund", lng: 78.4796, lat: 17.4154, bearing: 68 },
-  { name: "Charminar", lng: 78.4747, lat: 17.3616, bearing: -14 },
-  { name: "Banjara Hills", lng: 78.436, lat: 17.415, bearing: 30 },
-  { name: "Secunderabad", lng: 78.4983, lat: 17.4399, bearing: -32 },
-  { name: "Jubilee Hills", lng: 78.409, lat: 17.431, bearing: 14 },
-];
 
 function hi(url: string) {
   if (!url) return url;
@@ -68,7 +58,11 @@ function dotEl(): HTMLElement {
   return el;
 }
 
-export function CitySpotlight() {
+/**
+ * A 3D fly-over of your city: famous, built-up places (so the skyline reads), each with a fresh camera
+ * angle, plus partner perks at their real spots. Landmarks come from the city catalogue.
+ */
+export function CitySpotlight({ landmarks: LANDMARKS }: { landmarks: Landmark[] }) {
   const router = useRouter();
   const ref = useRef<HTMLDivElement>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
@@ -166,6 +160,8 @@ export function CitySpotlight() {
       map.remove();
       mapRef.current = null;
     };
+    // the map is built once; landmarks are fixed for the page
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {

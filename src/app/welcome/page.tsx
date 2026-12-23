@@ -1,11 +1,12 @@
 "use client";
 
-import { useState, useRef } from "react";
+import { useEffect, useState, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { takeNext } from "@/lib/nextPath";
 import { motion, AnimatePresence, useAnimationControls, useReducedMotion } from "framer-motion";
 import { ArrowRight, Loader2 } from "lucide-react";
 import { haptic } from "@/lib/haptics";
+import { CITIES } from "@/lib/cities";
 
 const EASE = [0.16, 1, 0.3, 1] as const;
 
@@ -66,9 +67,9 @@ export default function Welcome() {
         </motion.div>
 
         <motion.h1 initial={{ opacity: 0, y: reduce ? 0 : 14 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, delay: 0.08, ease: EASE }} className="mt-14 max-w-[14ch] font-display text-[3rem] font-light leading-[1.02] tracking-tight text-ink text-balance">
-          Meet <span className="italic text-rose">Hyderabad</span>.
+          Meet <CityWord />.
         </motion.h1>
-        <motion.p initial={{ opacity: 0, y: reduce ? 0 : 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.55, delay: 0.18, ease: EASE }} className="mt-3 max-w-[28ch] text-[15px] leading-relaxed text-ink-soft">New city or old, find your people. Plans, groups and new friends from Gachibowli to the Old City.</motion.p>
+        <motion.p initial={{ opacity: 0, y: reduce ? 0 : 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.55, delay: 0.18, ease: EASE }} className="mt-3 max-w-[28ch] text-[15px] leading-relaxed text-ink-soft">New city or old, find your people. Plans, groups and new friends in every corner of India.</motion.p>
       </div>
 
       <motion.div initial={{ opacity: 0, y: reduce ? 0 : 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.55, delay: 0.28, ease: EASE }}>
@@ -189,5 +190,34 @@ function ErrorLine({ error }: { error: string }) {
         </motion.p>
       )}
     </AnimatePresence>
+  );
+}
+
+/** "Meet Hyderabad." "Meet Bengaluru." ... one launch city after another; still for reduced motion. */
+function CityWord() {
+  const reduce = useReducedMotion();
+  const [i, setI] = useState(0);
+  useEffect(() => {
+    if (reduce) return;
+    const t = setInterval(() => setI((n) => (n + 1) % CITIES.length), 2200);
+    return () => clearInterval(t);
+  }, [reduce]);
+  const name = reduce ? "your city" : CITIES[i].name;
+  return (
+    <span className="relative inline-block whitespace-nowrap align-bottom" aria-label="your city">
+      <AnimatePresence mode="wait" initial={false}>
+        <motion.span
+          key={name}
+          aria-hidden
+          initial={{ opacity: 0, y: 14 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: -14 }}
+          transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
+          className="inline-block italic text-rose"
+        >
+          {name}
+        </motion.span>
+      </AnimatePresence>
+    </span>
   );
 }

@@ -68,5 +68,5 @@ export async function GET() {
     .sort((a, b) => rank(a.friend) - rank(b.friend) || b.mutual - a.mutual || Number(!!b.samePlan) - Number(!!a.samePlan) || Number(b.newHere && b.sharedCount > 0) - Number(a.newHere && a.sharedCount > 0) || b.sharedCount - a.sharedCount || Number(b.sameArea) - Number(a.sameArea))
     .slice(0, 24);
 
-  return NextResponse.json({ people, friendCount: myFriends.size, you: { neighborhood: myNbhd ?? "your area" } });
+  return NextResponse.json({ people, friendCount: myFriends.size, you: { neighborhood: myNbhd ?? "your area", city: me.city ?? "" } });
 }

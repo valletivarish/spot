@@ -34,9 +34,15 @@ describe("nearestNeighborhood", () => {
     expect(nearestNeighborhood({ lat: 17.4215, lng: 78.3291 })?.name).toBe("Gachibowli");
     expect(nearestNeighborhood({ lat: 17.3618, lng: 78.4749 })?.name).toBe("Charminar");
   });
+  it("knows areas in every launch city", async () => {
+    const { nearestNeighborhood } = await import("./geo");
+    expect(nearestNeighborhood({ lat: 12.936, lng: 77.625 })?.name).toBe("Koramangala");
+    expect(nearestNeighborhood({ lat: 19.06, lng: 72.84 })?.name).toBe("Bandra");
+  });
   it("names nothing when you're far from all of them", async () => {
     const { nearestNeighborhood } = await import("./geo");
-    expect(nearestNeighborhood({ lat: 12.97, lng: 77.59 })).toBeUndefined();
+    // Indore: Spot works there by distance, we just don't name its areas yet
+    expect(nearestNeighborhood({ lat: 22.7196, lng: 75.8577 })).toBeUndefined();
   });
 });
 

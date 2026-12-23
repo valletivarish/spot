@@ -14,7 +14,7 @@ type Group = { id: string; name: string; category: string; neighborhood: string;
 type Person = { id: string; name: string; neighborhood: string; photo: string; friend: FriendStatus; mutual: number };
 type Results = { q: string; plans: Plan[]; groups: Group[]; people: Person[] };
 
-// Starting points when the box is empty: things people in Hyderabad actually do here.
+// Starting points when the box is empty: things people actually do together in Indian cities.
 const IDEAS = ["Box cricket", "Badminton", "Running", "Board games", "Trek", "Gachibowli", "Banjara Hills", "Charminar"];
 
 export default function SearchPage() {
