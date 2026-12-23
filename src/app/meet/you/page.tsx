@@ -7,7 +7,7 @@ import { animate, useReducedMotion } from "framer-motion";
 import { Skeleton } from "@/components/Skeleton";
 import { coverFor } from "@/lib/covers";
 import { switchWorld } from "@/lib/worldSwitch";
-import { MapPin, CalendarDays, UsersRound, Flame, ArrowLeftRight, LogOut, Settings, Heart, PenLine, ChevronRight, ImageIcon, UserRoundPlus } from "lucide-react";
+import { Sparkles, MapPin, CalendarDays, UsersRound, Flame, ArrowLeftRight, LogOut, Settings, Heart, PenLine, ChevronRight, ImageIcon, UserRoundPlus } from "lucide-react";
 
 type Post = { id: string; text: string; image: string | null; likeCount: number; ago: string };
 type Me = {
@@ -32,9 +32,11 @@ const MAX_DOTS = 12;
 export default function You() {
   const router = useRouter();
   const [me, setMe] = useState<Me | null>(null);
+  const [founding, setFounding] = useState<{ city: string; rank: number } | null>(null);
 
   useEffect(() => {
     fetch("/api/meet/me").then((r) => r.json()).then((d) => setMe(d.error ? null : d)).catch(() => setMe(null));
+    fetch("/api/meet/city").then((r) => r.json()).then((d) => d?.founding && setFounding({ city: d.city, rank: d.rank })).catch(() => {});
   }, []);
 
   // same circle reveal and sound as the world switch in the header (it also saves the mode)
@@ -97,6 +99,11 @@ export default function You() {
           {place}
           {me.streak > 0 && <span className="text-ink-faint"> · out every week for {me.streak} {me.streak === 1 ? "week" : "weeks"}</span>}
         </p>
+        {founding && (
+          <p className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-[#fdf0d2] px-3 py-1 text-[12.5px] font-semibold text-[#7a4f00]">
+            <Sparkles size={13} /> Founding member of Spot {founding.city} · #{founding.rank}
+          </p>
+        )}
       </header>
 
       <div className="stagger mt-5 grid grid-cols-2 gap-3">
