@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { areasIn as sharedAreasIn } from "@/lib/areas";
 import { ObjectId } from "mongodb";
 import { getDb } from "@/lib/db";
 import { getCurrentUser } from "@/lib/session";
@@ -43,6 +44,7 @@ export async function GET() {
     neighborhood: placeName(me.neighborhood),
     city: me.city ?? "",
     photo: portraitFor(me.avatarSeed ?? myId, me.gender),
+    gender: me.gender ?? "",
     interests: (me.interests ?? []).map(pretty),
     // for the edit sheet
     bio: me.bio ?? "",
@@ -64,13 +66,7 @@ export async function GET() {
 }
 
 /** Neighbourhoods people in this city use, so the edit sheet offers real ones. */
-async function areasIn(city?: string): Promise<string[]> {
-  if (!city) return [];
-  const d = await getDb();
-  const used = ((await d.collection("users").distinct("neighborhood", { city })) as unknown[]).filter((x): x is string => typeof x === "string" && x.length > 0);
-  // the areas we know for a launch city, plus any others people there have named
-  return [...new Set([...areasOf(city).map((a) => a.name), ...used])].sort();
-}
+const areasIn = async (city?: string) => sharedAreasIn(await getDb(), city);
 
 // Edit your Friends profile: { name?, bio?, neighborhood?, interests? }
 export async function PATCH(req: Request) {
