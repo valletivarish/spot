@@ -4,7 +4,7 @@ import { ObjectId } from "mongodb";
 import { getDb } from "@/lib/db";
 import { getCurrentUser } from "@/lib/session";
 import { DEFAULT_CATEGORIES } from "@/lib/config";
-import { portraitFor } from "@/lib/photos";
+import { photoOf } from "@/lib/photos";
 import { datingStatus } from "@/lib/datingAccess";
 import { isNewcomer } from "@/lib/newcomer";
 import { areasOf, placeName } from "@/lib/geo";
@@ -43,7 +43,8 @@ export async function GET() {
     name: me.name,
     neighborhood: placeName(me.neighborhood),
     city: me.city ?? "",
-    photo: portraitFor(me.avatarSeed ?? myId, me.gender),
+    photo: photoOf(me),
+    hasPhoto: Boolean((me as { photoId?: string }).photoId),
     gender: me.gender ?? "",
     interests: (me.interests ?? []).map(pretty),
     // for the edit sheet

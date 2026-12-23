@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { ObjectId } from "mongodb";
 import { getDb } from "@/lib/db";
 import { getCurrentUser } from "@/lib/session";
-import { portraitFor } from "@/lib/photos";
+import { datingPhotoOf, photoOf } from "@/lib/photos";
 import { hiddenFor } from "@/lib/dating";
 
 // List the signed-in user's conversations, newest first. Optional ?kind=friends|dating.
@@ -38,7 +38,7 @@ export async function GET(req: Request) {
       other: {
         name: u?.name ?? "Someone",
         neighborhood: u?.neighborhood ?? "",
-        photo: portraitFor(u?.avatarSeed ?? oid, u?.gender as string),
+        photo: c.kind === "dating" ? datingPhotoOf(u) : photoOf(u),
       },
       lastText: (c.lastText as string) ?? "",
       lastMessageAt: c.lastMessageAt ?? null,

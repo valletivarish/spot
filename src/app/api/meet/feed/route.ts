@@ -3,7 +3,7 @@ import { hiddenFor } from "@/lib/dating";
 import { ObjectId, type Document } from "mongodb";
 import { getDb } from "@/lib/db";
 import { getCurrentUser } from "@/lib/session";
-import { portraitFor } from "@/lib/photos";
+import { FACE_FIELDS, photoOf } from "@/lib/photos";
 import { isMoment } from "@/lib/moments";
 
 // The Friends feed: everyday posts from people in your city, newest first.
@@ -92,12 +92,12 @@ export async function GET(req: Request) {
   const userIds = [...new Set([...page.flatMap((p) => [String(p.authorId), ...(p.someLikers as string[])]), ...(stories ?? []).map((s) => String(s._id))])];
   const users = await d
     .collection("users")
-    .find({ _id: { $in: userIds.filter((x) => ObjectId.isValid(x)).map((x) => new ObjectId(x)) } }, { projection: { name: 1, avatarSeed: 1, gender: 1 } })
+    .find({ _id: { $in: userIds.filter((x) => ObjectId.isValid(x)).map((x) => new ObjectId(x)) } }, { projection: { ...FACE_FIELDS } })
     .toArray();
   const byId = new Map(users.map((u) => [String(u._id), u]));
   const person = (id: string) => {
     const u = byId.get(id);
-    return { id, name: (u?.name as string) ?? "Someone", photo: portraitFor((u?.avatarSeed as string) ?? id, u?.gender as string) };
+    return { id, name: (u?.name as string) ?? "Someone", photo: photoOf(u) };
   };
 
   const feed = page.map((p) => {

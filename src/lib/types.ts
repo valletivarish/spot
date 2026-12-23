@@ -35,6 +35,8 @@ export interface User {
   bio?: string;
   gender?: "female" | "male" | "nonbinary" | "unspecified";
   avatarSeed: string; // deterministic avatar colour seed
+  photoId?: string; // their Friends photo, in the photos collection
+  datingPhotoIds?: string[]; // Dating photos, first one is the card
   neighborhood?: string; // e.g. "Gachibowli"
   city?: string; // e.g. "Hyderabad"
   location?: GeoPoint;

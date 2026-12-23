@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { ObjectId, type Db } from "mongodb";
 import { getDb } from "@/lib/db";
 import { getCurrentUser } from "@/lib/session";
-import { portraitFor } from "@/lib/photos";
+import { FACE_FIELDS, photoOf } from "@/lib/photos";
 import { coverFor } from "@/lib/covers";
 import { hiddenFor } from "@/lib/dating";
 import { notify } from "@/lib/notify";
@@ -44,12 +44,12 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   const ids = [...new Set([...msgs.map((m) => String(m.fromId)), ...going.slice(0, 6), ...muted, ...silenced])].filter((x) => ObjectId.isValid(x));
   const users = await d
     .collection("users")
-    .find({ _id: { $in: ids.map((x) => new ObjectId(x)) } }, { projection: { name: 1, avatarSeed: 1, gender: 1, photo: 1 } })
+    .find({ _id: { $in: ids.map((x) => new ObjectId(x)) } }, { projection: { ...FACE_FIELDS } })
     .toArray();
   const byId = new Map(users.map((u) => [String(u._id), u]));
   const photo = (uid: string) => {
     const u = byId.get(uid);
-    return (u?.photo as string) || portraitFor((u?.avatarSeed as string) ?? uid, u?.gender as string);
+    return photoOf(u);
   };
   const hostId = String(plan.organizerId ?? "");
 

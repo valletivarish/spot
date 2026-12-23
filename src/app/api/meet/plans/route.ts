@@ -4,7 +4,7 @@ import { getDb } from "@/lib/db";
 import { getCurrentUser } from "@/lib/session";
 import { DEFAULT_CATEGORIES } from "@/lib/config";
 import { coverFor } from "@/lib/covers";
-import { portraitFor } from "@/lib/photos";
+import { FACE_FIELDS, photoOf } from "@/lib/photos";
 import { clashLabel, findClash } from "@/lib/clash";
 import { friendsGoingLine, friendsOf } from "@/lib/friends";
 import { RADII, distanceKm, latLngOf, toPoint, type Radius } from "@/lib/geo";
@@ -61,10 +61,10 @@ export async function GET(req: Request) {
   const faceIds = [...new Set(upcoming.flatMap(({ a }) => [...faceOrder(a), ...friendsIn(a)]))].filter((id) => ObjectId.isValid(id));
   const users = await d
     .collection("users")
-    .find({ _id: { $in: faceIds.map((id) => new ObjectId(id)) } }, { projection: { photo: 1, avatarSeed: 1, gender: 1, name: 1 } })
+    .find({ _id: { $in: faceIds.map((id) => new ObjectId(id)) } }, { projection: { ...FACE_FIELDS } })
     .toArray();
   const firstName = new Map(users.map((u) => [String(u._id), String(u.name ?? "").split(" ")[0]]));
-  const face = new Map(users.map((u) => [String(u._id), (u.photo as string) || portraitFor((u.avatarSeed as string) ?? String(u._id), u.gender as string)]));
+  const face = new Map(users.map((u) => [String(u._id), photoOf(u)]));
 
   const plans = upcoming.map(({ a, start }) => {
       const going = ins(a).length;

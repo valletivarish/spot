@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { animate, useReducedMotion } from "framer-motion";
 import { Skeleton } from "@/components/Skeleton";
 import { coverFor } from "@/lib/covers";
+import { PhotoEdit } from "@/components/PhotoEdit";
 import { switchWorld } from "@/lib/worldSwitch";
 import { Sparkles, MapPin, CalendarDays, UsersRound, Flame, ArrowLeftRight, LogOut, Settings, Heart, PenLine, ChevronRight, ImageIcon, UserRoundPlus, Megaphone } from "lucide-react";
 
@@ -17,6 +18,7 @@ type Me = {
   neighborhood: string;
   city: string;
   photo: string;
+  hasPhoto?: boolean;
   interests: string[];
   streak: number;
   groupsJoined: number;
@@ -78,12 +80,7 @@ export default function You() {
         </div>
 
         <div className="-mt-12 flex items-end justify-between px-4">
-          <img
-            src={me.photo}
-            alt={me.name}
-            className="pop-in relative size-24 rounded-full object-cover ring-4 ring-bg"
-            style={{ boxShadow: "var(--shadow-pop)" }}
-          />
+          <PhotoEdit photo={me.photo} name={me.name} hasPhoto={me.hasPhoto} onChange={(p) => p.profile && setMe({ ...me, photo: p.profile, hasPhoto: true })} />
           <Link
             href="/meet/you/edit"
             className="press mb-1 flex h-10 items-center gap-1.5 rounded-full border border-line-strong bg-surface px-4 text-[13px] font-semibold text-ink"
@@ -99,6 +96,9 @@ export default function You() {
           {place}
           {me.streak > 0 && <span className="text-ink-faint"> · out every week for {me.streak} {me.streak === 1 ? "week" : "weeks"}</span>}
         </p>
+        {!me.hasPhoto && (
+          <p className="mt-1.5 text-[13px] text-mint-deep">Tap the camera to add your photo, so people know who to look for.</p>
+        )}
         {founding && (
           <p className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-[#fdf0d2] px-3 py-1 text-[12.5px] font-semibold text-[#7a4f00]">
             <Sparkles size={13} /> Founding member of Spot {founding.city} · #{founding.rank}

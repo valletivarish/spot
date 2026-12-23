@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { ObjectId } from "mongodb";
 import { getDb } from "@/lib/db";
 import { getCurrentUser } from "@/lib/session";
-import { portraitFor } from "@/lib/photos";
+import { datingPhotoOf, photoOf } from "@/lib/photos";
 import { hiddenFor } from "@/lib/dating";
 import { convoKey, publish } from "@/lib/liveBus";
 import { callState } from "@/lib/calls";
@@ -39,7 +39,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
       id: otherId,
       name: other?.name ?? "Someone",
       neighborhood: other?.neighborhood ?? "",
-      photo: portraitFor(other?.avatarSeed ?? otherId, other?.gender as string),
+      photo: convo.kind === "dating" ? datingPhotoOf(other) : photoOf(other),
     },
     messages: messages.map((m) => ({ id: String(m._id), fromId: m.fromId, text: m.text, createdAt: m.createdAt, ...(m.date ? { date: m.date } : {}), ...(m.call ? { call: m.call } : {}) })),
   });

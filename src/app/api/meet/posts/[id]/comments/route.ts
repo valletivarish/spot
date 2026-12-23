@@ -3,7 +3,7 @@ import { hiddenFor } from "@/lib/dating";
 import { ObjectId } from "mongodb";
 import { getDb } from "@/lib/db";
 import { getCurrentUser } from "@/lib/session";
-import { portraitFor } from "@/lib/photos";
+import { FACE_FIELDS, photoOf } from "@/lib/photos";
 import { notify } from "@/lib/notify";
 
 // Comments on a Friends post. The post keeps a commentCount so the feed never counts rows.
@@ -16,7 +16,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   const hidden = await hiddenFor(d, me);
   const rows = (await d.collection("comments").find({ postId: id }).sort({ createdAt: 1 }).limit(100).toArray()).filter((c) => !hidden.has(String(c.authorId)));
   const ids = [...new Set(rows.map((c) => String(c.authorId)))].filter((x) => ObjectId.isValid(x));
-  const users = await d.collection("users").find({ _id: { $in: ids.map((x) => new ObjectId(x)) } }, { projection: { name: 1, avatarSeed: 1, gender: 1 } }).toArray();
+  const users = await d.collection("users").find({ _id: { $in: ids.map((x) => new ObjectId(x)) } }, { projection: { ...FACE_FIELDS } }).toArray();
   const byId = new Map(users.map((u) => [String(u._id), u]));
   return NextResponse.json({
     comments: rows.map((c) => {
@@ -25,7 +25,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
         id: String(c._id),
         text: c.text as string,
         createdAt: c.createdAt,
-        author: { id: String(c.authorId), name: (u?.name as string) ?? "Someone", photo: portraitFor((u?.avatarSeed as string) ?? String(c.authorId), u?.gender as string) },
+        author: { id: String(c.authorId), name: (u?.name as string) ?? "Someone", photo: photoOf(u) },
       };
     }),
   });
@@ -55,6 +55,6 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     id: String(r.insertedId),
     text: clean,
     createdAt: now,
-    author: { id: myId, name: me.name ?? "You", photo: portraitFor(me.avatarSeed ?? myId, me.gender) },
+    author: { id: myId, name: me.name ?? "You", photo: photoOf(me) },
   });
 }

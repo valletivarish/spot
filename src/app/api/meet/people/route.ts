@@ -3,7 +3,7 @@ import { isNewcomer } from "@/lib/newcomer";
 import { getDb } from "@/lib/db";
 import { getCurrentUser } from "@/lib/session";
 import { DEFAULT_CATEGORIES } from "@/lib/config";
-import { portraitFor } from "@/lib/photos";
+import { photoOf } from "@/lib/photos";
 import { friendMap, friendsOf, mutualCount } from "@/lib/friends";
 
 const CAT: Record<string, string> = Object.fromEntries(
@@ -59,7 +59,7 @@ export async function GET() {
         newHere: isNewcomer(u as { cityTenure?: unknown; createdAt?: Date }),
         shared: shared.map(pretty),
         sharedCount: shared.length,
-        photo: portraitFor(seed, u.gender as string),
+        photo: photoOf(u),
         friend: mine.get(String(u._id)) ?? "none",
         mutual: mutualCount(myFriends, theirFriends.get(String(u._id))),
       };

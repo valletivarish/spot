@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { ObjectId } from "mongodb";
 import { getDb } from "@/lib/db";
 import { getCurrentUser } from "@/lib/session";
-import { portraitFor } from "@/lib/photos";
+import { photoOf } from "@/lib/photos";
 import { coverFor } from "@/lib/covers";
 
 export async function GET() {
@@ -26,7 +26,7 @@ export async function GET() {
       neighborhood: r.neighborhood ?? "",
       photo: coverFor(actCat.get(String(r.activityId)) ?? "", seed, 600),
       likes: ((r.likes as string[]) ?? []).length,
-      author: { name: a?.name ?? "Someone", photo: portraitFor(a?.avatarSeed ?? String(r.authorId), a?.gender as string) },
+      author: { name: a?.name ?? "Someone", photo: photoOf(a) },
     };
   });
 

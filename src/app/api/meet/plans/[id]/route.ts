@@ -4,7 +4,7 @@ import { getDb } from "@/lib/db";
 import { getCurrentUser } from "@/lib/session";
 import { notify } from "@/lib/notify";
 import { DEFAULT_CATEGORIES } from "@/lib/config";
-import { portraitFor } from "@/lib/photos";
+import { FACE_FIELDS, photoOf } from "@/lib/photos";
 import { coverFor } from "@/lib/covers";
 import { clashLabel, findClash } from "@/lib/clash";
 import { chatModeOf } from "@/lib/planChat";
@@ -49,10 +49,8 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   const goingIds = rsvps.filter((r) => r.status === "in").map((r) => r.userId);
   const users = await d.collection("users").find({ _id: { $in: goingIds.map((g) => new ObjectId(g)) } }).toArray();
   const capacity = (a.capacity as number) ?? 0;
-  const photoOf = (u: { _id: unknown; photo?: unknown; avatarSeed?: unknown; gender?: unknown } | null | undefined) =>
-    u ? ((u.photo as string) || portraitFor((u.avatarSeed as string) ?? String(u._id), u.gender as string)) : "";
   const host = a.organizerId && ObjectId.isValid(String(a.organizerId))
-    ? await d.collection("users").findOne({ _id: new ObjectId(String(a.organizerId)) }, { projection: { name: 1, photo: 1, avatarSeed: 1, gender: 1 } })
+    ? await d.collection("users").findOne({ _id: new ObjectId(String(a.organizerId)) }, { projection: { ...FACE_FIELDS } })
     : null;
   const group = a.groupId ? await d.collection("groups").findOne({ _id: a.groupId }, { projection: { name: 1 } }) : null;
   const coords = (a.location as { coordinates?: number[] } | undefined)?.coordinates;

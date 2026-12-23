@@ -4,7 +4,7 @@ import { getDb } from "@/lib/db";
 import { getCurrentUser } from "@/lib/session";
 import { DEFAULT_CATEGORIES } from "@/lib/config";
 import { coverFor } from "@/lib/covers";
-import { portraitFor } from "@/lib/photos";
+import { photoOf } from "@/lib/photos";
 import { friendMap, friendsOf, mutualCount } from "@/lib/friends";
 import { categoriesFor, escapeRegex } from "@/lib/search";
 
@@ -92,7 +92,7 @@ export async function GET(req: Request) {
       id: String(u._id),
       name: u.name as string,
       neighborhood: area(u.neighborhood),
-      photo: (u.photo as string) || portraitFor((u.avatarSeed as string) ?? String(u._id), u.gender as string),
+      photo: photoOf(u),
       friend: mine.get(String(u._id)) ?? "none",
       mutual: mutualCount(myFriends, theirs.get(String(u._id))),
     })),

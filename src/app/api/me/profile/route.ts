@@ -4,7 +4,7 @@ import { getDb } from "@/lib/db";
 import { getCurrentUser } from "@/lib/session";
 import { DEFAULT_CATEGORIES } from "@/lib/config";
 import { seekingOf, ageRangeOf } from "@/lib/utils";
-import { portraitFor } from "@/lib/photos";
+import { datingPhotoOf, datingPhotosOf, photoOf } from "@/lib/photos";
 import { datingAgeOf } from "@/lib/dating";
 import { placeName } from "@/lib/geo";
 import { datingStatus } from "@/lib/datingAccess";
@@ -17,7 +17,6 @@ const pretty = (id: string) => CAT[id] ?? id.replace(/-/g, " ").replace(/\b\w/g,
 export async function GET() {
   const me = await getCurrentUser();
   if (!me?._id) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
-  const seed = me.avatarSeed ?? String(me._id);
   return NextResponse.json({
     name: me.name,
     age: datingAgeOf(me), // null until they tell us; never made up for real people
@@ -30,7 +29,9 @@ export async function GET() {
     ageRange: ageRangeOf(me),
     scope: me.datingScope ?? "anywhere",
     interests: (me.interests ?? []).map(pretty),
-    photo: portraitFor(seed, me.gender),
+    photo: photoOf(me),
+    datingPhoto: datingPhotoOf(me),
+    hasDatingPhoto: datingPhotosOf(me).length > 0,
     verified: Boolean(me.verification && me.verification !== "none"),
   });
 }

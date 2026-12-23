@@ -6,6 +6,7 @@ import { ArrowLeft, Check, Loader2 } from "lucide-react";
 import { DEFAULT_CATEGORIES } from "@/lib/config";
 import { Skeleton } from "@/components/Skeleton";
 import { haptic } from "@/lib/haptics";
+import { PhotoEdit } from "@/components/PhotoEdit";
 import { Oops, errorOf, useOops } from "../../plans/oops";
 
 const cats = DEFAULT_CATEGORIES as { id: string; label: string }[];
@@ -16,6 +17,7 @@ export default function EditProfile() {
   const router = useRouter();
   const [f, setF] = useState<Form | null>(null);
   const [areas, setAreas] = useState<string[]>([]);
+  const [photo, setPhoto] = useState({ url: "", own: false });
   const [busy, setBusy] = useState(false);
   const [msg, oops] = useOops();
 
@@ -26,6 +28,7 @@ export default function EditProfile() {
         if (d.error) return;
         setF({ name: d.name ?? "", bio: d.bio ?? "", neighborhood: d.neighborhood ?? "", interests: d.interestIds ?? [] });
         setAreas(d.areas ?? []);
+        setPhoto({ url: d.photo ?? "", own: Boolean(d.hasPhoto) });
       })
       .catch(() => {});
   }, []);
@@ -77,6 +80,7 @@ export default function EditProfile() {
         </div>
       ) : (
         <div className="mt-6 space-y-5">
+          <PhotoEdit photo={photo.url} name={f.name} hasPhoto={photo.own} onChange={(p) => p.profile && setPhoto({ url: p.profile, own: true })} />
           <label className="block">
             <span className="mb-1.5 block text-[13px] font-semibold text-ink-faint">Name</span>
             <input value={f.name} maxLength={40} onChange={(e) => setF({ ...f, name: e.target.value })} className={field} autoComplete="name" />

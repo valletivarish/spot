@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { haptic } from "@/lib/haptics";
 import { useRouter } from "next/navigation";
 import { takeNext } from "@/lib/nextPath";
+import { PhotoEdit } from "@/components/PhotoEdit";
 import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import { Loader2, Check, ArrowRight, ArrowLeft, LocateFixed, MapPin } from "lucide-react";
 import { DEFAULT_CATEGORIES } from "@/lib/config";
@@ -41,6 +42,7 @@ export default function Onboarding() {
   const [gender, setGender] = useState(draft.gender ?? "");
   const [age, setAge] = useState(draft.age ?? "");
   const [interests, setInterests] = useState<string[]>(draft.interests ?? []);
+  const [photo, setPhoto] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [step, setStep] = useState(0);
@@ -103,6 +105,10 @@ export default function Onboarding() {
 
   const toggle = (id: string) =>
     setInterests((cur) => (cur.includes(id) ? cur.filter((x) => x !== id) : cur.length < 8 ? [...cur, id] : cur));
+
+  useEffect(() => {
+    fetch("/api/me/photos").then((r) => r.json()).then((d) => setPhoto(d.profile ?? "")).catch(() => {});
+  }, []);
 
   useEffect(() => {
     sessionStorage.setItem(DRAFT, JSON.stringify({ name, gender, age, interests }));
@@ -194,6 +200,13 @@ export default function Onboarding() {
 
           {step === 0 ? (
             <div className="stagger mt-8 space-y-6">
+              <div className="flex items-center gap-4">
+                <PhotoEdit photo={photo} name={name} onChange={(p) => setPhoto(p.profile ?? "")} />
+                <p className="text-[13.5px] leading-snug text-ink-soft">
+                  <span className="block text-[15px] font-semibold text-ink">{photo ? "Looking good" : "Add a photo of you"}</span>
+                  {photo ? "Tap it to change it." : "So people recognise you when you meet. You can add it later too."}
+                </p>
+              </div>
               <div>
                 <label htmlFor="name" className="mb-2 block text-[13px] font-semibold text-ink-faint">Your name</label>
                 <input id="name" value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === "Enter" && step0Ok && go(1)}

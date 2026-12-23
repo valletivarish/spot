@@ -6,11 +6,12 @@ import { useRouter } from "next/navigation";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { ArrowLeft, Check, EyeOff, Heart, Loader2, Lock, ShieldCheck, UsersRound } from "lucide-react";
 import { haptic } from "@/lib/haptics";
+import { DatingPhotos } from "@/components/DatingPhotos";
 import { PLEDGES } from "@/lib/datingAccess";
 import { INTENTS, type DatingDetails } from "@/lib/datingProfile";
 
-// three short screens; work, habits and prompts are added later from inside Dating
-const STEPS = ["intro", "basics", "promise"] as const;
+// four short screens; work, habits and prompts are added later from inside Dating
+const STEPS = ["intro", "basics", "photos", "promise"] as const;
 type Step = (typeof STEPS)[number];
 
 const GENDERS = [
@@ -42,8 +43,8 @@ function Choice({ on, onClick, children }: { on: boolean; onClick: () => void; c
 }
 
 /**
- * The way into Dating. Easy to find from the You tab, but never sold: three short screens
- * (what it is, the basics, a promise) before anyone sees your card or you see theirs.
+ * The way into Dating. Easy to find from the You tab, but never sold: four short screens
+ * (what it is, the basics, your photos, a promise) before anyone sees your card or you see theirs.
  */
 export default function JoinDating() {
   const router = useRouter();
@@ -54,6 +55,7 @@ export default function JoinDating() {
   const [seeking, setSeeking] = useState("");
   const [details, setDetails] = useState<DatingDetails>({});
   const [pledges, setPledges] = useState<Set<string>>(new Set());
+  const [photos, setPhotos] = useState<number>(0);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
 
@@ -65,6 +67,7 @@ export default function JoinDating() {
         if (d.age) setAge(String(d.age));
         if (["female", "male", "nonbinary"].includes(d.gender)) setGender(d.gender);
         if (d.seeking) setSeeking(d.seeking);
+        setPhotos(d.photos ?? 0);
       })
       .catch(() => {});
   }, [router]);
@@ -98,7 +101,7 @@ export default function JoinDating() {
   }
 
   const canNext =
-    step === "basics" ? ageN >= 18 && ageN <= 99 && !!gender && !!seeking : step === "promise" ? pledges.size === PLEDGES.length : true;
+    step === "basics" ? ageN >= 18 && ageN <= 99 && !!gender && !!seeking : step === "photos" ? photos > 0 : step === "promise" ? pledges.size === PLEDGES.length : true;
 
   return (
     <main className="relative flex min-h-dvh flex-col px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-[max(0.75rem,env(safe-area-inset-top))]">
@@ -208,6 +211,14 @@ export default function JoinDating() {
                 })}
               </div>
               <p className="mt-6 text-[12.5px] text-ink-faint">Work, habits and a prompt can wait. Add them from your dating profile when you like.</p>
+            </>
+          )}
+
+          {step === "photos" && (
+            <>
+              <h1 className="font-display text-[30px] font-normal leading-tight text-ink">Your photos</h1>
+              <p className="mb-5 mt-2 text-[14.5px] text-ink-soft">At least one clear photo of your face. Only people in Dating can see these; they stay separate from your Friends photo.</p>
+              <DatingPhotos onCount={setPhotos} />
             </>
           )}
 

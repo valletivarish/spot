@@ -4,7 +4,7 @@ import { getCurrentUser } from "@/lib/session";
 import { ObjectId } from "mongodb";
 import { DEFAULT_CATEGORIES } from "@/lib/config";
 import { coverFor } from "@/lib/covers";
-import { portraitFor } from "@/lib/photos";
+import { FACE_FIELDS, photoOf } from "@/lib/photos";
 import { distanceKm, latLngOf, neighborhoodByName } from "@/lib/geo";
 import { MAX_GROUPS_RUN, parseGroup } from "@/lib/groupDraft";
 import { areasIn } from "@/lib/areas";
@@ -48,9 +48,9 @@ export async function GET() {
   const memberIds = [...new Set(docs.flatMap((g) => ((g.members as Member[]) ?? []).slice(0, 5).map((m) => String(m.userId))))].filter((x) => ObjectId.isValid(x));
   const users = await d
     .collection("users")
-    .find({ _id: { $in: memberIds.map((x) => new ObjectId(x)) } }, { projection: { photo: 1, avatarSeed: 1, gender: 1 } })
+    .find({ _id: { $in: memberIds.map((x) => new ObjectId(x)) } }, { projection: { ...FACE_FIELDS } })
     .toArray();
-  const face = new Map(users.map((u) => [String(u._id), (u.photo as string) || portraitFor((u.avatarSeed as string) ?? String(u._id), u.gender as string)]));
+  const face = new Map(users.map((u) => [String(u._id), photoOf(u)]));
 
   // Next linked session per group (the first upcoming plan with this groupId).
   const acts = await d

@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { ObjectId } from "mongodb";
 import { db } from "@/lib/collections";
 import { getCurrentUser } from "@/lib/session";
-import { portraitFor } from "@/lib/photos";
+import { photoOf } from "@/lib/photos";
 import { getDb } from "@/lib/db";
 import { sendDueReminders } from "@/lib/checkin";
 
@@ -32,7 +32,7 @@ export async function GET(req: Request) {
       href: n.href ?? null,
       read: n.read,
       createdAt: n.createdAt,
-      ...(u ? { actor: { name: u.name, photo: portraitFor(u.avatarSeed ?? String(u._id), u.gender) } } : {}),
+      ...(u ? { actor: { name: u.name, photo: photoOf(u) } } : {}),
     };
   });
   return NextResponse.json({ items, unread });

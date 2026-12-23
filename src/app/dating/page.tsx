@@ -38,6 +38,7 @@ type Card = {
   interests: string[];
   bio: string;
   photo: string;
+  photos?: string[];
   verified: boolean;
   isNew?: boolean;
   prompts?: DatingPrompt[];
@@ -76,6 +77,21 @@ function Verified({ size = 20 }: { size?: number }) {
   return <BadgeCheck size={size} className="mb-1 shrink-0 text-white" fill="var(--rose)" aria-label="Verified" />;
 }
 
+
+/** Not them in the photo? One tap sends it to our team; the person isn't told who reported. */
+function ReportPhoto({ id, name }: { id: string; name: string }) {
+  const [state, setState] = useState<"" | "ask" | "sent" | "failed">("");
+  async function send() {
+    const r = await fetch("/api/safety/report", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ targetId: id, reason: "fake profile" }) }).catch(() => null);
+    setState(r?.ok ? "sent" : "failed");
+  }
+  if (state === "sent") return <p role="status" className="py-3 text-center text-[13px] text-ink-soft">Thanks. We&apos;ll look at {name.split(" ")[0]}&apos;s profile.</p>;
+  return (
+    <button onClick={() => (state === "ask" || state === "failed" ? send() : setState("ask"))} className="press w-full py-3 text-center text-[13px] font-semibold text-ink-faint">
+      {state === "ask" ? "Tap again to report this as a fake profile" : state === "failed" ? "Couldn't send. Tap to try again" : "These photos aren't real? Report"}
+    </button>
+  );
+}
 
 // A full Hinge-style profile: real portrait, their own prompt answers, then cards derived from real data (no stock filler).
 function ProfileSheet({ card, onClose, onPass, onLike, likePaused }: { card: Card; onClose: () => void; onPass: () => void; onLike: () => void; likePaused?: boolean }) {
@@ -154,6 +170,11 @@ function ProfileSheet({ card, onClose, onPass, onLike, likePaused }: { card: Car
 
         <Basics d={card.details} />
 
+        {card.photos?.map((src, k) => (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img key={src} src={src} alt={`${card.name}, photo ${k + 2}`} loading="lazy" className="aspect-[4/5] w-full rounded-[28px] object-cover" />
+        ))}
+
         {/* collage: one wide tile, a pair, or a tall tile beside a stacked pair (odd counts) */}
         {!!card.gallery?.length && (
           <div className="grid auto-rows-[11.5rem] grid-cols-2 gap-2">
@@ -209,6 +230,8 @@ function ProfileSheet({ card, onClose, onPass, onLike, likePaused }: { card: Car
             <MapPin size={16} className="text-rose" /> {card.neighborhood}
           </p>
         </div>
+
+        <ReportPhoto id={card.id} name={card.name} />
       </div>
 
       <div className="fixed inset-x-0 bottom-0 mx-auto flex max-w-[440px] items-center justify-center gap-5 bg-gradient-to-t from-bg via-bg/90 to-transparent px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-8">
@@ -383,6 +406,8 @@ export default function DatingDiscover() {
   const [likedMe, setLikedMe] = useState(0);
   // joining asks only the basics; until work and a prompt are added, a quiet nudge sits above the deck
   const [cardGap, setCardGap] = useState(false);
+  // joined before photos were needed: hidden from others until one is added
+  const [noPhoto, setNoPhoto] = useState(false);
   // conversations where the other person is waiting on me; at the limit, likes pause (passing still works)
   const [yourTurn, setYourTurn] = useState(0);
   const likePaused = yourTurn >= YOUR_TURN_LIMIT;
@@ -480,7 +505,8 @@ export default function DatingDiscover() {
     fetch("/api/me/profile")
       .then((r) => r.json())
       .then((d) => {
-        setMyPhoto(d.photo ?? "");
+        setMyPhoto(d.datingPhoto ?? "");
+        setNoPhoto(d.hasDatingPhoto === false);
         setMyHood(d.neighborhood ?? "");
         setMyCity(d.city ?? "");
         if (d.seeking) {
@@ -757,15 +783,15 @@ export default function DatingDiscover() {
           </button>
         </div>
       </header>
-      {cardGap && !likePaused && (
+      {(noPhoto || cardGap) && !likePaused && (
         <button
           onClick={() => router.push("/dating/profile")}
           className="press pop-in mb-3 flex shrink-0 items-center gap-3 rounded-[22px] border border-line bg-surface px-4 py-2.5 text-left"
         >
           <Sparkles size={16} className="shrink-0 text-rose" />
           <span className="min-w-0 flex-1">
-            <span className="block text-[14px] font-semibold leading-snug text-ink">Finish your card</span>
-            <span className="block text-[12px] text-ink-soft">Add your work and one prompt. Cards with both get more replies.</span>
+            <span className="block text-[14px] font-semibold leading-snug text-ink">{noPhoto ? "Add your photo to be seen" : "Finish your card"}</span>
+            <span className="block text-[12px] text-ink-soft">{noPhoto ? "Nobody sees your card until it has a photo of you." : "Add your work and one prompt. Cards with both get more replies."}</span>
           </span>
           <span className="shrink-0 text-[13px] font-semibold text-rose">Add</span>
         </button>

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { DatingPhotos } from "@/components/DatingPhotos";
 import { DatingDetailsEditor } from "@/components/DatingDetailsEditor";
 import type { DatingDetails } from "@/lib/datingProfile";
 import { motion, useReducedMotion } from "framer-motion";
@@ -19,6 +20,7 @@ type Profile = {
   seeking: "women" | "men" | "everyone";
   interests: string[];
   photo: string;
+  datingPhoto: string;
   verified: boolean;
 };
 
@@ -32,6 +34,7 @@ export default function DatingProfile() {
   const [p, setP] = useState<Profile | null>(null);
   const [editing, setEditing] = useState(false);
   const [bio, setBio] = useState("");
+  const [cardPhoto, setCardPhoto] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const reduce = useReducedMotion();
   const [prompts, setPrompts] = useState<DatingPrompt[]>([]);
@@ -142,7 +145,7 @@ export default function DatingProfile() {
         <h1 className="pb-3 font-display text-[32px] font-semibold leading-none text-ink">Your card</h1>
         <div className="relative h-[52dvh] w-full overflow-hidden rounded-[32px] bg-surface-2" style={{ boxShadow: "var(--shadow-card)" }}>
           <motion.img
-            src={p.photo}
+            src={cardPhoto ?? p.datingPhoto}
             alt={p.name}
             initial={reduce ? false : { scale: 1.06 }}
             animate={{ scale: 1 }}
@@ -166,6 +169,11 @@ export default function DatingProfile() {
       </div>
 
       <div className="stagger space-y-5 px-4 py-5">
+        <section className="rounded-[24px] border border-white/[0.08] bg-white/[0.04] p-5">
+          <h2 className="font-sans text-[13px] font-semibold tracking-normal text-ink-faint">Your photos</h2>
+          <p className="mb-3 mt-1 text-[12.5px] text-ink-faint">Only people in Dating see these. The first one is your card.</p>
+          <DatingPhotos onCount={() => {}} onFirst={(url) => setCardPhoto(url)} />
+        </section>
         <section className="rounded-[24px] border border-white/[0.08] bg-white/[0.04] p-5">
           <div className="flex items-center justify-between">
             <h2 className="font-sans text-[13px] font-semibold tracking-normal text-ink-faint">About you</h2>
