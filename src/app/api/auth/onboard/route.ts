@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { ObjectId } from "mongodb";
 import { getDb } from "@/lib/db";
 import { getCurrentUser } from "@/lib/session";
+import { isTenure } from "@/lib/newcomer";
 
 export async function POST(req: Request) {
   const me = await getCurrentUser();
@@ -20,6 +21,7 @@ export async function POST(req: Request) {
   if (["female", "male", "nonbinary", "unspecified"].includes(b.gender)) set.gender = b.gender;
   if (typeof b.age !== "number" || b.age < 18 || b.age > 99) return NextResponse.json({ error: "Spot is for people 18 and over" }, { status: 400 });
   set.age = Math.round(b.age);
+  if (isTenure(b.cityTenure)) set.cityTenure = b.cityTenure;
 
   const d = await getDb();
   await d.collection("users").updateOne({ _id: new ObjectId(String(me._id)) }, { $set: set });
