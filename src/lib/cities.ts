@@ -195,3 +195,10 @@ export function canonicalCity(name: unknown): string {
   if (c) return c.name;
   return typeof name === "string" ? name.trim().slice(0, 80) : "";
 }
+
+/** "Vanakkam, Priya" in Chennai; a plain "Hey" where we don't know the local hello. */
+export function greeting(city: unknown, name?: string): string {
+  const first = (name ?? "").trim().split(/\s+/)[0];
+  const hi = cityByName(city)?.hello ?? "Hey";
+  return first ? `${hi}, ${first}` : `${hi}!`;
+}

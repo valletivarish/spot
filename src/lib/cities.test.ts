@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import categories from "@/config/categories.json";
-import { CITIES, canonicalCity, cityByName } from "./cities";
+import { CITIES, canonicalCity, cityByName, greeting } from "./cities";
 import { areasOf, cityNear, distanceKm, landmarksFor, NEIGHBORHOODS } from "./geo";
 
 describe("cityByName / canonicalCity", () => {
@@ -48,4 +48,11 @@ describe("catalogue", () => {
     expect(landmarksFor("Mumbai")[0].name).toBe("Marine Drive");
     expect(landmarksFor("Indore")[0].name).toBe("Hi-Tech City");
   });
+});
+
+it("greets in the city's own words", () => {
+  expect(greeting("Chennai", "Priya Raman")).toBe("Vanakkam, Priya");
+  expect(greeting("Bangalore", "Arjun")).toBe("Namaskara, Arjun");
+  expect(greeting("Indore", "Neha")).toBe("Hey, Neha");
+  expect(greeting("Kolkata", "")).toBe("Nomoshkar!");
 });

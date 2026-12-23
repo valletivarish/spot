@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { greeting } from "@/lib/cities";
 import Link from "next/link";
 import { AnimatePresence } from "framer-motion";
 import { Navigation, ArrowRight } from "lucide-react";
@@ -49,7 +50,7 @@ export default function Home() {
   const [myId, setMyId] = useState("");
   const [next, setNext] = useState<string | null>(null);
   const [stories, setStories] = useState<Story[]>([]);
-  const [me, setMe] = useState<{ photo: string; name: string } | null>(null);
+  const [me, setMe] = useState<{ photo: string; name: string; city: string } | null>(null);
   const [composing, setComposing] = useState(false);
   const [commentsFor, setCommentsFor] = useState<Post | null>(null);
   const loadingMore = useRef(false);
@@ -59,7 +60,7 @@ export default function Home() {
 
 
   useEffect(() => {
-    fetch("/api/me/profile").then((r) => r.json()).then((d) => d?.photo && setMe({ photo: d.photo, name: d.name ?? "" })).catch(() => {});
+    fetch("/api/me/profile").then((r) => r.json()).then((d) => d?.photo && setMe({ photo: d.photo, name: d.name ?? "", city: d.city ?? "" })).catch(() => {});
     fetch("/api/meet/plans").then((r) => r.json()).then((d) => setPlans(d.plans ?? [])).catch(() => setPlans([]));
     fetch("/api/ads/feed").then((r) => r.json()).then((d) => setAds(d.ads ?? [])).catch(() => setAds([]));
   }, []);
@@ -206,8 +207,11 @@ export default function Home() {
 
   return (
     <div className="pt-2">
+      {/* A hello in your city's own words */}
+      {me && <p className="rise px-4 font-display text-[24px] font-semibold leading-tight text-ink">{greeting(me.city, me.name)}</p>}
+
       {/* City pulse */}
-      <div className="flex min-h-10 items-center justify-between gap-3 px-4">
+      <div className={`flex min-h-10 items-center justify-between gap-3 px-4 ${me ? "mt-1" : ""}`}>
         {vibes === null ? (
           <Skeleton className="h-4 w-40" />
         ) : (
