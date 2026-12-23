@@ -8,6 +8,7 @@
     "start": "next start",
     "lint": "eslint",
     "seed": "tsx scripts/seed.ts",
+    "demo:refresh": "tsx scripts/refresh-demo-plans.ts",
     "test": "vitest run",
     "test:e2e": "playwright test"
   },
