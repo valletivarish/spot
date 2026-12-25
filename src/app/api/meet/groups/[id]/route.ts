@@ -107,19 +107,27 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   const d = await getDb();
   const myId = String(me._id);
 
+  const g = await d.collection("groups").findOne({ _id: new ObjectId(id) }, { projection: { name: 1, members: 1, womenOnly: 1 } });
+  if (!g) return NextResponse.json({ error: "not found" }, { status: 404 });
+  const members = (g.members as { userId: string; role: string }[]) ?? [];
+  const mine = members.find((m) => String(m.userId) === myId);
+
   if (action === "leave") {
-    await d.collection("groups").updateOne({ _id: new ObjectId(id) }, { $pull: { members: { userId: myId } } } as never);
+    // the last admin can't walk out and leave a group nobody runs
+    if (mine?.role === "admin" && members.filter((m) => m.role === "admin").length === 1 && members.length > 1)
+      return NextResponse.json({ error: "Make someone else an admin before you leave" }, { status: 409 });
+    await d.collection("groups").updateOne({ _id: g._id }, { $pull: { members: { userId: myId } } } as never);
     return NextResponse.json({ joined: false });
   }
-  const wasIn = await d.collection("groups").updateOne({ _id: new ObjectId(id) }, { $pull: { members: { userId: myId } } } as never);
-  await d.collection("groups").updateOne(
-    { _id: new ObjectId(id) },
+  // already in: nothing changes (an admin tapping Join again stays admin)
+  if (mine) return NextResponse.json({ joined: true });
+  if (g.womenOnly && me.gender !== "female") return NextResponse.json({ error: "This group is for women only" }, { status: 403 });
+  const r = await d.collection("groups").updateOne(
+    { _id: g._id, "members.userId": { $ne: myId } },
     { $push: { members: { userId: myId, role: "member", joinedAt: new Date(), attendance: 0 } } } as never
   );
-  if (!wasIn.modifiedCount) {
-    const g = await d.collection("groups").findOne({ _id: new ObjectId(id) }, { projection: { name: 1, members: 1 } });
-    const admins = ((g?.members as { userId: string; role: string }[]) ?? []).filter((m) => m.role === "admin");
-    for (const a of admins) await notify(a.userId, "join", `${me.name} joined ${g?.name}`, `/meet/groups/${id}`, me._id);
+  if (r.modifiedCount) {
+    for (const a of members.filter((m) => m.role === "admin")) await notify(a.userId, "join", `${me.name} joined ${g.name}`, `/meet/groups/${id}`, me._id);
   }
   return NextResponse.json({ joined: true });
 }

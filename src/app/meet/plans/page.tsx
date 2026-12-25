@@ -775,6 +775,15 @@ function GroupsList({ groups, setGroups }: { groups: Group[] | null; setGroups: 
           </div>
         </section>
       )}
+      <section aria-label="Start a group" className="mt-6 px-4">
+        <Link href="/meet/groups/new" className="press flex items-center gap-3 rounded-3xl border border-dashed border-line-strong p-4">
+          <span className="grid size-11 shrink-0 place-items-center rounded-full bg-mint-soft text-mint-deep"><Plus size={20} /></span>
+          <span className="min-w-0">
+            <span className="block text-[15px] font-semibold text-ink">Can&apos;t find your kind of group?</span>
+            <span className="block text-[13px] text-ink-soft">Start one. People nearby who are into it will see it.</span>
+          </span>
+        </Link>
+      </section>
     </>
   );
 }

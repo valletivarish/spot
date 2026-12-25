@@ -22,8 +22,18 @@ export async function POST(_req: Request, { params }: { params: Promise<{ id: st
   if (await d.collection("adEvents").findOne({ adId: id, userId: String(me._id), type: "click", createdAt: { $gte: dayAgo } }, { projection: { _id: 1 } }))
     return NextResponse.json(href);
   const cost = ad.rateCents ?? 0;
-  const balanceAfter = Math.max(0, (biz?.walletBalanceCents ?? 0) - cost);
   const now = new Date();
+  // take the money atomically, and only if it's there, so two clicks at once can't both bill one balance
+  const paid = await d.collection("businesses").findOneAndUpdate(
+    { _id: new ObjectId(String(ad.businessId)), walletBalanceCents: { $gte: cost } },
+    { $inc: { walletBalanceCents: -cost } },
+    { returnDocument: "after" },
+  );
+  if (!paid) {
+    await d.collection("ads").updateOne({ _id: new ObjectId(id) }, { $set: { status: "paused" } });
+    return NextResponse.json(href);
+  }
+  const balanceAfter = Number(paid.walletBalanceCents ?? 0);
 
   await d.collection("adEvents").insertOne({
     adId: id,
@@ -34,7 +44,6 @@ export async function POST(_req: Request, { params }: { params: Promise<{ id: st
     placement: "feed",
     createdAt: now,
   });
-  await d.collection("businesses").updateOne({ _id: new ObjectId(String(ad.businessId)) }, { $set: { walletBalanceCents: balanceAfter } });
   await d.collection("walletTransactions").insertOne({
     businessId: String(ad.businessId),
     kind: "debit_ad",

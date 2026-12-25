@@ -4,11 +4,14 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { BadgeCheck, ArrowUpRight } from "lucide-react";
 import type { FeedAd } from "./SponsoredCard";
+import { AdMenu, adLabel, openAd } from "./AdMeta";
 
 // Priority ad placement: a swipeable, auto-rotating carousel so every eligible
 // advertiser gets an equal, prominent slot at the top of the surface.
-export function AdCarousel({ ads, accent = "mint" }: { ads: FeedAd[]; accent?: "mint" | "rose" }) {
+export function AdCarousel({ ads: given, accent = "mint" }: { ads: FeedAd[]; accent?: "mint" | "rose" }) {
   const router = useRouter();
+  const [hidden, setHidden] = useState<string[]>([]);
+  const ads = given.filter((a) => !hidden.includes(a.id));
   const trackRef = useRef<HTMLDivElement>(null);
   const pauseUntil = useRef(0); // auto-play paused while/after the user interacts
   const progUntil = useRef(0); // window where scroll events are our own (not the user's)
@@ -38,16 +41,7 @@ export function AdCarousel({ ads, accent = "mint" }: { ads: FeedAd[]; accent?: "
     setIdx(Math.round(el.scrollLeft / el.clientWidth));
   }
 
-  async function go(ad: FeedAd) {
-    let href = ad.ctaHref || "/";
-    try {
-      const r = await fetch(`/api/ads/${ad.id}/click`, { method: "POST" });
-      const d = await r.json();
-      href = d.ctaHref || href;
-    } catch {}
-    if (/^https?:\/\//.test(href)) window.open(href, "_blank");
-    else router.push(href);
-  }
+  const go = (ad: FeedAd) => openAd(ad, router.push);
 
   if (!ads.length) return null;
   const tone = accent === "rose" ? "text-rose" : "text-mint-deep";
@@ -61,21 +55,22 @@ export function AdCarousel({ ads, accent = "mint" }: { ads: FeedAd[]; accent?: "
         className="no-bar flex snap-x snap-mandatory overflow-x-auto"
       >
         {ads.map((ad) => (
-          <div key={ad.id} className="w-full shrink-0 snap-center px-px">
+          <div key={ad.id} className="relative w-full shrink-0 snap-center px-px">
             {/* Native, quiet: reads like a place card, never louder than real content */}
             <button onClick={() => go(ad)} className="press flex w-full items-center gap-3 rounded-3xl border border-line bg-surface p-3 text-left">
               <img src={ad.cover} alt="" className="size-[72px] shrink-0 rounded-2xl object-cover" />
               <span className="min-w-0 flex-1">
-                <span className="flex items-center gap-1 text-[12px] text-ink-faint">
-                  Sponsored ·<span className="truncate font-semibold text-ink-soft">{ad.business.name}</span>
-                  {ad.business.verified && <BadgeCheck size={12} className={`shrink-0 ${tone}`} />}
-                </span>
+                <span className="block truncate pr-8 text-[12px] text-ink-faint">{adLabel(ad)}</span>
                 <span className="mt-0.5 block truncate font-display text-[17px] font-semibold leading-tight text-ink">{ad.headline}</span>
-                <span className={`mt-1 flex items-center gap-0.5 text-[13px] font-semibold ${tone}`}>
-                  {ad.ctaLabel} <ArrowUpRight size={14} />
+                <span className="mt-1 flex min-w-0 items-center gap-1 text-[13px]">
+                  <span className="truncate font-semibold text-ink-soft">{ad.business.name}</span>
+                  {ad.business.verified && <BadgeCheck size={12} className={`shrink-0 ${tone}`} />}
+                  <span className="text-ink-faint">·</span>
+                  <span className={`flex shrink-0 items-center gap-0.5 font-semibold ${tone}`}>{ad.ctaLabel} <ArrowUpRight size={14} /></span>
                 </span>
               </span>
             </button>
+            <AdMenu ad={ad} className="absolute right-2.5 top-2.5" onHide={() => setHidden((h) => [...h, ad.id])} />
           </div>
         ))}
       </div>

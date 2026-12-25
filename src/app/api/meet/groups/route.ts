@@ -6,6 +6,8 @@ import { DEFAULT_CATEGORIES } from "@/lib/config";
 import { coverFor } from "@/lib/covers";
 import { portraitFor } from "@/lib/photos";
 import { distanceKm, latLngOf, neighborhoodByName } from "@/lib/geo";
+import { MAX_GROUPS_RUN, parseGroup } from "@/lib/groupDraft";
+import { areasIn } from "@/lib/areas";
 import { friendsOf } from "@/lib/friends";
 import { groupReason, groupScore } from "@/lib/groupRank";
 
@@ -102,4 +104,40 @@ export async function GET() {
   // yours first, then the best suggestions
   groups.sort((a, b) => Number(b.joined) - Number(a.joined) || (score.get(b.id) ?? 0) - (score.get(a.id) ?? 0));
   return NextResponse.json({ groups: groups.slice(0, 24) });
+}
+
+// Start a group: you're its admin and first member. It meets in your city.
+export async function POST(req: Request) {
+  const me = await getCurrentUser();
+  if (!me?._id) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  if (!me.city) return NextResponse.json({ error: "Set your city first" }, { status: 400 });
+  const b = (await req.json().catch(() => ({}))) as Record<string, unknown>;
+  const d = await getDb();
+  const { draft, problem } = parseGroup(b, Object.keys(CAT), await areasIn(d, me.city), me.gender as string | undefined);
+  if (problem) return NextResponse.json({ error: problem }, { status: 400 });
+
+  const myId = String(me._id);
+  const running = await d.collection("groups").countDocuments({ members: { $elemMatch: { userId: myId, role: "admin" } } });
+  if (running >= MAX_GROUPS_RUN) return NextResponse.json({ error: `You already run ${MAX_GROUPS_RUN} groups` }, { status: 409 });
+  const twin = await d.collection("groups").findOne({ city: me.city, name: { $regex: `^${draft.name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`, $options: "i" } });
+  if (twin) return NextResponse.json({ error: "There's already a group with that name here", id: String(twin._id) }, { status: 409 });
+
+  const now = new Date();
+  const doc = {
+    name: draft.name,
+    category: draft.category,
+    neighborhood: draft.neighborhood,
+    city: me.city,
+    description: draft.description || `${draft.name}: ${CAT[draft.category]} in ${draft.neighborhood}. Come along.`,
+    coverSeed: `${draft.name}-${now.getTime()}`,
+    access: "open",
+    womenOnly: draft.womenOnly,
+    members: [{ userId: myId, role: "admin", joinedAt: now, attendance: 0 }],
+    recurringDays: draft.recurringDays,
+    recurringTime: draft.recurringTime,
+    createdBy: myId,
+    createdAt: now,
+  };
+  const r = await d.collection("groups").insertOne(doc);
+  return NextResponse.json({ id: String(r.insertedId) });
 }

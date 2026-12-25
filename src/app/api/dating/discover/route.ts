@@ -12,6 +12,7 @@ import { datingStatus } from "@/lib/datingAccess";
 import { distanceKm, latLngOf } from "@/lib/geo";
 import { friendsOf, mutualCount } from "@/lib/friends";
 import { inCommon, passesFilters, cleanFilters, type DatingDetails } from "@/lib/datingProfile";
+import { firstDateIdea, fitScore, rankDeck } from "@/lib/datingRank";
 
 const CAT_LABEL: Record<string, string> = Object.fromEntries(
   (DEFAULT_CATEGORIES as { id: string; label: string }[]).map((c) => [c.id, c.label])
@@ -137,11 +138,27 @@ export async function GET() {
   ]);
   const mineF = graph.get(myId) ?? new Set<string>();
   const meSide = { details: (me.datingDetails as DatingDetails | undefined) ?? {}, interests: (me.interests as string[] | undefined) ?? [] };
-  const deck = cards.map(({ interestPics, interestIds, ...c }) => {
+  const fit = new Map<string, number>();
+  const deckAll = cards.map(({ interestPics, interestIds, ...c }) => {
     const samePlans = together
       .filter((a) => ((a.rsvps as { userId: string; status: string }[]) ?? []).some((r) => r.userId === c.id && r.status === "in"))
       .map((a) => String(a.title));
-    const common = inCommon(meSide, { details: c.details, interests: interestIds }, { samePlans, mutualFriends: mutualCount(mineF, graph.get(c.id)) }, pretty);
+    const mutualFriends = mutualCount(mineF, graph.get(c.id));
+    const common = inCommon(meSide, { details: c.details, interests: interestIds }, { samePlans, mutualFriends }, pretty);
+    fit.set(
+      c.id,
+      fitScore({
+        samePlans: samePlans.length,
+        mutualFriends,
+        sharedInterests: meSide.interests.filter((x) => interestIds.includes(x)).length,
+        sameIntent: Boolean(meSide.details.intent && meSide.details.intent === c.details.intent),
+        km: c.distanceKm,
+        away: Boolean(c.away),
+        verified: c.verified,
+        hasPrompts: c.prompts.some((x) => x.a?.trim()),
+        isNew: c.isNew,
+      }),
+    );
     const mine = recent.filter((p) => p.authorId === c.id);
     const postPics = mine
       .map((p) => ({ src: p.hasImage ? `/api/meet/posts/${p._id}/image` : ((p.photo as string | undefined) ?? ""), label: (p.text as string | undefined) ?? "" }))
@@ -154,6 +171,8 @@ export async function GET() {
       vibe: latest ? { text: latest.text as string, at: new Date(latest.createdAt as Date).toISOString(), place: (latest.neighborhood as string) ?? "" } : null,
     };
   });
+  // best fit first (shared plans, friends, interests, intent, then closeness), reshuffled a little each day
+  const deck = rankDeck(deckAll, (c) => fit.get(c.id) ?? 0, Math.floor(Date.now() / 864e5) + myId.length);
 
   const matchedWith = new Set(myMatches.flatMap((m) => (m.pair as string[]).map(String)));
   const likesOut = myLikes.filter((l) => !matchedWith.has(String(l.toId)) && !hidden.has(String(l.toId))).length;
@@ -237,7 +256,16 @@ export async function POST(req: Request) {
     ok: true,
     matched,
     match: matched && other
-      ? { id: String(other._id), name: other.name, photo: portraitFor(other.avatarSeed ?? String(other._id), other.gender as string) }
+      ? {
+          id: String(other._id),
+          name: other.name,
+          photo: portraitFor(other.avatarSeed ?? String(other._id), other.gender as string),
+          // an easy, public first date from what you both like
+          ...(() => {
+            const f = firstDateIdea((me.interests as string[] | undefined) ?? [], (other.interests as string[] | undefined) ?? []);
+            return { idea: f.idea, ideaBecause: f.because ? pretty(f.because) : null };
+          })(),
+        }
       : null,
   });
 }

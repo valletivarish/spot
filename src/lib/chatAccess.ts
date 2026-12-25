@@ -1,5 +1,5 @@
 import { ObjectId, type Db } from "mongodb";
-import { hiddenFor } from "./dating";
+import { CLOSE_MESSAGE, hiddenFor } from "./dating";
 
 type Me = { _id?: unknown; blockedIds?: unknown[]; datingJoinedAt?: unknown };
 
@@ -24,9 +24,11 @@ export async function convoFor(d: Db, me: Me, id: string) {
   return { convo, myId, otherId };
 }
 
-/** Messages each person has typed, for the call unlock. Call logs don't count. */
+/** Messages each person has typed, for the call unlock. */
 export async function typedCounts(d: Db, convoId: string, myId: string, otherId: string) {
-  const typed = (fromId: string) => d.collection("messages").countDocuments({ convoId, fromId, call: { $exists: false } });
+  // call logs, date invites and the goodbye message aren't conversation
+  const typed = (fromId: string) =>
+    d.collection("messages").countDocuments({ convoId, fromId, call: { $exists: false }, date: { $exists: false }, text: { $ne: CLOSE_MESSAGE } });
   const [mine, theirs] = await Promise.all([typed(myId), typed(otherId)]);
   return { mine, theirs };
 }

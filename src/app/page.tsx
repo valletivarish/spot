@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import { endStaleSession } from "@/lib/staleSession";
 import { useRouter } from "next/navigation";
 import { motion, useReducedMotion, type Variants } from "framer-motion";
 import { Heart, Users, ArrowUpRight } from "lucide-react";
@@ -48,12 +49,14 @@ export default function Entry() {
     fetch("/api/me/profile")
       .then((r) => {
         if (!r.ok) {
-          router.replace("/welcome");
+          endStaleSession();
           return null;
         }
         return r.json();
       })
       .then((d) => {
+        // someone who quit onboarding half way finishes it first (no name or no city yet)
+        if (d && (!String(d.name ?? "").trim() || !d.city)) return router.replace("/onboarding");
         // Spot is friends first: unless you chose Dating, there's only one side, so go straight there
         if (d && d.datingStatus !== "on") return router.replace("/meet");
         if (d?.city) setCity(d.city);

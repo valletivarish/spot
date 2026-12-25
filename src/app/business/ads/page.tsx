@@ -4,9 +4,13 @@ import { useEffect, useState, useCallback } from "react";
 import { animate, motion, AnimatePresence, useReducedMotion, useMotionValue, useTransform } from "framer-motion";
 import { Loader2, Megaphone, Wallet, Plus } from "lucide-react";
 import { Skeleton, CardSkeleton } from "@/components/Skeleton";
+import { MAX_AD_INTERESTS, RADIUS_CHOICES, REACHES, type Reach } from "@/lib/adTargeting";
+import { DEFAULT_CATEGORIES } from "@/lib/config";
+
+const CATS = DEFAULT_CATEGORIES as { id: string; label: string }[];
 
 type Ad = { id: string; headline: string; status: string; rateCents: number; budgetCents: number; spentCents: number; clicks: number };
-type Data = { hasBusiness: boolean; business?: { name: string; walletBalanceCents: number; city: string; neighborhood: string }; ads?: Ad[] };
+type Data = { hasBusiness: boolean; business?: { name: string; walletBalanceCents: number; city: string; neighborhood: string; hasLocation?: boolean }; ads?: Ad[] };
 
 const rupees = (c: number) => `Rs ${(c / 100).toLocaleString("en-IN")}`;
 const TONE: Record<string, string> = { pending: "bg-ember/20 text-ember", active: "bg-mint-soft text-mint", paused: "bg-surface-2 text-ink-soft", rejected: "bg-rose-soft text-rose" };
@@ -51,7 +55,10 @@ export default function BusinessAds() {
   const [headline, setHeadline] = useState("");
   const [body, setBody] = useState("");
   const [ctaLabel, setCta] = useState("Claim offer");
-  const [targetCity, setTargetCity] = useState(true);
+  const [reach, setReach] = useState<Reach>("nearby");
+  const [radiusKm, setRadius] = useState<number>(5);
+  const [interests, setInterests] = useState<string[]>([]);
+  const [allIndia, setAllIndia] = useState(false);
   const [rate, setRate] = useState(500);
   const [budget, setBudget] = useState(200000);
   const [link, setLink] = useState("");
@@ -68,6 +75,7 @@ export default function BusinessAds() {
     : !(rate >= 100 && rate <= 5000) ? "Per click must be Rs 1 to Rs 50"
     : !(budget >= 10000 && budget <= 10000000) ? "Budget must be Rs 100 to Rs 1,00,000"
     : link.trim() && !/^https:\/\/\S+\.\S+$/.test(link.trim()) ? "Link must start with https://"
+    : reach === "interest" && !interests.length ? "Pick at least one interest"
     : "";
 
   async function create() {
@@ -78,7 +86,7 @@ export default function BusinessAds() {
       const r = await fetch("/api/business/ads", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ headline, body, ctaLabel, ctaHref: link.trim(), targetCity, rateCents: rate, budgetCents: budget }),
+        body: JSON.stringify({ headline, body, ctaLabel, ctaHref: link.trim(), reach, radiusKm, interests, allIndia, rateCents: rate, budgetCents: budget }),
       }).catch(() => null);
       const d = await r?.json().catch(() => null);
       if (!r?.ok) return setNote({ ok: false, text: d?.error ?? "Couldn't submit. Try again" });
@@ -104,7 +112,15 @@ export default function BusinessAds() {
       </div>
     );
   }
-  if (!data.hasBusiness) return <div className="grid h-dvh place-items-center px-8 text-center text-ink-soft">This account does not own a business yet.</div>;
+  if (!data.hasBusiness)
+    return (
+      <div className="grid h-dvh place-items-center px-8 text-center text-ink-soft">
+        <div>
+          <p>This account has no approved business yet.</p>
+          <a href="/advertise" className="press mt-4 inline-flex h-11 items-center rounded-full bg-ink px-5 text-[14px] font-semibold text-bg">Advertise on Spot</a>
+        </div>
+      </div>
+    );
 
   const field = "w-full rounded-2xl border border-line-strong bg-bg-2 px-4 py-3 text-[15px] text-ink outline-none placeholder:text-ink-faint focus:border-ember";
 
@@ -142,10 +158,59 @@ export default function BusinessAds() {
           <input value={ctaLabel} onChange={(e) => setCta(e.target.value)} placeholder="Button text" aria-label="Button text" className={field} maxLength={20} />
           <input value={link} onChange={(e) => setLink(e.target.value)} placeholder="Link (optional), e.g. https://yoursite.in/offer" aria-label="Link" inputMode="url" className={field} />
           <p className="-mt-1.5 px-1 text-[12px] text-ink-faint">No link? The button opens your place on Maps.</p>
-          <button onClick={() => setTargetCity((v) => !v)} className={`press flex w-full items-center justify-between rounded-2xl border px-4 py-3 text-[14px] font-semibold transition-colors duration-200 ${targetCity ? "border-mint bg-mint-soft text-mint" : "border-line-strong text-ink-soft"}`}>
-            Only show in {data.business!.neighborhood || data.business!.city || "my area"}
-            <span className={`grid h-6 w-10 rounded-full p-0.5 transition-colors duration-200 ${targetCity ? "bg-mint" : "bg-surface-2"}`}><span className={`size-5 rounded-full bg-white shadow-sm transition-transform duration-200 ease-[var(--ease-out)] ${targetCity ? "translate-x-4" : ""}`} /></span>
-          </button>
+          <div>
+            <p className="mb-2 text-[13px] font-semibold text-ink-faint">Who should see it</p>
+            <div className="space-y-2" role="radiogroup" aria-label="Who should see it">
+              {REACHES.map((r) => (
+                <button key={r.id} type="button" role="radio" aria-checked={reach === r.id} onClick={() => setReach(r.id)}
+                  className={`press w-full rounded-2xl border px-4 py-3 text-left transition-colors ${reach === r.id ? "border-mint bg-mint-soft" : "border-line-strong"}`}>
+                  <span className={`block text-[14.5px] font-semibold ${reach === r.id ? "text-mint-deep" : "text-ink"}`}>{r.title}</span>
+                  <span className="block text-[12.5px] text-ink-soft">{r.line}</span>
+                </button>
+              ))}
+            </div>
+            {reach === "nearby" && (
+              data.business!.hasLocation ? (
+                <div className="mt-3 flex gap-2" role="radiogroup" aria-label="How far">
+                  {RADIUS_CHOICES.map((k) => (
+                    <button key={k} type="button" role="radio" aria-checked={radiusKm === k} onClick={() => setRadius(k)}
+                      className={`press flex-1 rounded-full border py-2 text-[13.5px] font-semibold ${radiusKm === k ? "border-mint bg-mint text-white" : "border-line-strong text-ink-soft"}`}>
+                      Within {k} km
+                    </button>
+                  ))}
+                </div>
+              ) : (
+                <p className="mt-2 text-[12.5px] font-semibold text-ember">Your business has no map location yet, so pick another option.</p>
+              )
+            )}
+            {reach === "interest" && (
+              <div className="mt-3">
+                <p className="mb-2 text-[12.5px] text-ink-soft">Up to {MAX_AD_INTERESTS}, in {data.business!.city || "your city"}</p>
+                <div className="flex flex-wrap gap-2">
+                  {CATS.map((c) => {
+                    const on = interests.includes(c.id);
+                    return (
+                      <button key={c.id} type="button" aria-pressed={on}
+                        onClick={() => setInterests((cur) => (on ? cur.filter((x) => x !== c.id) : cur.length < MAX_AD_INTERESTS ? [...cur, c.id] : cur))}
+                        className={`press rounded-full border px-3 py-1.5 text-[13px] font-semibold ${on ? "border-mint bg-mint text-white" : "border-line-strong text-ink-soft"}`}>
+                        {c.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+            {reach === "everyone" && (
+              <div className="mt-3 flex gap-2" role="radiogroup" aria-label="Where">
+                {[{ v: false, l: `Only ${data.business!.city || "my city"}` }, { v: true, l: "All of India" }].map((o) => (
+                  <button key={String(o.v)} type="button" role="radio" aria-checked={allIndia === o.v} onClick={() => setAllIndia(o.v)}
+                    className={`press flex-1 rounded-full border py-2 text-[13.5px] font-semibold ${allIndia === o.v ? "border-mint bg-mint text-white" : "border-line-strong text-ink-soft"}`}>
+                    {o.l}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
           <div className="flex gap-3">
             <label className="flex-1 text-[13px] font-semibold text-ink-faint">Per click (Rs)
               <input type="number" min={1} max={50} value={rate / 100} onChange={(e) => setRate(Number(e.target.value) * 100)} className={`${field} mt-1`} />

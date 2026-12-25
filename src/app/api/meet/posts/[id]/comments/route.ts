@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { hiddenFor } from "@/lib/dating";
 import { ObjectId } from "mongodb";
 import { getDb } from "@/lib/db";
 import { getCurrentUser } from "@/lib/session";
@@ -12,7 +13,8 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   const { id } = await params;
   if (!ObjectId.isValid(id)) return NextResponse.json({ error: "bad id" }, { status: 400 });
   const d = await getDb();
-  const rows = await d.collection("comments").find({ postId: id }).sort({ createdAt: 1 }).limit(100).toArray();
+  const hidden = await hiddenFor(d, me);
+  const rows = (await d.collection("comments").find({ postId: id }).sort({ createdAt: 1 }).limit(100).toArray()).filter((c) => !hidden.has(String(c.authorId)));
   const ids = [...new Set(rows.map((c) => String(c.authorId)))].filter((x) => ObjectId.isValid(x));
   const users = await d.collection("users").find({ _id: { $in: ids.map((x) => new ObjectId(x)) } }, { projection: { name: 1, avatarSeed: 1, gender: 1 } }).toArray();
   const byId = new Map(users.map((u) => [String(u._id), u]));
@@ -41,6 +43,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   const myId = String(me._id);
   const post = await d.collection("posts").findOne({ _id: new ObjectId(id) }, { projection: { authorId: 1 } });
   if (!post) return NextResponse.json({ error: "not found" }, { status: 404 });
+  if ((await hiddenFor(d, me)).has(String(post.authorId))) return NextResponse.json({ error: "not found" }, { status: 404 });
   if (await d.collection("comments").findOne({ authorId: myId, postId: id, createdAt: { $gte: new Date(Date.now() - 3000) } }, { projection: { _id: 1 } }))
     return NextResponse.json({ error: "slow down" }, { status: 429 });
 

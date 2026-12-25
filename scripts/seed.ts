@@ -134,7 +134,7 @@ const VIBE_DEFS = [
 async function main() {
   const d = await getDb();
   console.log("Connected. Clearing collections…");
-  for (const n of ["users", "venues", "activities", "groups", "posts", "comments", "vibes", "vibeMessages", "recaps", "chats", "messages", "reports", "blocks", "flags", "config", "audit", "businesses", "sponsorships", "offers", "redemptions", "ads", "notifications", "friendships", "convos", "planMessages"])
+  for (const n of ["users", "venues", "activities", "groups", "posts", "comments", "vibes", "vibeMessages", "recaps", "chats", "messages", "reports", "blocks", "flags", "config", "audit", "businesses", "sponsorships", "offers", "redemptions", "ads", "notifications", "friendships", "convos", "planMessages", "datingLikes", "datingMatches", "planMutes", "adEvents", "walletTransactions"])
     await d.collection(n).deleteMany({});
 
   const allUsers: any[] = [];
@@ -311,6 +311,9 @@ async function main() {
     { name: "Bawarchi Restaurant, RTC X Roads", category: "restaurant", nb: "Khairatabad", city: "Hyderabad", tier: "pro" },
     { name: "Prost Brew Pub, Gachibowli", category: "pub", nb: "Gachibowli", city: "Hyderabad", tier: "pro" },
     { name: "Cult.fit Madhapur", category: "gym", nb: "Madhapur", city: "Hyderabad", tier: "pro" },
+    // made-up venues, so each ad tier has an example: a turf for box-cricket fans, a games cafe near Gachibowli
+    { name: "Boundary Box Cricket Arena", category: "box-cricket", nb: "Kondapur", city: "Hyderabad", tier: "pro" },
+    { name: "Dice & Chai Games Cafe", category: "cafe", nb: "Gachibowli", city: "Hyderabad", tier: "pro" },
   ].map((b) => ({ _id: new ObjectId(), name: b.name, category: b.category, bizType: CAT2BIZ[b.category] ?? "other", neighborhood: b.nb, city: b.city, ownerId: undefined as ObjectId | undefined, location: bizGeo(b.city, b.nb), walletBalanceCents: 0, verified: true, status: "approved" as const, contactName: "Manager", contactPhone: "90000 00000", photoSeed: slug(b.name), subscriptionTier: b.tier, appliedAt: ago(rand(40000)), reviewedAt: ago(rand(20000)), createdAt: ago(rand(40000)) }));
 
   // A few PENDING food businesses so the founder approval queue is non-empty on first open.
@@ -348,19 +351,34 @@ async function main() {
   }
   await d.collection("businesses").insertMany([...businesses, ...pendingBusinesses]);
   if (allOffers.length) await d.collection("offers").insertMany(allOffers);
-  // A few running ads, so the Home sponsored slot and the 3D Spotlight have something to show.
-  const AD_SEED = [
-    { name: "Chutneys, Jubilee Hills", headline: "Sunday tiffin, done right", body: "Pesarattu, ghee idli and filter coffee from 7am.", cta: "See the menu" },
-    { name: "Roastery Coffee House", headline: "Work from a garden cafe", body: "Fast wifi, single-origin pour-overs, plugs at every table.", cta: "Get directions" },
-    { name: "Prost Brew Pub, Gachibowli", headline: "Fresh brews after your run", body: "House lagers and big plates, a short walk from the lake.", cta: "Get directions" },
+  // Running ads, one or more of each reach, so Home, groups, Plans, Nearby and the 3D Spotlight have something to show:
+  // nearby = within radiusKm of the business; interest = people into these, in its city; everyone = its city, or all of India.
+  type AdSeed = { name: string; headline: string; body: string; cta: string; reach: "nearby" | "interest" | "everyone"; radiusKm?: number; interests?: string[]; allIndia?: boolean };
+  const AD_SEED: AdSeed[] = [
+    { name: "Chutneys, Jubilee Hills", headline: "Sunday tiffin, done right", body: "Pesarattu, ghee idli and filter coffee from 7am.", cta: "See the menu", reach: "everyone" },
+    { name: "Roastery Coffee House", headline: "Work from a garden cafe", body: "Fast wifi, single-origin pour-overs, plugs at every table.", cta: "Get directions", reach: "nearby", radiusKm: 10 },
+    { name: "Prost Brew Pub, Gachibowli", headline: "Fresh brews after your run", body: "House lagers and big plates, a short walk from the lake.", cta: "Get directions", reach: "interest", interests: ["running", "cycling"] },
+    { name: "Boundary Box Cricket Arena", headline: "Floodlit turf, book by the hour", body: "Bring your six. Bats, stumps and tennis balls on us.", cta: "Book a slot", reach: "interest", interests: ["box-cricket"] },
+    { name: "Dice & Chai Games Cafe", headline: "200 board games and endless chai", body: "Walk in, grab a table, we'll teach you the rules.", cta: "Get directions", reach: "nearby", radiusKm: 5 },
   ];
+  const adBizIds: ObjectId[] = [];
   const ads = AD_SEED.flatMap((a) => {
     const biz = businesses.find((b) => b.name === a.name);
-    return biz
-      ? [{ businessId: String(biz._id), headline: a.headline, body: a.body, ctaLabel: a.cta, ctaHref: "", coverSeed: `${biz.name}-ad`, city: biz.city, neighborhood: "", placements: ["feed"], pricing: "cpc", rateCents: 500, budgetCents: 200000, spentCents: 0, impressions: 0, clicks: 0, status: "active", createdAt: new Date() }]
-      : [];
+    if (!biz) return [];
+    adBizIds.push(biz._id);
+    return [{
+      businessId: String(biz._id), headline: a.headline, body: a.body, ctaLabel: a.cta, ctaHref: "", coverSeed: `${biz.name}-ad`,
+      reach: a.reach,
+      location: a.reach === "nearby" ? biz.location : undefined,
+      radiusKm: a.reach === "nearby" ? a.radiusKm : undefined,
+      interests: a.reach === "interest" ? a.interests : [],
+      city: a.reach === "everyone" && a.allIndia ? "" : biz.city,
+      placements: ["feed"], pricing: "cpc", rateCents: 500, budgetCents: 200000, spentCents: 0, impressions: 0, clicks: 0, status: "active", createdAt: new Date(),
+    }];
   });
   if (ads.length) await d.collection("ads").insertMany(ads);
+  // an ad only shows while its business can pay for the next click
+  await d.collection("businesses").updateMany({ _id: { $in: adBizIds }, walletBalanceCents: { $lt: 100000 } }, { $set: { walletBalanceCents: 200000 } });
   // one code per person per perk
   await d.collection("redemptions").createIndex({ offerId: 1, userId: 1 }, { unique: true });
   // Grant the "business" role to every owner so the portal routes them correctly.

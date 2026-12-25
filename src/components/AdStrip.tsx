@@ -3,10 +3,12 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { ArrowUpRight } from "lucide-react";
+import { ArrowUpRight, X } from "lucide-react";
+import { adLabel, openAd } from "./AdMeta";
 import type { FeedAd } from "./SponsoredCard";
 
 let arrived = false;
+const CLOSED = "spot_strip_closed"; // closed for this visit (the tab's session)
 
 // Slim bar that rides just above the tab bar: an "Ad" tag, the business's round logo
 // and one line. It slides up once when ads arrive, then the line changes every few
@@ -16,29 +18,22 @@ export function AdStrip() {
   const reduce = useReducedMotion();
   const [ads, setAds] = useState<FeedAd[]>([]);
   const [i, setI] = useState(0);
+  const [closed, setClosed] = useState(() => typeof sessionStorage !== "undefined" && sessionStorage.getItem(CLOSED) === "1");
 
   useEffect(() => {
-    fetch("/api/ads/feed").then((r) => r.json()).then((d) => setAds(d.ads ?? [])).catch(() => {});
-  }, []);
+    if (closed) return;
+    fetch("/api/ads/feed?limit=4").then((r) => r.json()).then((d) => setAds(d.ads ?? [])).catch(() => {});
+  }, [closed]);
   useEffect(() => {
     if (ads.length <= 1) return;
     const t = setInterval(() => setI((x) => (x + 1) % ads.length), 5000);
     return () => clearInterval(t);
   }, [ads.length]);
 
-  if (!ads.length) return null;
+  if (closed || !ads.length) return null;
   const ad = ads[i % ads.length];
 
-  async function go() {
-    let href = ad.ctaHref || "/";
-    try {
-      const r = await fetch(`/api/ads/${ad.id}/click`, { method: "POST" });
-      const d = await r.json();
-      href = d.ctaHref || href;
-    } catch {}
-    if (/^https?:\/\//.test(href)) window.open(href, "_blank");
-    else router.push(href);
-  }
+  const go = () => openAd(ad, router.push);
 
   const roll = reduce
     ? { initial: { opacity: 0 }, animate: { opacity: 1 }, exit: { opacity: 0 } }
@@ -49,6 +44,7 @@ export function AdStrip() {
       };
 
   return (
+    <div className="relative">
     <motion.button
       onClick={go}
       // rises in once per visit; later tab switches keep it still
@@ -57,8 +53,8 @@ export function AdStrip() {
       animate={{ opacity: 1, y: 0, scale: 1 }}
       transition={{ type: "spring", stiffness: 360, damping: 30, delay: 0.35 }}
       whileTap={{ scale: 0.97 }}
-      aria-label={`Ad: ${ad.headline}, ${ad.business.name}`}
-      className="flex w-full items-center gap-2.5 overflow-hidden rounded-full border border-line bg-bg-2/95 py-1.5 pl-1.5 pr-3 text-left backdrop-blur-xl"
+      aria-label={`${adLabel(ad)}: ${ad.headline}, ${ad.business.name}`}
+      className="flex w-full items-center gap-2.5 overflow-hidden rounded-full border border-line bg-bg-2/95 py-1.5 pl-1.5 pr-11 text-left backdrop-blur-xl"
       style={{ boxShadow: "var(--shadow-pop)" }}
     >
       <span className="relative size-8 shrink-0 overflow-hidden rounded-full bg-surface">
@@ -91,5 +87,16 @@ export function AdStrip() {
       <span className="shrink-0 rounded-full bg-mint-soft px-1.5 py-0.5 text-[10px] font-semibold text-mint-deep">Ad</span>
       <ArrowUpRight size={15} className="shrink-0 text-mint-deep" />
     </motion.button>
+    <button
+      aria-label="Close ads for now"
+      onClick={() => {
+        sessionStorage.setItem(CLOSED, "1");
+        setClosed(true);
+      }}
+      className="press absolute right-1.5 top-1/2 grid size-7 -translate-y-1/2 place-items-center rounded-full text-ink-faint"
+    >
+      <X size={14} />
+    </button>
+    </div>
   );
 }
