@@ -7,6 +7,7 @@ import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { MessageCircle, Bell, Heart, MessageSquare, CalendarCheck, UserPlus, Hand, Sparkles } from "lucide-react";
 import { Skeleton } from "@/components/Skeleton";
 import { groupByDay } from "@/lib/when";
+import type { Gate } from "@/lib/gate";
 import { haptic } from "@/lib/haptics";
 
 type Convo = {
@@ -16,6 +17,7 @@ type Convo = {
   lastText: string;
   lastMessageAt: string | null;
   lastFromThem?: boolean;
+  gate?: Gate;
 };
 
 type Note = {
@@ -38,6 +40,8 @@ const KIND: Record<string, { Icon: typeof Heart; cls: string }> = {
   comment: { Icon: MessageSquare, cls: "bg-ink text-bg" },
   rsvp: { Icon: CalendarCheck, cls: "bg-mint text-white" },
   join: { Icon: UserPlus, cls: "bg-mint text-white" },
+  request: { Icon: MessageCircle, cls: "bg-mint text-white" },
+  follow: { Icon: UserPlus, cls: "bg-ink text-bg" },
   wave: { Icon: Hand, cls: "bg-ember text-white" },
   "plan-chat": { Icon: MessageSquare, cls: "bg-mint text-white" },
   friend: { Icon: UserPlus, cls: "bg-mint text-white" },
@@ -103,15 +107,17 @@ function Inbox() {
       .catch(() => {});
   }, [tab, unread]);
 
-  const waiting = convos?.filter((c) => c.lastFromThem).length ?? 0;
+  const asks = convos?.filter((c) => c.gate === "asked") ?? [];
+  const chats = convos?.filter((c) => c.gate !== "asked") ?? null;
+  const waiting = chats?.filter((c) => c.lastFromThem).length ?? 0;
   const context =
     tab === "chats"
       ? convos === null
         ? " "
         : waiting
           ? `${waiting} waiting on your reply`
-          : convos.length
-            ? `${convos.length} ${convos.length === 1 ? "conversation" : "conversations"}, all caught up`
+          : chats?.length
+            ? `${chats.length} ${chats.length === 1 ? "conversation" : "conversations"}, all caught up`
             : planChats.length
               ? `${planChats.length} plan ${planChats.length === 1 ? "chat" : "chats"}`
               : "Nobody yet"
@@ -176,7 +182,8 @@ function Inbox() {
           {tab === "chats" ? (
             <>
               <PlanChats chats={planChats} />
-              <Chats convos={convos} />
+              <Requests asks={asks} />
+              {(!asks.length || !!chats?.length) && <Chats convos={chats} />}
             </>
           ) : (
             <Activity notes={notes} />
@@ -247,6 +254,33 @@ function PlanChats({ chats }: { chats: PlanChat[] }) {
   );
 }
 
+/** People you don't know yet who'd like to talk. They stay here, apart from your chats, until you answer. */
+function Requests({ asks }: { asks: Convo[] }) {
+  if (!asks.length) return null;
+  return (
+    <section aria-label="Message requests" className="mx-4 mb-4 rounded-[28px] bg-mint-soft p-3">
+      <h2 className="px-1.5 pb-2 pt-0.5 font-display text-[18px] font-semibold text-mint-deep">
+        {asks.length} {asks.length === 1 ? "person wants" : "people want"} to message you
+      </h2>
+      <ul className="space-y-2">
+        {asks.map((c) => (
+          <li key={c.id}>
+            <Link href={`/chat/${c.id}`} className="press flex items-center gap-3 rounded-3xl bg-surface p-3">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={c.other.photo} alt="" className="size-11 shrink-0 rounded-full object-cover" />
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-[15px] font-semibold text-ink">{c.other.name}</span>
+                <span className="block truncate text-[13.5px] text-ink-soft">{c.lastText}</span>
+              </span>
+              <span className="tnum shrink-0 text-[12px] text-ink-soft">{ago(c.lastMessageAt)}</span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 function Chats({ convos }: { convos: Convo[] | null }) {
   if (!convos) return <RowsSkeleton />;
   if (!convos.length) return <Empty Icon={MessageCircle} line="Wave at someone nearby and your conversation lands here" action="Find people" href="/meet/people" />;
@@ -268,7 +302,7 @@ function Chats({ convos }: { convos: Convo[] | null }) {
                 </span>
                 <span className="mt-0.5 flex items-center gap-2">
                   <span className={`min-w-0 flex-1 truncate text-[14px] ${hot ? "text-ink" : c.lastText ? "text-ink-soft" : "text-mint-deep"}`}>
-                    {c.lastText ? (hot ? c.lastText : `You: ${c.lastText}`) : `Say hello to ${c.other.name.split(" ")[0]}`}
+                    {c.gate === "sent" ? "Message sent, waiting for a yes" : c.lastText ? (hot ? c.lastText : `You: ${c.lastText}`) : `Say hello to ${c.other.name.split(" ")[0]}`}
                   </span>
                   {hot && <span className="size-2.5 shrink-0 rounded-full bg-mint" aria-label="Unread" />}
                 </span>

@@ -2,8 +2,9 @@ import { NextResponse } from "next/server";
 import { ObjectId } from "mongodb";
 import { getDb } from "@/lib/db";
 import { getCurrentUser } from "@/lib/session";
-import { portraitFor } from "@/lib/photos";
-import { hiddenFor } from "@/lib/dating";
+import { datingPhotoOf, photoOf } from "@/lib/photos";
+import { tiesOf } from "@/lib/follows";
+import { gateIn } from "@/lib/chatRequests";
 
 // List the signed-in user's conversations, newest first. Optional ?kind=friends|dating.
 export async function GET(req: Request) {
@@ -15,9 +16,12 @@ export async function GET(req: Request) {
   const d = await getDb();
   const q: Record<string, unknown> = { members: myId, closed: { $ne: true } };
   if (kind === "friends" || kind === "dating") q.kind = kind;
-  const hidden = await hiddenFor(d, me);
+  const ties = await tiesOf(d, me);
+  const hidden = ties.hidden;
   const convos = (await d.collection("convos").find(q).sort({ lastMessageAt: -1 }).limit(60).toArray()).filter(
-    (c) => !(c.members as string[]).some((m) => m !== myId && hidden.has(m))
+    (c) => !(c.members as string[]).some((m) => m !== myId && hidden.has(m)) &&
+      // someone asking to message me: only once they've written, and not after I said no
+      !(gateIn(ties, c) === "asked" && (!c.lastText || c.request?.status === "declined"))
   );
 
   const otherIds = convos
@@ -35,10 +39,11 @@ export async function GET(req: Request) {
     return {
       id: String(c._id),
       kind: c.kind as string,
+      gate: gateIn(ties, c),
       other: {
         name: u?.name ?? "Someone",
         neighborhood: u?.neighborhood ?? "",
-        photo: portraitFor(u?.avatarSeed ?? oid, u?.gender as string),
+        photo: c.kind === "dating" ? datingPhotoOf(u) : photoOf(u),
       },
       lastText: (c.lastText as string) ?? "",
       lastMessageAt: c.lastMessageAt ?? null,

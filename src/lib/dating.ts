@@ -1,3 +1,4 @@
+import { ageOf } from "./dob";
 import type { Db } from "mongodb";
 import type { DatingPrompt } from "./types";
 import { hashString } from "./utils";
@@ -46,8 +47,9 @@ const SEED_PHONE = /^9\d0[01]000\d{3}$/;
 export const isSeedUser = (u: { phone?: unknown; age?: unknown }) => u.age == null && SEED_PHONE.test(String(u.phone ?? ""));
 
 /** A real age, or a stable made-up one for seed data only. null means: keep them out of Dating. */
-export function datingAgeOf(u: { _id?: unknown; age?: unknown; phone?: unknown; avatarSeed?: unknown }): number | null {
-  if (typeof u.age === "number") return u.age;
+export function datingAgeOf(u: { _id?: unknown; dob?: unknown; age?: unknown; phone?: unknown; avatarSeed?: unknown }): number | null {
+  const age = ageOf(u);
+  if (age != null) return age;
   return isSeedUser(u) ? 22 + (hashString(String(u.avatarSeed ?? u._id)) % 13) : null;
 }
 

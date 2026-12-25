@@ -6,11 +6,12 @@ import { useRouter } from "next/navigation";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { ArrowLeft, Check, EyeOff, Heart, Loader2, Lock, ShieldCheck, UsersRound } from "lucide-react";
 import { haptic } from "@/lib/haptics";
+import { DatingPhotos } from "@/components/DatingPhotos";
 import { PLEDGES } from "@/lib/datingAccess";
 import { INTENTS, type DatingDetails } from "@/lib/datingProfile";
 
-// three short screens; work, habits and prompts are added later from inside Dating
-const STEPS = ["intro", "basics", "promise"] as const;
+// four short screens; work, habits and prompts are added later from inside Dating
+const STEPS = ["intro", "basics", "photos", "promise"] as const;
 type Step = (typeof STEPS)[number];
 
 const GENDERS = [
@@ -42,8 +43,8 @@ function Choice({ on, onClick, children }: { on: boolean; onClick: () => void; c
 }
 
 /**
- * The way into Dating. Easy to find from the You tab, but never sold: three short screens
- * (what it is, the basics, a promise) before anyone sees your card or you see theirs.
+ * The way into Dating. Easy to find from the You tab, but never sold: four short screens
+ * (what it is, the basics, your photos, a promise) before anyone sees your card or you see theirs.
  */
 export default function JoinDating() {
   const router = useRouter();
@@ -54,6 +55,7 @@ export default function JoinDating() {
   const [seeking, setSeeking] = useState("");
   const [details, setDetails] = useState<DatingDetails>({});
   const [pledges, setPledges] = useState<Set<string>>(new Set());
+  const [photos, setPhotos] = useState<number>(0);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
 
@@ -65,6 +67,7 @@ export default function JoinDating() {
         if (d.age) setAge(String(d.age));
         if (["female", "male", "nonbinary"].includes(d.gender)) setGender(d.gender);
         if (d.seeking) setSeeking(d.seeking);
+        setPhotos(d.photos ?? 0);
       })
       .catch(() => {});
   }, [router]);
@@ -77,7 +80,6 @@ export default function JoinDating() {
   const next = () => go(STEPS[Math.min(i + 1, STEPS.length - 1)]);
   const back = () => (i === 0 ? router.push("/meet") : go(STEPS[i - 1]));
   const ageN = Number(age);
-  const under = age !== "" && Number.isFinite(ageN) && ageN < 18;
 
   async function join() {
     setBusy(true);
@@ -85,7 +87,7 @@ export default function JoinDating() {
     const r = await fetch("/api/me/dating", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ join: { age: ageN, gender, seeking, details, pledges: [...pledges] } }),
+      body: JSON.stringify({ join: { gender, seeking, details, pledges: [...pledges] } }),
     }).catch(() => null);
     const d = await r?.json().catch(() => null);
     setBusy(false);
@@ -98,7 +100,7 @@ export default function JoinDating() {
   }
 
   const canNext =
-    step === "basics" ? ageN >= 18 && ageN <= 99 && !!gender && !!seeking : step === "promise" ? pledges.size === PLEDGES.length : true;
+    step === "basics" ? ageN >= 18 && ageN <= 99 && !!gender && !!seeking : step === "photos" ? photos > 0 : step === "promise" ? pledges.size === PLEDGES.length : true;
 
   return (
     <main className="relative flex min-h-dvh flex-col px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-[max(0.75rem,env(safe-area-inset-top))]">
@@ -157,18 +159,16 @@ export default function JoinDating() {
             <>
               <h1 className="font-display text-[30px] font-normal leading-tight text-ink">About you</h1>
               <p className="mt-2 text-[14.5px] text-ink-soft">Just the basics. Dating on Spot is for adults only.</p>
-              <label className="mt-6 block text-[13px] font-semibold text-ink-soft" htmlFor="age">
-                Your age
-              </label>
-              <input
-                id="age"
-                inputMode="numeric"
-                value={age}
-                onChange={(e) => setAge(e.target.value.replace(/\D/g, "").slice(0, 2))}
-                placeholder="26"
-                className="tnum mt-2 h-14 w-28 rounded-2xl border border-white/10 bg-white/[0.04] px-4 text-[22px] font-semibold text-ink outline-none focus:border-rose/60"
-              />
-              {under && <p className="mt-2 text-[13.5px] font-semibold text-rose">Dating is for 18 and over. Friends on Spot is all yours.</p>}
+              {age ? (
+                <p className="mt-6 rounded-2xl border border-white/10 bg-white/[0.04] px-4 py-3 text-[14.5px] text-ink">
+                  You&apos;ll show as <b className="tnum font-semibold">{age}</b>
+                  <span className="block text-[12.5px] text-ink-faint">From your date of birth. Dating only ever shows your age.</span>
+                </p>
+              ) : (
+                <p className="mt-6 rounded-2xl border border-white/10 bg-white/[0.04] px-4 py-3 text-[14.5px] text-ink">
+                  Dating needs your date of birth. <Link href="/meet/you" className="font-semibold text-rose">Add it on your profile</Link>
+                </p>
+              )}
               <p className="mb-2 mt-6 text-[13px] font-semibold text-ink-soft">I am</p>
               <div className="flex gap-2" role="radiogroup">
                 {GENDERS.map((g) => (
@@ -208,6 +208,14 @@ export default function JoinDating() {
                 })}
               </div>
               <p className="mt-6 text-[12.5px] text-ink-faint">Work, habits and a prompt can wait. Add them from your dating profile when you like.</p>
+            </>
+          )}
+
+          {step === "photos" && (
+            <>
+              <h1 className="font-display text-[30px] font-normal leading-tight text-ink">Your photos</h1>
+              <p className="mb-5 mt-2 text-[14.5px] text-ink-soft">At least one clear photo of your face. Only people in Dating can see these; they stay separate from your Friends photo.</p>
+              <DatingPhotos onCount={setPhotos} />
             </>
           )}
 

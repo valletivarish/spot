@@ -1,13 +1,15 @@
 "use client";
 
+import { FirstWeek } from "@/components/FirstWeek";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { animate, useReducedMotion } from "framer-motion";
 import { Skeleton } from "@/components/Skeleton";
 import { coverFor } from "@/lib/covers";
+import { PhotoEdit } from "@/components/PhotoEdit";
 import { switchWorld } from "@/lib/worldSwitch";
-import { Sparkles, MapPin, CalendarDays, UsersRound, Flame, ArrowLeftRight, LogOut, Settings, Heart, PenLine, ChevronRight, ImageIcon, UserRoundPlus, Megaphone } from "lucide-react";
+import { Sparkles, MapPin, CalendarDays, UsersRound, Flame, ArrowLeftRight, LogOut, Settings, Heart, PenLine, ChevronRight, ImageIcon, Megaphone } from "lucide-react";
 
 type Post = { id: string; text: string; image: string | null; likeCount: number; ago: string };
 type Me = {
@@ -17,12 +19,19 @@ type Me = {
   neighborhood: string;
   city: string;
   photo: string;
+  hasPhoto?: boolean;
   interests: string[];
   streak: number;
   groupsJoined: number;
   plansJoined: number;
   friendCount: number;
   requestCount: number;
+  followers: number;
+  following: number;
+  followRequests: number;
+  age?: number | null;
+  dob?: string | null;
+  privacy?: string | null;
   posts: Post[];
 };
 
@@ -78,12 +87,7 @@ export default function You() {
         </div>
 
         <div className="-mt-12 flex items-end justify-between px-4">
-          <img
-            src={me.photo}
-            alt={me.name}
-            className="pop-in relative size-24 rounded-full object-cover ring-4 ring-bg"
-            style={{ boxShadow: "var(--shadow-pop)" }}
-          />
+          <PhotoEdit photo={me.photo} name={me.name} hasPhoto={me.hasPhoto} onChange={(p) => p.profile && setMe({ ...me, photo: p.profile, hasPhoto: true })} />
           <Link
             href="/meet/you/edit"
             className="press mb-1 flex h-10 items-center gap-1.5 rounded-full border border-line-strong bg-surface px-4 text-[13px] font-semibold text-ink"
@@ -94,17 +98,36 @@ export default function You() {
       </section>
 
       <header className="rise mt-3 px-1" style={{ animationDelay: "60ms" }}>
-        <h1 className="font-display text-[32px] font-semibold leading-tight text-ink">{me.name}</h1>
+        <h1 className="font-display text-[32px] font-semibold leading-tight text-ink">{me.name}{me.age != null && <span className="tnum font-normal text-ink-soft">, {me.age}</span>}</h1>
         <p className="mt-0.5 text-[14px] text-ink-soft">
           {place}
           {me.streak > 0 && <span className="text-ink-faint"> · out every week for {me.streak} {me.streak === 1 ? "week" : "weeks"}</span>}
         </p>
+        {!me.hasPhoto && (
+          <p className="mt-1.5 text-[13px] text-mint-deep">Tap the camera to add your photo, so people know who to look for.</p>
+        )}
         {founding && (
           <p className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-[#fdf0d2] px-3 py-1 text-[12.5px] font-semibold text-[#7a4f00]">
             <Sparkles size={13} /> Founding member of Spot {founding.city} · #{founding.rank}
           </p>
         )}
       </header>
+
+      {/* your people, one tap away */}
+      <nav aria-label="Your people" className="mt-4 grid grid-cols-3 divide-x divide-line rounded-3xl border border-line bg-surface">
+        {([["friends", me.friendCount, "Friends", me.requestCount], ["following", me.following, "Following", 0], ["followers", me.followers, "Followers", me.followRequests]] as const).map(([tab, n, l, waiting]) => (
+          <Link key={tab} href={`/meet/you/friends?tab=${tab}`} className="press relative py-3 text-center">
+            <span className="tnum block font-display text-[24px] font-semibold leading-none text-ink">{n ?? 0}</span>
+            <span className="mt-1 block text-[13px] text-ink-soft">{l}</span>
+            {waiting > 0 && <span aria-label={`${waiting} waiting for your answer`} className="tnum absolute right-3 top-2 grid h-5 min-w-5 place-items-center rounded-full bg-rose px-1 text-[11px] font-semibold text-white">{waiting}</span>}
+          </Link>
+        ))}
+      </nav>
+
+      {/* new to the city: a short path in, until it's done */}
+      <div className="-mx-4">
+        <FirstWeek />
+      </div>
 
       <div className="stagger mt-5 grid grid-cols-2 gap-3">
         <Stat Icon={CalendarDays} value={me.plansJoined} label="Plans joined" />
@@ -125,26 +148,6 @@ export default function You() {
         <Stat Icon={PenLine} value={posts.length} label={posts.length === 1 ? "Post" : "Posts"} />
       </div>
 
-      <Link
-        href="/meet/you/friends"
-        className="press mt-3 flex items-center gap-3 rounded-3xl border border-line bg-surface p-3.5"
-      >
-        <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-mint text-white">
-          <UserRoundPlus size={20} />
-        </span>
-        <span className="min-w-0 flex-1">
-          <span className="block text-[15px] font-semibold text-ink">
-            <span className="tnum">{me.friendCount ?? 0}</span> {(me.friendCount ?? 0) === 1 ? "friend" : "friends"}
-          </span>
-          <span className="block text-[12.5px] text-ink-soft">
-            {me.requestCount ? `${me.requestCount} waiting for your answer` : "See friends and requests"}
-          </span>
-        </span>
-        {me.requestCount > 0 && (
-          <span className="pop-in tnum grid h-6 min-w-6 place-items-center rounded-full bg-rose px-1.5 text-[12px] font-semibold text-white">{me.requestCount}</span>
-        )}
-        <ChevronRight size={18} className="shrink-0 text-ink-faint" />
-      </Link>
 
       {me.interests.length > 0 && (
         <section className="mt-7">

@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { Heart, MessageCircle, Send, MapPin, ArrowUp } from "lucide-react";
+import Link from "next/link";
 import { LikeBurst } from "@/components/LikeBurst";
 import { Tick } from "@/components/ui";
 import { haptic } from "@/lib/haptics";
@@ -47,13 +48,13 @@ export function PostCard({ post: p, onLike, onComments, onVote }: {
   return (
     <article id={`post-${p.id}`} className="scroll-mt-24 px-4" aria-label={`Post by ${p.author.name}`}>
       <header className="flex items-center gap-2.5">
-        <img src={p.author.photo} alt="" className="size-9 rounded-full object-cover" />
-        <div className="min-w-0 flex-1 leading-tight">
-          <p className="truncate text-[14px] font-semibold text-ink">{p.author.name}</p>
-          <p className="truncate text-[12px] text-ink-faint">
-            {[p.neighborhood, p.ago].filter(Boolean).join(" · ")}
-          </p>
-        </div>
+        <Link href={`/meet/people/${p.author.id}`} className="flex min-w-0 flex-1 items-center gap-2.5">
+          <img src={p.author.photo} alt="" className="size-9 rounded-full object-cover" />
+          <span className="min-w-0 leading-tight">
+            <span className="block truncate text-[14px] font-semibold text-ink">{p.author.name}</span>
+            <span className="block truncate text-[12px] text-ink-faint">{[p.neighborhood, p.ago, p.audience].filter(Boolean).join(" · ")}</span>
+          </span>
+        </Link>
         {moment && <span className="shrink-0 rounded-full bg-mint-soft px-2.5 py-1 text-[11.5px] font-semibold text-mint-deep">{moment}</span>}
       </header>
 

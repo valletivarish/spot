@@ -4,7 +4,7 @@ import { getCurrentUser } from "@/lib/session";
 import { ObjectId } from "mongodb";
 import { DEFAULT_CATEGORIES } from "@/lib/config";
 import { coverFor } from "@/lib/covers";
-import { portraitFor } from "@/lib/photos";
+import { FACE_FIELDS, photoOf } from "@/lib/photos";
 import { distanceKm, latLngOf, neighborhoodByName } from "@/lib/geo";
 import { MAX_GROUPS_RUN, parseGroup } from "@/lib/groupDraft";
 import { areasIn } from "@/lib/areas";
@@ -48,9 +48,9 @@ export async function GET() {
   const memberIds = [...new Set(docs.flatMap((g) => ((g.members as Member[]) ?? []).slice(0, 5).map((m) => String(m.userId))))].filter((x) => ObjectId.isValid(x));
   const users = await d
     .collection("users")
-    .find({ _id: { $in: memberIds.map((x) => new ObjectId(x)) } }, { projection: { photo: 1, avatarSeed: 1, gender: 1 } })
+    .find({ _id: { $in: memberIds.map((x) => new ObjectId(x)) } }, { projection: { ...FACE_FIELDS } })
     .toArray();
-  const face = new Map(users.map((u) => [String(u._id), (u.photo as string) || portraitFor((u.avatarSeed as string) ?? String(u._id), u.gender as string)]));
+  const face = new Map(users.map((u) => [String(u._id), photoOf(u)]));
 
   // Next linked session per group (the first upcoming plan with this groupId).
   const acts = await d
@@ -125,6 +125,8 @@ export async function POST(req: Request) {
   const now = new Date();
   const doc = {
     name: draft.name,
+    // unique in the database, and names repeat across cities
+    slug: `${draft.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "group"}-${new ObjectId().toHexString().slice(-8)}`,
     category: draft.category,
     neighborhood: draft.neighborhood,
     city: me.city,

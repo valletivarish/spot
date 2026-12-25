@@ -1,3 +1,4 @@
+import { postsFor, viewerOf } from "@/lib/audience";
 import { ObjectId } from "mongodb";
 import { getDb } from "@/lib/db";
 import { getCurrentUser } from "@/lib/session";
@@ -9,10 +10,11 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   if (!me?._id) return new Response(null, { status: 401 });
   const { id } = await params;
   if (!ObjectId.isValid(id)) return new Response(null, { status: 400 });
-  const post = await (await getDb()).collection("posts").findOne({ _id: new ObjectId(id) }, { projection: { image: 1 } });
+  const d = await getDb();
+  const post = await d.collection("posts").findOne({ $and: [{ _id: new ObjectId(id) }, postsFor(await viewerOf(d, me))] }, { projection: { image: 1 } });
   const m = /^data:(image\/(?:jpeg|png|webp));base64,(.+)$/.exec((post?.image as string) ?? "");
   if (!m) return new Response(null, { status: 404 });
   return new Response(Buffer.from(m[2], "base64"), {
-    headers: { "content-type": m[1], "cache-control": "private, max-age=31536000, immutable" },
+    headers: { "content-type": m[1], "cache-control": "private, max-age=3600" },
   });
 }

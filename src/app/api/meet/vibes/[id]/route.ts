@@ -3,7 +3,7 @@ import { hiddenFor } from "@/lib/dating";
 import { ObjectId } from "mongodb";
 import { getDb } from "@/lib/db";
 import { getCurrentUser } from "@/lib/session";
-import { portraitFor } from "@/lib/photos";
+import { photoOf } from "@/lib/photos";
 import { facesFor, prettyTopic } from "../faces";
 
 export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -37,7 +37,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
         id: String(m._id),
         fromId: String(m.fromId),
         name: u?.name ?? "Someone",
-        photo: portraitFor(u?.avatarSeed ?? String(m.fromId), u?.gender as string),
+        photo: photoOf(u),
         text: m.text,
       };
     }),

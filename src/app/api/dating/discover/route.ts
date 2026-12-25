@@ -1,3 +1,4 @@
+import { OPEN_TO_ALL } from "@/lib/audience";
 import { NextResponse } from "next/server";
 import { ObjectId } from "mongodb";
 import { getDb } from "@/lib/db";
@@ -5,7 +6,7 @@ import { getCurrentUser } from "@/lib/session";
 import { notify } from "@/lib/notify";
 import { DEFAULT_CATEGORIES } from "@/lib/config";
 import { seekingOf, wants, ageRangeOf } from "@/lib/utils";
-import { portraitFor } from "@/lib/photos";
+import { datingPhotoOf, datingPhotosOf } from "@/lib/photos";
 import { coverFor, ACTIVITY_COVERS } from "@/lib/covers";
 import { YOUR_TURN_LIMIT, yourTurnFor, hiddenFor, datingAgeOf } from "@/lib/dating";
 import { datingStatus } from "@/lib/datingAccess";
@@ -76,6 +77,8 @@ export async function GET() {
       // no name, or no real age (seed data aside), or under 18: not in Dating
       typeof u.name === "string" && u.name.trim() !== "" &&
       (datingAgeOf(u) ?? 0) >= 18 &&
+      // a card needs a real photo: no photo, no card, until they add one
+      datingPhotosOf(u).length > 0 &&
       wants(u as { seeking?: string; gender?: string }, me)
   );
   // Recycle: once most people are passed, show them again instead of dead-ending.
@@ -102,7 +105,8 @@ export async function GET() {
         interests,
         bio: (u.datingBio as string) || (u.bio as string) || "",
         prompts: (u.datingPrompts as { q: string; a: string }[] | undefined) ?? [],
-        photo: portraitFor(seed, u.gender as string),
+        photo: datingPhotoOf(u),
+        photos: datingPhotosOf(u).slice(1),
         // collage filler: covers for what they're into, after their own post photos (added below)
         interestPics: interestIds.filter((i) => ACTIVITY_COVERS.has(i)).map((i) => ({ src: coverFor(i, seed, 600), label: pretty(i) })),
         verified: Boolean(u.verification && u.verification !== "none"),
@@ -116,9 +120,10 @@ export async function GET() {
     .slice(0, 40);
 
   // Their own recent posts: photos lead the collage, the newest post is their vibe right now.
+  const shut = new Set(rawDocs.filter((u) => u.privacy === "private").map((u) => String(u._id)));
   const recent = await d
     .collection("posts")
-    .find({ authorId: { $in: cards.map((c) => c.id) }, createdAt: { $gte: new Date(Date.now() - 30 * 864e5) } }, { projection: { image: 0 } })
+    .find({ ...OPEN_TO_ALL, authorId: { $in: cards.filter((c) => !shut.has(c.id)).map((c) => c.id) }, createdAt: { $gte: new Date(Date.now() - 30 * 864e5) } }, { projection: { image: 0 } })
     .sort({ createdAt: -1 })
     .limit(400)
     .toArray();
@@ -259,7 +264,7 @@ export async function POST(req: Request) {
       ? {
           id: String(other._id),
           name: other.name,
-          photo: portraitFor(other.avatarSeed ?? String(other._id), other.gender as string),
+          photo: datingPhotoOf(other),
           // an easy, public first date from what you both like
           ...(() => {
             const f = firstDateIdea((me.interests as string[] | undefined) ?? [], (other.interests as string[] | undefined) ?? []);

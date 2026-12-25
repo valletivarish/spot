@@ -1,9 +1,11 @@
 import { NextResponse } from "next/server";
-import { hiddenFor } from "@/lib/dating";
+import { audienceLabel } from "@/lib/audienceText";
+import { cleanAudience, postsFor, storiesFor, viewerOf } from "@/lib/audience";
+import { cleanFields } from "@/lib/work";
 import { ObjectId, type Document } from "mongodb";
 import { getDb } from "@/lib/db";
 import { getCurrentUser } from "@/lib/session";
-import { portraitFor } from "@/lib/photos";
+import { FACE_FIELDS, photoOf } from "@/lib/photos";
 import { isMoment } from "@/lib/moments";
 
 // The Friends feed: everyday posts from people in your city, newest first.
@@ -11,7 +13,7 @@ import { isMoment } from "@/lib/moments";
 // - like and comment counts come from the post itself, never by loading every like or comment
 // - uploaded photos are served from /api/meet/posts/:id/image, so the feed JSON stays small
 const PAGE = 12;
-const STORY_HOURS = 24;
+const isFrom = (x: unknown): x is "everyone" | "following" | "friends" => x === "everyone" || x === "following" || x === "friends";
 
 function ago(d?: Date | string) {
   if (!d) return "now";
@@ -37,10 +39,19 @@ export async function GET(req: Request) {
   const cursor = decode(new URL(req.url).searchParams.get("cursor"));
   const city = me.city ?? "";
 
-  // people I blocked, or who blocked me, are out of my feed and stories
-  const hidden = [...(await hiddenFor(d, me))];
-  const notHidden = { $nin: [...hidden, ...hidden.filter((x) => ObjectId.isValid(x)).map((x) => new ObjectId(x))] };
-  const match: Document = { city, authorId: notHidden, createdAt: { $gte: new Date(Date.now() - 30 * 864e5) } };
+  const params = new URL(req.url).searchParams;
+  const v = await viewerOf(d, me);
+  // what I asked Home to show: a choice just made (?from=&fields=) is saved, otherwise the last one is used
+  const saved = me.feed ?? {};
+  const asked = params.get("from");
+  const pref = { from: isFrom(asked) ? asked : isFrom(saved.from) ? saved.from : "everyone", fields: cleanFields(asked === null ? saved.fields : (params.get("fields") ?? "").split(",")) };
+  if (asked !== null && !cursor) await d.collection("users").updateOne({ _id: new ObjectId(myId) }, { $set: { feed: pref } });
+  const only: Document[] = [];
+  const mine = { authorId: myId };
+  if (pref.from !== "everyone") only.push({ authorId: { $in: [myId, ...v.ties.friends, ...(pref.from === "following" ? v.ties.following : [])] } });
+  if (pref.fields.length) only.push({ $or: [mine, { authorId: { $in: (await d.collection("users").distinct("_id", { city, fields: { $in: pref.fields } })).map(String) } }] });
+  // friends and people you follow can be anywhere; everyone else is your city
+  const match: Document = { $and: [postsFor(v), { storyOnly: { $ne: true } }, ...only, ...(pref.from === "everyone" ? [{ city }] : [])], createdAt: { $gte: new Date(Date.now() - 30 * 864e5) } };
   if (cursor) match.$or = [{ createdAt: { $lt: cursor.at } }, { createdAt: cursor.at, _id: { $lt: cursor.id } }];
 
   const posts = await d
@@ -51,7 +62,7 @@ export async function GET(req: Request) {
       { $limit: PAGE + 1 },
       {
         $project: {
-          authorId: 1, kind: 1, text: 1, moment: 1, photo: 1, venue: 1, neighborhood: 1, createdAt: 1, poll: 1, commentCount: 1,
+          authorId: 1, kind: 1, text: 1, moment: 1, photo: 1, venue: 1, neighborhood: 1, createdAt: 1, poll: 1, commentCount: 1, audience: 1,
           hasImage: { $gt: [{ $strLenCP: { $ifNull: ["$image", ""] } }, 0] },
           likeCount: { $size: { $ifNull: ["$likes", []] } },
           likedByMe: { $in: [myId, { $ifNull: ["$likes", []] }] },
@@ -64,13 +75,13 @@ export async function GET(req: Request) {
   const more = posts.length > PAGE;
   const page = posts.slice(0, PAGE);
 
-  // stories: people in my city who posted in the last day (first page only)
+  // stories: me, my friends, and people I follow who follow me back (first page only)
   const stories = cursor
     ? undefined
     : await d
         .collection("posts")
         .aggregate([
-          { $match: { city, authorId: notHidden, createdAt: { $gte: new Date(Date.now() - STORY_HOURS * 3600e3) } } },
+          { $match: storiesFor(v) },
           { $sort: { createdAt: -1 } },
           {
             $group: {
@@ -92,12 +103,12 @@ export async function GET(req: Request) {
   const userIds = [...new Set([...page.flatMap((p) => [String(p.authorId), ...(p.someLikers as string[])]), ...(stories ?? []).map((s) => String(s._id))])];
   const users = await d
     .collection("users")
-    .find({ _id: { $in: userIds.filter((x) => ObjectId.isValid(x)).map((x) => new ObjectId(x)) } }, { projection: { name: 1, avatarSeed: 1, gender: 1 } })
+    .find({ _id: { $in: userIds.filter((x) => ObjectId.isValid(x)).map((x) => new ObjectId(x)) } }, { projection: { ...FACE_FIELDS } })
     .toArray();
   const byId = new Map(users.map((u) => [String(u._id), u]));
   const person = (id: string) => {
     const u = byId.get(id);
-    return { id, name: (u?.name as string) ?? "Someone", photo: portraitFor((u?.avatarSeed as string) ?? id, u?.gender as string) };
+    return { id, name: (u?.name as string) ?? "Someone", photo: photoOf(u) };
   };
 
   const feed = page.map((p) => {
@@ -124,11 +135,13 @@ export async function GET(req: Request) {
       likers: (p.someLikers as string[]).filter((x) => x !== myId).map((x) => person(x).name.split(" ")[0]),
       commentCount: (p.commentCount as number) ?? 0,
       ago: ago(p.createdAt as Date),
+      audience: audienceLabel(p.audience),
     };
   });
 
   return NextResponse.json({
     me: myId,
+    pref,
     feed,
     next: more ? encode(page[page.length - 1]) : null,
     ...(stories
@@ -177,6 +190,8 @@ export async function POST(req: Request) {
     ...(moment ? { moment } : {}),
     neighborhood: me.neighborhood ?? "",
     city: me.city ?? "",
+    // a story is always for people close to you, whatever was picked
+    ...(body.storyOnly === true ? { storyOnly: true } : { audience: cleanAudience(body.audience, me.privacy === "private") }),
     likes: [] as string[],
     commentCount: 0,
     createdAt: new Date(),

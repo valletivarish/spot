@@ -3,10 +3,10 @@ import { datingStatus } from "@/lib/datingAccess";
 import { ObjectId } from "mongodb";
 import { getDb } from "@/lib/db";
 import { getCurrentUser } from "@/lib/session";
-import { portraitFor } from "@/lib/photos";
+import { datingPhotoOf } from "@/lib/photos";
 import { yourTurnFor, hiddenFor, datingAgeOf } from "@/lib/dating";
 
-type U = { _id: ObjectId; name?: string; age?: number; phone?: string; avatarSeed?: string; gender?: string; neighborhood?: string };
+type U = { _id: ObjectId; name?: string; age?: number; dob?: string; phone?: string; avatarSeed?: string; gender?: string; neighborhood?: string };
 
 export async function GET() {
   const me = await getCurrentUser();
@@ -44,10 +44,7 @@ export async function GET() {
   const likedMe = likerIds
     .map((id) => byId.get(id))
     .filter((u): u is U => !!u)
-    .map((u) => {
-      const seed = u.avatarSeed ?? String(u._id);
-      return { id: String(u._id), name: u.name ?? "Someone", age: datingAgeOf(u), photo: portraitFor(seed, u.gender), super: superFrom.has(String(u._id)) };
-    })
+    .map((u) => ({ id: String(u._id), name: u.name ?? "Someone", age: datingAgeOf(u), photo: datingPhotoOf(u), super: superFrom.has(String(u._id)) }))
     // super likes first; otherwise newest first, as fetched
     .sort((a, b) => Number(b.super) - Number(a.super));
   const yourTurn = await yourTurnFor(d, myId, hidden);
@@ -63,13 +60,12 @@ export async function GET() {
       const oid = (m.pair as string[]).find((p) => p !== myId)!;
       const u = byId.get(oid);
       if (!u) return null;
-      const seed = u.avatarSeed ?? oid;
       return {
         id: oid,
         name: u.name ?? "Someone",
         age: datingAgeOf(u),
         neighborhood: u.neighborhood ?? "Nearby",
-        photo: portraitFor(seed, u.gender),
+        photo: datingPhotoOf(u),
         matchedAt: m.createdAt,
         chat: (() => {
           const c = convoWith.get(oid);
@@ -100,7 +96,7 @@ export async function GET() {
     return {
       convoId: m.convoId,
       name: u?.name ?? "Someone",
-      photo: u ? portraitFor(u.avatarSeed ?? String(u._id), u.gender) : "",
+      photo: u ? datingPhotoOf(u) : "",
       place: m.date.place.name as string,
       at: m.date.at,
       status: m.date.status as "accepted" | "pending",

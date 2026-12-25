@@ -4,7 +4,7 @@ import { getDb } from "@/lib/db";
 import { getCurrentUser } from "@/lib/session";
 import { notify } from "@/lib/notify";
 import { hiddenFor } from "@/lib/dating";
-import { portraitFor } from "@/lib/photos";
+import { FACE_FIELDS, photoOf } from "@/lib/photos";
 import { friendsOf, mutualCount, pairOf, statusFor, type Friendship } from "@/lib/friends";
 
 type Action = "request" | "accept" | "decline" | "cancel" | "remove";
@@ -28,7 +28,7 @@ export async function GET() {
   const [users, theirFriends] = await Promise.all([
     d
       .collection("users")
-      .find({ _id: { $in: ids.map((id) => new ObjectId(id)) } }, { projection: { name: 1, neighborhood: 1, avatarSeed: 1, gender: 1, photo: 1 } })
+      .find({ _id: { $in: ids.map((id) => new ObjectId(id)) } }, { projection: { neighborhood: 1, ...FACE_FIELDS } })
       .toArray(),
     friendsOf(d, ids),
   ]);
@@ -43,7 +43,7 @@ export async function GET() {
         id: other,
         name: u.name as string,
         neighborhood: (u.neighborhood as string) ?? "",
-        photo: (u.photo as string) || portraitFor((u.avatarSeed as string) ?? other, u.gender as string),
+        photo: photoOf(u),
         status: statusFor(f, myId),
         mutual: mutualCount(mine, theirFriends.get(other)),
         since: (f.respondedAt ?? f.createdAt).toISOString(),

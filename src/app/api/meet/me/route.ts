@@ -1,10 +1,13 @@
+import { follows } from "@/lib/follows";
+import { datingAgeOf } from "@/lib/dating";
+import { MAX_FIELDS, cleanFields, isWorkKind } from "@/lib/work";
 import { NextResponse } from "next/server";
 import { areasIn as sharedAreasIn } from "@/lib/areas";
 import { ObjectId } from "mongodb";
 import { getDb } from "@/lib/db";
 import { getCurrentUser } from "@/lib/session";
 import { DEFAULT_CATEGORIES } from "@/lib/config";
-import { portraitFor } from "@/lib/photos";
+import { photoOf } from "@/lib/photos";
 import { datingStatus } from "@/lib/datingAccess";
 import { isNewcomer } from "@/lib/newcomer";
 import { areasOf, placeName } from "@/lib/geo";
@@ -20,7 +23,10 @@ export async function GET() {
   const d = await getDb();
   const myId = String(me._id);
 
-  const [friendCount, requestCount, groupsJoined, plansJoined, postDocs] = await Promise.all([
+  const [followers, following, followRequests, friendCount, requestCount, groupsJoined, plansJoined, postDocs] = await Promise.all([
+    follows(d).countDocuments({ to: myId, status: "accepted" }),
+    follows(d).countDocuments({ from: myId, status: "accepted" }),
+    follows(d).countDocuments({ to: myId, status: "pending" }),
     d.collection("friendships").countDocuments({ members: myId, status: "accepted" }),
     d.collection("friendships").countDocuments({ members: myId, status: "pending", requesterId: { $ne: myId } }),
     d.collection("groups").countDocuments({ "members.userId": myId }),
@@ -43,22 +49,31 @@ export async function GET() {
     name: me.name,
     neighborhood: placeName(me.neighborhood),
     city: me.city ?? "",
-    photo: portraitFor(me.avatarSeed ?? myId, me.gender),
+    photo: photoOf(me),
+    hasPhoto: Boolean((me as { photoId?: string }).photoId),
     gender: me.gender ?? "",
     interests: (me.interests ?? []).map(pretty),
     // for the edit sheet
     bio: me.bio ?? "",
     interestIds: me.interests ?? [],
+    workKind: me.workKind ?? "",
+    fields: me.fields ?? [],
+    dob: me.dob ?? null,
+    age: datingAgeOf(me),
+    privacy: me.privacy ?? null,
     areas: await areasIn(me.city),
     streak: me.streak ?? 0,
     groupsJoined,
     plansJoined,
     friendCount,
+    followers,
+    following,
+    followRequests,
     requestCount,
     posts: postDocs.map((p) => ({
       id: String(p._id),
       text: (p.text as string) ?? "",
-      image: p.hasImage ? `/api/meet/posts/${p._id}/image` : ((p.photo as string) ?? null),
+      image: p.image ? `/api/meet/posts/${p._id}/image` : ((p.photo as string) ?? null),
       likeCount: ((p.likes as string[]) ?? []).length,
       ago: ago(p.createdAt as Date),
     })),
@@ -84,6 +99,8 @@ export async function PATCH(req: Request) {
     if (!(await areasIn(me.city)).includes(b.neighborhood)) return NextResponse.json({ error: "Pick an area from the list" }, { status: 400 });
     set.neighborhood = b.neighborhood;
   }
+  if (b.workKind === "" || isWorkKind(b.workKind)) set.workKind = b.workKind;
+  if (Array.isArray(b.fields)) set.fields = cleanFields(b.fields, MAX_FIELDS);
   if (Array.isArray(b.interests)) {
     const ok = new Set(Object.keys(CAT));
     set.interests = [...new Set(b.interests.filter((x: unknown): x is string => typeof x === "string" && ok.has(x)))].slice(0, 8);

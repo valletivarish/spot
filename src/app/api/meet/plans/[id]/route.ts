@@ -1,10 +1,12 @@
+import { plansFor, viewerOf } from "@/lib/audience";
+import { audienceLabel } from "@/lib/audienceText";
 import { NextResponse } from "next/server";
 import { ObjectId } from "mongodb";
 import { getDb } from "@/lib/db";
 import { getCurrentUser } from "@/lib/session";
 import { notify } from "@/lib/notify";
 import { DEFAULT_CATEGORIES } from "@/lib/config";
-import { portraitFor } from "@/lib/photos";
+import { FACE_FIELDS, photoOf } from "@/lib/photos";
 import { coverFor } from "@/lib/covers";
 import { clashLabel, findClash } from "@/lib/clash";
 import { chatModeOf } from "@/lib/planChat";
@@ -41,7 +43,8 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   const { id } = await params;
   if (!ObjectId.isValid(id)) return NextResponse.json({ error: "bad id" }, { status: 400 });
   const d = await getDb();
-  const a = await d.collection("activities").findOne({ _id: new ObjectId(id) });
+  // not for you, or not there: the answer is the same
+  const a = await d.collection("activities").findOne({ $and: [{ _id: new ObjectId(id) }, plansFor(await viewerOf(d, me))] });
   if (!a) return NextResponse.json({ error: "not found" }, { status: 404 });
 
   const myId = String(me._id);
@@ -49,10 +52,8 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   const goingIds = rsvps.filter((r) => r.status === "in").map((r) => r.userId);
   const users = await d.collection("users").find({ _id: { $in: goingIds.map((g) => new ObjectId(g)) } }).toArray();
   const capacity = (a.capacity as number) ?? 0;
-  const photoOf = (u: { _id: unknown; photo?: unknown; avatarSeed?: unknown; gender?: unknown } | null | undefined) =>
-    u ? ((u.photo as string) || portraitFor((u.avatarSeed as string) ?? String(u._id), u.gender as string)) : "";
   const host = a.organizerId && ObjectId.isValid(String(a.organizerId))
-    ? await d.collection("users").findOne({ _id: new ObjectId(String(a.organizerId)) }, { projection: { name: 1, photo: 1, avatarSeed: 1, gender: 1 } })
+    ? await d.collection("users").findOne({ _id: new ObjectId(String(a.organizerId)) }, { projection: { ...FACE_FIELDS } })
     : null;
   const group = a.groupId ? await d.collection("groups").findOne({ _id: a.groupId }, { projection: { name: 1 } }) : null;
   const coords = (a.location as { coordinates?: number[] } | undefined)?.coordinates;
@@ -86,6 +87,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
     durationMins: a.durationMins ?? 60,
     skillLevel: a.skillLevel ?? "all levels",
     womenOnly: Boolean(a.womenOnly),
+    audience: audienceLabel(a.audience),
     // one-off plans are saved as "once" by the app and "none" by older data
         recurring: typeof a.recurrence === "string" && !["once", "none"].includes(a.recurrence),
     capacity,
@@ -160,6 +162,8 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   if (!plan) return NextResponse.json({ error: "This plan was cancelled" }, { status: 404 });
   const rsvps = (plan.rsvps as { userId: string; status: string }[]) ?? [];
   if (rsvps.some((r) => r.userId === myId && r.status === "in")) return NextResponse.json({ imIn: true });
+  if (plan.tableId) return NextResponse.json({ error: "Saturday Tables are seated by the draw" }, { status: 403 });
+  if (!(await d.collection("activities").findOne({ $and: [{ _id: plan._id }, plansFor(await viewerOf(d, me))] }, { projection: { _id: 1 } }))) return NextResponse.json({ error: "This plan isn't open to you" }, { status: 403 });
   const block = joinBlock(plan, me.gender);
   if (block) return NextResponse.json({ error: block.error, code: block.code }, { status: 409 });
   const clash = await findClash(d, myId, new Date(plan.startAt as string | Date), Number(plan.durationMins) || 60, id);

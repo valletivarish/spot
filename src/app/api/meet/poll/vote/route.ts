@@ -1,3 +1,4 @@
+import { postsFor, viewerOf } from "@/lib/audience";
 import { NextResponse } from "next/server";
 import { ObjectId } from "mongodb";
 import { getDb } from "@/lib/db";
@@ -13,7 +14,7 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "bad request" }, { status: 400 });
   }
   const d = await getDb();
-  const post = await d.collection("posts").findOne({ _id: new ObjectId(postId) });
+  const post = await d.collection("posts").findOne({ $and: [{ _id: new ObjectId(postId) }, postsFor(await viewerOf(d, me))] });
   const poll = post?.poll as { options: string[]; votes: Record<string, number> } | undefined;
   if (!poll || option >= poll.options.length) {
     return NextResponse.json({ error: "no poll" }, { status: 404 });

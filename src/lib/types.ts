@@ -35,6 +35,8 @@ export interface User {
   bio?: string;
   gender?: "female" | "male" | "nonbinary" | "unspecified";
   avatarSeed: string; // deterministic avatar colour seed
+  photoId?: string; // their Friends photo, in the photos collection
+  datingPhotoIds?: string[]; // Dating photos, first one is the card
   neighborhood?: string; // e.g. "Gachibowli"
   city?: string; // e.g. "Hyderabad"
   location?: GeoPoint;
@@ -60,7 +62,12 @@ export interface User {
   seeking?: "women" | "men" | "everyone";
   datingAge?: [number, number]; // age range to show, default 18-45
   datingScope?: "city" | "anywhere"; // only my city, or everyone (my city first)
-  age?: number;
+  age?: number; // typed by people who joined before dates of birth; use ageOf()
+  dob?: string; // YYYY-MM-DD, set once
+  privacy?: "public" | "private"; // private approves followers, and keeps posts to friends and followers
+  workKind?: string;
+  feed?: { from?: string; fields?: string[] }; // what they want Home to show
+  fields?: string[];
   passedIds?: Id[]; // people passed in dating discover (kept out of the stack)
   blockedIds?: Id[]; // people this user blocked (hidden everywhere, both directions)
   createdAt: Date;

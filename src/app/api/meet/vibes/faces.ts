@@ -1,6 +1,6 @@
 import { ObjectId } from "mongodb";
 import { getDb } from "@/lib/db";
-import { portraitFor } from "@/lib/photos";
+import { FACE_FIELDS, initialsPhoto, photoOf } from "@/lib/photos";
 
 /** Real faces of the first few people in each room, so a room tile shows who is in it. */
 export async function facesFor(participants: unknown[][], max = 4): Promise<string[][]> {
@@ -9,10 +9,10 @@ export async function facesFor(participants: unknown[][], max = 4): Promise<stri
   const all = [...new Set(firstIds.flat())].filter((x) => ObjectId.isValid(x));
   const users = await d
     .collection("users")
-    .find({ _id: { $in: all.map((x) => new ObjectId(x)) } }, { projection: { avatarSeed: 1, gender: 1 } })
+    .find({ _id: { $in: all.map((x) => new ObjectId(x)) } }, { projection: { ...FACE_FIELDS } })
     .toArray();
-  const byId = new Map(users.map((u) => [String(u._id), portraitFor((u.avatarSeed as string) ?? String(u._id), u.gender as string)]));
-  return firstIds.map((ids) => ids.map((x) => byId.get(x) ?? portraitFor(x)));
+  const byId = new Map(users.map((u) => [String(u._id), photoOf(u)]));
+  return firstIds.map((ids) => ids.map((x) => byId.get(x) ?? initialsPhoto("")));
 }
 
 /** Seeded topics are category ids ("box-cricket"); show them as words ("Box cricket"). */

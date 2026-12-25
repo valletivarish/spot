@@ -4,13 +4,14 @@ import { getDb } from "@/lib/db";
 import { getCurrentUser } from "@/lib/session";
 import { datingStatus, joinProblem } from "@/lib/datingAccess";
 import { cleanDetails } from "@/lib/datingProfile";
-import { cleanPrompts } from "@/lib/dating";
+import { cleanPrompts, datingAgeOf } from "@/lib/dating";
+import { datingPhotosOf } from "@/lib/photos";
 
 /** Where you stand with Dating: new (never joined), on, or paused. */
 export async function GET() {
   const me = await getCurrentUser();
   if (!me?._id) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
-  return NextResponse.json({ status: datingStatus(me), age: typeof me.age === "number" ? me.age : null, gender: me.gender ?? "", seeking: me.seeking ?? "" });
+  return NextResponse.json({ status: datingStatus(me), age: datingAgeOf(me), gender: me.gender ?? "", seeking: me.seeking ?? "", photos: datingPhotosOf(me).length });
 }
 
 /**
@@ -27,14 +28,15 @@ export async function POST(req: Request) {
 
   if (b.join) {
     const j = b.join;
-    const problem = joinProblem(j);
+    // age comes from the date of birth on the account, never from this form
+    const problem = joinProblem({ ...j, age: datingAgeOf(me) });
     if (problem) return NextResponse.json({ error: problem }, { status: 400 });
+    if (!datingPhotosOf(me).length) return NextResponse.json({ error: "Add at least one photo of yourself" }, { status: 400 });
     const prompts = cleanPrompts(j.prompts);
     await d.collection("users").updateOne(
       { _id },
       {
         $set: {
-          age: Number(j.age),
           gender: j.gender,
           seeking: j.seeking,
           datingDetails: cleanDetails(j.details),

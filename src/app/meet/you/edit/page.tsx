@@ -1,21 +1,27 @@
 "use client";
 
+import { WorkFields } from "@/components/WorkFields";
+import { dobLabel } from "@/lib/dob";
+import type { Field, WorkKind } from "@/lib/work";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, Check, Loader2 } from "lucide-react";
 import { DEFAULT_CATEGORIES } from "@/lib/config";
 import { Skeleton } from "@/components/Skeleton";
 import { haptic } from "@/lib/haptics";
+import { PhotoEdit } from "@/components/PhotoEdit";
 import { Oops, errorOf, useOops } from "../../plans/oops";
 
 const cats = DEFAULT_CATEGORIES as { id: string; label: string }[];
 const MAX_INTERESTS = 8;
-type Form = { name: string; bio: string; neighborhood: string; interests: string[] };
+type Form = { name: string; bio: string; neighborhood: string; interests: string[]; workKind: WorkKind | ""; fields: Field[] };
 
 export default function EditProfile() {
   const router = useRouter();
   const [f, setF] = useState<Form | null>(null);
   const [areas, setAreas] = useState<string[]>([]);
+  const [photo, setPhoto] = useState({ url: "", own: false });
+  const [born, setBorn] = useState({ dob: "" });
   const [busy, setBusy] = useState(false);
   const [msg, oops] = useOops();
 
@@ -24,8 +30,10 @@ export default function EditProfile() {
       .then((r) => r.json())
       .then((d) => {
         if (d.error) return;
-        setF({ name: d.name ?? "", bio: d.bio ?? "", neighborhood: d.neighborhood ?? "", interests: d.interestIds ?? [] });
+        setF({ name: d.name ?? "", bio: d.bio ?? "", neighborhood: d.neighborhood ?? "", interests: d.interestIds ?? [], workKind: d.workKind ?? "", fields: d.fields ?? [] });
+        setBorn({ dob: d.dob ?? "" });
         setAreas(d.areas ?? []);
+        setPhoto({ url: d.photo ?? "", own: Boolean(d.hasPhoto) });
       })
       .catch(() => {});
   }, []);
@@ -77,6 +85,7 @@ export default function EditProfile() {
         </div>
       ) : (
         <div className="mt-6 space-y-5">
+          <PhotoEdit photo={photo.url} name={f.name} hasPhoto={photo.own} onChange={(p) => p.profile && setPhoto({ url: p.profile, own: true })} />
           <label className="block">
             <span className="mb-1.5 block text-[13px] font-semibold text-ink-faint">Name</span>
             <input value={f.name} maxLength={40} onChange={(e) => setF({ ...f, name: e.target.value })} className={field} autoComplete="name" />
@@ -109,6 +118,18 @@ export default function EditProfile() {
               </select>
             </label>
           )}
+
+          {born.dob && (
+            <div>
+              <p className="mb-1.5 text-[13px] font-semibold text-ink-faint">Date of birth</p>
+              <p className="rounded-2xl bg-surface-2 px-4 py-3 text-[15px] text-ink">{dobLabel(born.dob)}<span className="block text-[12.5px] text-ink-soft">Others see only your age. It can&apos;t be changed.</span></p>
+            </div>
+          )}
+
+          <div>
+            <p className="mb-2 text-[13px] font-semibold text-ink-faint">What you do</p>
+            <WorkFields kind={f.workKind} fields={f.fields} onChange={(w) => setF({ ...f, workKind: w.kind, fields: w.fields })} />
+          </div>
 
           <fieldset>
             <legend className="mb-1.5 flex w-full justify-between text-[13px] font-semibold text-ink-faint">

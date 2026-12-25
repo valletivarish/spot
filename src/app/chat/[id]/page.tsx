@@ -4,6 +4,8 @@ import { useEffect, useRef, useState, useCallback, useSyncExternalStore } from "
 import { useParams, useRouter } from "next/navigation";
 import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import { CallScreen, type CallSignal, type CallStart } from "@/components/CallScreen";
+import Link from "next/link";
+import { REQUEST_MAX, type Gate } from "@/lib/gate";
 import { callHint, type CallState } from "@/lib/calls";
 import { ArrowLeft, ArrowUp, Phone, Video, MoreVertical, Ban, Flag, Check, MessageCircleOff, HandHeart, Quote, CalendarHeart, RotateCw } from "lucide-react";
 import { DateCard, DatePlanner, type DateInfo, type DatePlace } from "@/components/DateInvite";
@@ -16,6 +18,7 @@ type Data = {
   meId: string;
   kind: "dating" | "friends";
   closed?: boolean;
+  gate?: Gate;
   opener?: string;
   call?: CallState;
   other: { id: string; name: string; neighborhood: string; photo: string };
@@ -137,8 +140,8 @@ export default function ChatThread() {
           });
           // the call lock can change from my own message too (the one that unlocks calls)
           const sameCall = JSON.stringify(d.call) === JSON.stringify(cur.call);
-          if (!fresh.length && !moved && sameCall && Boolean(d.closed) === Boolean(cur.closed)) return cur;
-          return { ...cur, closed: d.closed, call: d.call, messages: [...kept, ...fresh] };
+          if (!fresh.length && !moved && sameCall && Boolean(d.closed) === Boolean(cur.closed) && d.gate === cur.gate) return cur;
+          return { ...cur, closed: d.closed, gate: d.gate, call: d.call, messages: [...kept, ...fresh] };
         });
       } catch {}
     };
@@ -184,6 +187,7 @@ export default function ChatThread() {
         });
         const d = await r.json().catch(() => null);
         if (r.ok && d?.id) saved = d;
+        else if (d?.message) flash(d.message);
       } catch {}
       if (saved) {
         haptic("tap", "send");
@@ -192,7 +196,7 @@ export default function ChatThread() {
       // keep the optimistic id as the React key so the bubble does not remount and re-animate
       setData((cur) =>
         cur
-          ? { ...cur, messages: cur.messages.map((m) => (m.id === tmpId ? (saved ? { ...saved, id: m.id } : { ...m, failed: true }) : m)) }
+          ? { ...cur, gate: saved && cur.gate === "new" ? "sent" : cur.gate, messages: cur.messages.map((m) => (m.id === tmpId ? (saved ? { ...saved, id: m.id } : { ...m, failed: true }) : m)) }
           : cur
       );
       inFlight.current--;
@@ -215,6 +219,14 @@ export default function ChatThread() {
     if (sending) return;
     setData((cur) => (cur ? { ...cur, messages: cur.messages.map((x) => (x.id === m.id ? { ...x, failed: false } : x)) } : cur));
     deliver(m.id, m.text);
+  }
+
+  async function answerRequest(action: "accept" | "decline") {
+    haptic(action === "accept" ? "success" : "tick");
+    const r = await fetch(`/api/chat/${id}/request`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action }) }).catch(() => null);
+    if (!r?.ok) return flash("That didn't go through. Try again.");
+    if (action === "decline") return router.push("/meet/chats");
+    setData((cur) => (cur ? { ...cur, gate: "open" } : cur));
   }
 
   async function answer(m: Msg, action: "accept" | "decline") {
@@ -251,6 +263,8 @@ export default function ChatThread() {
   const shownName = friends ? data.other.name : data.other.name.split(" ")[0];
   const accent = friends ? "bg-mint text-bg" : "bg-rose text-white";
   const back = () => router.push(friends ? "/meet/chats" : "/dating/matches");
+  const gate = data.gate ?? "open";
+  const first = data.other.name.split(" ")[0];
   const hasText = text.trim().length > 0;
   const closed = Boolean(data.closed);
   const last = data.messages[count - 1];
@@ -282,7 +296,7 @@ export default function ChatThread() {
           <p className="truncate font-display text-base font-semibold leading-tight text-ink">{shownName}</p>
           {data.other.neighborhood && <p className="truncate text-[11px] text-ink-faint">{data.other.neighborhood}</p>}
         </div>
-        {data.call && !closed && ((cs: CallState) => (
+        {data.call && !closed && gate === "open" && ((cs: CallState) => (
           <>
             {(["voice", "video"] as const).map((k) => (
               <button
@@ -321,7 +335,7 @@ export default function ChatThread() {
             <div className="rise">
               <img src={data.other.photo} alt="" className="mx-auto size-20 rounded-full border-2 border-surface object-cover" style={{ boxShadow: "var(--shadow-card)" }} />
               <p className="mt-3 font-display text-lg font-semibold text-ink">Say hello to {shownName}</p>
-              <p className="mt-1 text-sm text-ink-soft">{friends ? "You share interests nearby." : "You liked each other."}</p>
+              <p className="mt-1 text-sm text-ink-soft">{friends ? (gate === "new" ? "Say what made you want to write. It helps." : "You share interests nearby.") : "You liked each other."}</p>
               {opener && (
                 <button
                   onClick={() => {
@@ -408,8 +422,27 @@ export default function ChatThread() {
           <p className="text-sm text-ink-soft">This chat is closed. You are no longer matched.</p>
           <button onClick={back} className="press mt-2 text-sm font-semibold text-rose">Back to matches</button>
         </div>
+      ) : gate === "asked" ? (
+        <section aria-label="Message request" className="rise border-t border-line bg-surface px-4 py-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
+          <p className="text-[15px] font-semibold text-ink">{first} wants to message you</p>
+          <p className="mt-0.5 text-[13px] text-ink-soft">They can&apos;t write again or call unless you accept. If you decline, we won&apos;t tell them.</p>
+          <div className="mt-3 grid grid-cols-2 gap-2">
+            <button onClick={() => answerRequest("decline")} className="press h-12 rounded-full bg-surface-2 text-[15px] font-semibold text-ink">Decline</button>
+            <button onClick={() => answerRequest("accept")} className="press h-12 rounded-full bg-mint text-[15px] font-semibold text-white">Accept</button>
+          </div>
+          <div className="mt-1 flex justify-center gap-5">
+            <Link href={`/meet/people/${data.other.id}`} className="press flex h-10 items-center text-[13px] font-semibold text-ink-soft">See profile</Link>
+            <button onClick={() => ask("block")} className="press h-10 text-[13px] font-semibold text-rose">Block</button>
+          </div>
+        </section>
+      ) : gate === "sent" ? (
+        <div role="status" className="border-t border-line bg-surface px-6 py-4 pb-[max(1rem,env(safe-area-inset-bottom))] text-center">
+          <p className="text-[15px] font-semibold text-ink">Message sent</p>
+          <p className="mt-0.5 text-[13px] text-ink-soft">You can write more once {first} accepts.</p>
+        </div>
       ) : (
       <div className="border-t border-line bg-surface px-3 py-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom))]">
+        {gate === "new" && <p className="mb-2 px-1 text-[12.5px] text-ink-soft">You can send one message. If {first} accepts, you can chat.</p>}
         {theirTurn && (
           <div className="mb-2 flex items-center justify-between gap-2 px-1">
             <p className="text-[12px] text-ink-faint">Your turn to reply</p>
@@ -436,6 +469,7 @@ export default function ChatThread() {
             value={text}
             onChange={(e) => setText(e.target.value)}
             onKeyDown={(e) => e.key === "Enter" && send()}
+            maxLength={gate === "new" ? REQUEST_MAX : 2000}
             placeholder={`Message ${shownName}`}
             className="h-11 flex-1 rounded-full border border-line-strong bg-bg-2 px-4 text-[15px] text-ink outline-none transition-colors placeholder:text-ink-faint focus:border-ink-faint"
           />

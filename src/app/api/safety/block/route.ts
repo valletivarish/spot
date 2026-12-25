@@ -1,8 +1,9 @@
+import { followId, follows } from "@/lib/follows";
 import { NextResponse } from "next/server";
 import { ObjectId } from "mongodb";
 import { getDb } from "@/lib/db";
 import { getCurrentUser } from "@/lib/session";
-import { portraitFor } from "@/lib/photos";
+import { photoOf } from "@/lib/photos";
 
 export async function GET() {
   const me = await getCurrentUser();
@@ -15,7 +16,7 @@ export async function GET() {
     blocked: users.map((u) => ({
       id: String(u._id),
       name: u.name as string,
-      photo: portraitFor(u.avatarSeed ?? String(u._id), u.gender as string),
+      photo: photoOf(u),
     })),
   });
 }
@@ -42,6 +43,7 @@ export async function POST(req: Request) {
   }
   const now = new Date();
   await Promise.all([
+    follows(d).deleteMany({ _id: { $in: [followId(myId, targetId), followId(targetId, myId)] } }),
     d.collection("users").updateOne({ _id: new ObjectId(myId) }, { $addToSet: { blockedIds: targetId, closedIds: targetId } } as never),
     d.collection("users").updateOne({ _id: new ObjectId(targetId) }, { $addToSet: { closedIds: myId } } as never),
     // every thread between us closes, the match and both likes go

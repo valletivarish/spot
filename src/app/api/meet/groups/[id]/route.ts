@@ -1,10 +1,11 @@
+import { plansFor, viewerOf } from "@/lib/audience";
 import { NextResponse } from "next/server";
 import { ObjectId } from "mongodb";
 import { getDb } from "@/lib/db";
 import { getCurrentUser } from "@/lib/session";
 import { notify } from "@/lib/notify";
 import { DEFAULT_CATEGORIES } from "@/lib/config";
-import { portraitFor } from "@/lib/photos";
+import { photoOf } from "@/lib/photos";
 import { coverFor } from "@/lib/covers";
 
 const CAT: Record<string, string> = Object.fromEntries(
@@ -39,8 +40,6 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   const members = (g.members as { userId: string; role: string; attendance?: number }[]) ?? [];
   const ids = members.map((m) => String(m.userId));
   const users = await d.collection("users").find({ _id: { $in: ids.map((x) => new ObjectId(x)) } }).toArray();
-  const photoOf = (seed: string, u?: Record<string, unknown>) =>
-    (u?.photo as string) || portraitFor((u?.avatarSeed as string) ?? seed, u?.gender as string);
   const byId = new Map(users.map((u) => [String(u._id), u]));
 
   // Recurring cadence + next 4 weeks of real, RSVP-able sessions linked to this group.
@@ -50,7 +49,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   const horizon = new Date(now + 28 * 24 * 3600 * 1000);
   const acts = await d
     .collection("activities")
-    .find({ groupId: g._id, startAt: { $gte: new Date(now - 2 * 3600 * 1000), $lte: horizon } })
+    .find({ ...plansFor(await viewerOf(d, me)), groupId: g._id, startAt: { $gte: new Date(now - 2 * 3600 * 1000), $lte: horizon } })
     .sort({ startAt: 1 })
     .limit(8)
     .toArray();
@@ -91,7 +90,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
         id: String(m.userId),
         name: u?.name ?? "Member",
         role: m.role,
-        photo: photoOf(String(m.userId), u),
+        photo: photoOf(u),
         attendance: m.attendance ?? 0,
       };
     }),
