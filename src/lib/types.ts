@@ -65,6 +65,7 @@ export interface User {
   blockedIds?: Id[]; // people this user blocked (hidden everywhere, both directions)
   createdAt: Date;
   profileComplete: number; // 0-100
+  cityTenure?: "new" | "year" | "local"; // asked at sign-up: how long they have lived in the city
 }
 
 // ---------------------------------------------------------------------------

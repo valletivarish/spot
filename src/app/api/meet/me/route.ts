@@ -5,7 +5,8 @@ import { getCurrentUser } from "@/lib/session";
 import { DEFAULT_CATEGORIES } from "@/lib/config";
 import { portraitFor } from "@/lib/photos";
 import { datingStatus } from "@/lib/datingAccess";
-import { placeName } from "@/lib/geo";
+import { isNewcomer } from "@/lib/newcomer";
+import { areasOf, placeName } from "@/lib/geo";
 
 const CAT: Record<string, string> = Object.fromEntries(
   (DEFAULT_CATEGORIES as { id: string; label: string }[]).map((c) => [c.id, c.label])
@@ -36,6 +37,8 @@ export async function GET() {
 
   return NextResponse.json({
     datingOn: datingStatus(me) === "on",
+    datingStatus: datingStatus(me),
+    newcomer: isNewcomer(me),
     name: me.name,
     neighborhood: placeName(me.neighborhood),
     city: me.city ?? "",
@@ -64,9 +67,9 @@ export async function GET() {
 async function areasIn(city?: string): Promise<string[]> {
   if (!city) return [];
   const d = await getDb();
-  return ((await d.collection("users").distinct("neighborhood", { city })) as unknown[])
-    .filter((x): x is string => typeof x === "string" && x.length > 0)
-    .sort();
+  const used = ((await d.collection("users").distinct("neighborhood", { city })) as unknown[]).filter((x): x is string => typeof x === "string" && x.length > 0);
+  // the areas we know for a launch city, plus any others people there have named
+  return [...new Set([...areasOf(city).map((a) => a.name), ...used])].sort();
 }
 
 // Edit your Friends profile: { name?, bio?, neighborhood?, interests? }

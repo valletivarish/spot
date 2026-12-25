@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { greeting } from "@/lib/cities";
 import Link from "next/link";
 import { AnimatePresence } from "framer-motion";
 import { Navigation, ArrowRight } from "lucide-react";
@@ -13,6 +14,9 @@ import { LocationPill } from "@/components/LocationPill";
 import type { FeedAd } from "@/components/SponsoredCard";
 import { AdCarousel } from "@/components/AdCarousel";
 import { PlanPerk } from "@/components/PlanPerk";
+import { FirstWeek } from "@/components/FirstWeek";
+import { QuickMeetup } from "@/components/QuickMeetup";
+import { CityLaunch } from "@/components/CityLaunch";
 import { Skeleton } from "@/components/Skeleton";
 import { groupRooms, placesLabel, type RoomGroup } from "@/lib/rooms";
 import { Tick, LiveDot, Avatars, WhenChip, SectionHeader } from "@/components/ui";
@@ -47,7 +51,7 @@ export default function Home() {
   const [myId, setMyId] = useState("");
   const [next, setNext] = useState<string | null>(null);
   const [stories, setStories] = useState<Story[]>([]);
-  const [me, setMe] = useState<{ photo: string; name: string } | null>(null);
+  const [me, setMe] = useState<{ photo: string; name: string; city: string } | null>(null);
   const [composing, setComposing] = useState(false);
   const [commentsFor, setCommentsFor] = useState<Post | null>(null);
   const loadingMore = useRef(false);
@@ -57,7 +61,7 @@ export default function Home() {
 
 
   useEffect(() => {
-    fetch("/api/me/profile").then((r) => r.json()).then((d) => d?.photo && setMe({ photo: d.photo, name: d.name ?? "" })).catch(() => {});
+    fetch("/api/me/profile").then((r) => r.json()).then((d) => d?.photo && setMe({ photo: d.photo, name: d.name ?? "", city: d.city ?? "" })).catch(() => {});
     fetch("/api/meet/plans").then((r) => r.json()).then((d) => setPlans(d.plans ?? [])).catch(() => setPlans([]));
     fetch("/api/ads/feed").then((r) => r.json()).then((d) => setAds(d.ads ?? [])).catch(() => setAds([]));
   }, []);
@@ -204,8 +208,11 @@ export default function Home() {
 
   return (
     <div className="pt-2">
+      {/* A hello in your city's own words */}
+      {me && <p className="rise px-4 font-display text-[24px] font-semibold leading-tight text-ink">{greeting(me.city, me.name)}</p>}
+
       {/* City pulse */}
-      <div className="flex min-h-10 items-center justify-between gap-3 px-4">
+      <div className={`flex min-h-10 items-center justify-between gap-3 px-4 ${me ? "mt-1" : ""}`}>
         {vibes === null ? (
           <Skeleton className="h-4 w-40" />
         ) : (
@@ -249,6 +256,15 @@ export default function Home() {
         {me ? <img src={me.photo} alt="" className="size-9 rounded-full object-cover" /> : <span className="size-9 rounded-full bg-surface-2" />}
         <span className="flex-1 text-[14.5px] text-ink-faint">What does your day look like?</span>
       </button>
+
+      {/* New to the city: a short path to a life here, above everything else until it's done */}
+      <FirstWeek />
+
+      {/* Up for it now: a game, a jam, chai with people nearby, in two taps */}
+      <QuickMeetup />
+
+      {/* a city that's just starting says so, and hands you the first plan and an invite */}
+      <CityLaunch />
 
       {/* The feed, with plans, rooms and one sponsored block placed between posts */}
       <div className="mt-6 space-y-8 pb-4">

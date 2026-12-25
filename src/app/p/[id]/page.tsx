@@ -19,7 +19,7 @@ async function load(id: string) {
   const d = await getDb();
   const a = await d.collection("activities").findOne(
     { _id: new ObjectId(id) },
-    { projection: { title: 1, startAt: 1, durationMins: 1, venueName: 1, neighborhood: 1, category: 1, coverSeed: 1, rsvps: 1, capacity: 1, womenOnly: 1, organizerId: 1, description: 1 } },
+    { projection: { title: 1, startAt: 1, durationMins: 1, venueName: 1, neighborhood: 1, city: 1, category: 1, coverSeed: 1, rsvps: 1, capacity: 1, womenOnly: 1, organizerId: 1, description: 1 } },
   );
   if (!a) return null;
   const host = a.organizerId && ObjectId.isValid(String(a.organizerId)) ? await d.collection("users").findOne({ _id: new ObjectId(String(a.organizerId)) }, { projection: { name: 1 } }) : null;
@@ -33,6 +33,7 @@ async function load(id: string) {
     going: ((a.rsvps as { status: string }[]) ?? []).filter((r) => r.status === "in").length,
     capacity: Number(a.capacity) || 0,
     womenOnly: Boolean(a.womenOnly),
+    city: String(a.city ?? ""),
     host: host ? String(host.name ?? "").split(" ")[0] : "",
     description: String(a.description ?? ""),
     cover: coverFor(a.category as string, (a.coverSeed as string) ?? id, 1200),
@@ -94,7 +95,7 @@ export default async function SharedPlan({ params }: Params) {
         {p.womenOnly && <p className="mt-4 rounded-2xl bg-rose-soft px-4 py-3 text-[13.5px] font-semibold text-rose">Women only</p>}
         {p.description && <p className="mt-5 text-[15px] leading-relaxed text-ink-soft">{p.description}</p>}
       </div>
-      <JoinCta id={p.id} over={p.over} />
+      <JoinCta id={p.id} over={p.over} city={p.city} />
     </main>
   );
 }

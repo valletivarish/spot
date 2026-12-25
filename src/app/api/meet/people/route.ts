@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { isNewcomer } from "@/lib/newcomer";
 import { getDb } from "@/lib/db";
 import { getCurrentUser } from "@/lib/session";
 import { DEFAULT_CATEGORIES } from "@/lib/config";
@@ -55,6 +56,7 @@ export async function GET() {
         samePlan: samePlan.get(String(u._id)) ?? null,
         neighborhood: (u.neighborhood as string) ?? "Nearby",
         sameArea: u.neighborhood === myNbhd,
+        newHere: isNewcomer(u as { cityTenure?: unknown; createdAt?: Date }),
         shared: shared.map(pretty),
         sharedCount: shared.length,
         photo: portraitFor(seed, u.gender as string),
@@ -62,9 +64,9 @@ export async function GET() {
         mutual: mutualCount(myFriends, theirFriends.get(String(u._id))),
       };
     })
-    // requests waiting on you first, then new people (most in common first), friends you already have last
-    .sort((a, b) => rank(a.friend) - rank(b.friend) || b.mutual - a.mutual || Number(!!b.samePlan) - Number(!!a.samePlan) || b.sharedCount - a.sharedCount || Number(b.sameArea) - Number(a.sameArea))
+    // requests waiting on you first, then new people (most in common first; newcomers who share an interest lead the strangers), friends you already have last
+    .sort((a, b) => rank(a.friend) - rank(b.friend) || b.mutual - a.mutual || Number(!!b.samePlan) - Number(!!a.samePlan) || Number(b.newHere && b.sharedCount > 0) - Number(a.newHere && a.sharedCount > 0) || b.sharedCount - a.sharedCount || Number(b.sameArea) - Number(a.sameArea))
     .slice(0, 24);
 
-  return NextResponse.json({ people, friendCount: myFriends.size, you: { neighborhood: myNbhd ?? "your area" } });
+  return NextResponse.json({ people, friendCount: myFriends.size, you: { neighborhood: myNbhd ?? "your area", city: me.city ?? "" } });
 }

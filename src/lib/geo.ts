@@ -6,22 +6,23 @@ export interface Neighborhood {
   center: [number, number]; // [lng, lat]
 }
 
-/** Spot is built for Hyderabad. New accounts start here until their location says otherwise. */
+import { CITIES, cityByName, type City } from "./cities";
+
+/** Where Spot started, and the fullest city. Not a default for anyone: new accounts pick or share theirs. */
 export const HOME_CITY = "Hyderabad";
 
-export const NEIGHBORHOODS: Neighborhood[] = [
-  { id: "gachibowli", name: "Gachibowli", city: "Hyderabad", center: [78.3489, 17.4401] },
-  { id: "madhapur", name: "Madhapur", city: "Hyderabad", center: [78.3915, 17.4483] },
-  { id: "hitech-city", name: "Hitech City", city: "Hyderabad", center: [78.3756, 17.4453] },
-  { id: "kondapur", name: "Kondapur", city: "Hyderabad", center: [78.3618, 17.4615] },
-  { id: "jubilee-hills", name: "Jubilee Hills", city: "Hyderabad", center: [78.4072, 17.4316] },
-  { id: "banjara-hills", name: "Banjara Hills", city: "Hyderabad", center: [78.4376, 17.4156] },
-  { id: "kukatpally", name: "Kukatpally", city: "Hyderabad", center: [78.4011, 17.4849] },
-  { id: "begumpet", name: "Begumpet", city: "Hyderabad", center: [78.4672, 17.4447] },
-  { id: "secunderabad", name: "Secunderabad", city: "Hyderabad", center: [78.4983, 17.4399] },
-  { id: "khairatabad", name: "Khairatabad", city: "Hyderabad", center: [78.4636, 17.4126] },
-  { id: "charminar", name: "Charminar", city: "Hyderabad", center: [78.4747, 17.3616] },
-];
+const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+
+/** Every area we know, across the launch cities. */
+export const NEIGHBORHOODS: Neighborhood[] = CITIES.flatMap((c) =>
+  c.areas.map(([name, lng, lat]) => ({ id: slug(name), name, city: c.name, center: [lng, lat] as [number, number] })),
+);
+
+/** Areas of one city, for pickers. */
+export const areasOf = (city: unknown): Neighborhood[] => {
+  const c = cityByName(city);
+  return c ? NEIGHBORHOODS.filter((n) => n.city === c.name) : [];
+};
 
 export function neighborhoodByName(name?: string): Neighborhood | undefined {
   return NEIGHBORHOODS.find((n) => n.name === name);
@@ -70,6 +71,25 @@ export function nearestNeighborhood(p: LatLng | null | undefined, maxKm = 5): Ne
     if (km != null && km < bestKm) [best, bestKm] = [n, km];
   }
   return bestKm <= maxKm ? best : undefined;
+}
+
+/** The launch city you're in or next to (within its radius), if any. */
+export function cityNear(p: LatLng | null | undefined): City | undefined {
+  let best: City | undefined;
+  let bestKm = Infinity;
+  for (const c of CITIES) {
+    const km = distanceKm(p, { lng: c.center[0], lat: c.center[1] });
+    if (km != null && km <= c.radiusKm && km < bestKm) [best, bestKm] = [c, km];
+  }
+  return best;
+}
+
+export type Landmark = { name: string; lng: number; lat: number; bearing: number };
+
+/** 3D Spotlight stops for a city; Hyderabad's when we don't know the city's skyline yet. */
+export function landmarksFor(city: unknown): Landmark[] {
+  const c = cityByName(city) ?? CITIES[0];
+  return c.landmarks.map(([name, lng, lat, bearing]) => ({ name, lng, lat, bearing }));
 }
 
 /** "Nearby" was saved as a stand-in when a place had no name; it is not a place. */

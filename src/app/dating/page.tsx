@@ -380,6 +380,8 @@ export default function DatingDiscover() {
   const [ad, setAd] = useState<FeedAd | null>(null);
   const [detailOpen, setDetailOpen] = useState(false);
   const [likedMe, setLikedMe] = useState(0);
+  // joining asks only the basics; until work and a prompt are added, a quiet nudge sits above the deck
+  const [cardGap, setCardGap] = useState(false);
   // conversations where the other person is waiting on me; at the limit, likes pause (passing still works)
   const [yourTurn, setYourTurn] = useState(0);
   const likePaused = yourTurn >= YOUR_TURN_LIMIT;
@@ -486,7 +488,10 @@ export default function DatingDiscover() {
           // the extra filters live with the dating profile
           fetch("/api/dating/profile")
             .then((r) => r.json())
-            .then((p) => setFilters({ ...base, more: p.filters ?? {} }))
+            .then((p) => {
+              setFilters({ ...base, more: p.filters ?? {} });
+              setCardGap(!p.details?.profession || !(p.prompts ?? []).some((x: { a?: string }) => x.a?.trim()));
+            })
             .catch(() => {});
         }
       })
@@ -751,6 +756,19 @@ export default function DatingDiscover() {
           </button>
         </div>
       </header>
+      {cardGap && !likePaused && (
+        <button
+          onClick={() => router.push("/dating/profile")}
+          className="press pop-in mb-3 flex shrink-0 items-center gap-3 rounded-[22px] border border-line bg-surface px-4 py-2.5 text-left"
+        >
+          <Sparkles size={16} className="shrink-0 text-rose" />
+          <span className="min-w-0 flex-1">
+            <span className="block text-[14px] font-semibold leading-snug text-ink">Finish your card</span>
+            <span className="block text-[12px] text-ink-soft">Add your work and one prompt. Cards with both get more replies.</span>
+          </span>
+          <span className="shrink-0 text-[13px] font-semibold text-rose">Add</span>
+        </button>
+      )}
       {likePaused && (
         <div role="status" className="pop-in mb-3 flex shrink-0 items-center gap-3 rounded-[22px] border border-line bg-surface px-4 py-2.5 [@media(max-height:700px)]:py-2">
           <div className="min-w-0 flex-1">

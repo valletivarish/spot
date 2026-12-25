@@ -1,6 +1,8 @@
 "use client";
 
 import { use, useEffect, useState } from "react";
+import { cityByName } from "@/lib/cities";
+import { landmarksFor } from "@/lib/geo";
 import Link from "next/link";
 import { redirect, useRouter } from "next/navigation";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
@@ -16,7 +18,7 @@ import type { FriendStatus } from "@/lib/friends";
 import { Oops, errorOf, useOops } from "../plans/oops";
 
 type Room = BaseRoom;
-type Person = { id: string; name: string; samePlan: string | null; neighborhood: string; sameArea: boolean; shared: string[]; photo: string; friend: FriendStatus; mutual: number };
+type Person = { id: string; name: string; samePlan: string | null; neighborhood: string; sameArea: boolean; newHere?: boolean; shared: string[]; photo: string; friend: FriendStatus; mutual: number };
 type Tab = "rooms" | "people";
 
 const EASE = [0.16, 1, 0.3, 1] as const;
@@ -31,6 +33,7 @@ export default function Nearby({ searchParams }: { searchParams: Promise<{ tab?:
   const [rooms, setRooms] = useState<Room[] | null>(null);
   const [people, setPeople] = useState<Person[] | null>(null);
   const [area, setArea] = useState("");
+  const [city, setCity] = useState("");
   // friends who aren't in the People list (it only shows the closest matches)
   const [offList, setOffList] = useState(0);
   const reduce = useReducedMotion();
@@ -43,6 +46,7 @@ export default function Nearby({ searchParams }: { searchParams: Promise<{ tab?:
         const listed = ((d.people ?? []) as Person[]).filter((p) => p.friend === "friends").length;
         setOffList(Math.max(0, (d.friendCount ?? 0) - listed));
         setArea(d.you?.neighborhood ?? "");
+        setCity(d.you?.city ?? "");
       })
       .catch(() => setPeople([]));
   }, []);
@@ -139,7 +143,8 @@ export default function Nearby({ searchParams }: { searchParams: Promise<{ tab?:
           {tab === "rooms" ? (
             <>
               <Rooms rooms={rooms ? groups : null} />
-              <SpotlightEntry />
+              {/* the 3D tour needs a skyline we know; other cities get it when they launch */}
+              {cityByName(city) && <SpotlightEntry city={city} />}
             </>
           ) : (
             <People people={people} setPeople={setPeople} offList={offList} />
@@ -249,6 +254,7 @@ function common(p: Person) {
   if (p.friend === "friends") return "Friends";
   if (p.mutual) return `${p.mutual} mutual ${p.mutual === 1 ? "friend" : "friends"}`;
   if (p.samePlan) return `Also going to ${p.samePlan}`;
+  if (p.newHere) return p.shared.length ? `New in town · into ${p.shared[0]}` : "New in town · say hi";
   if (p.shared.length) return `Also into ${p.shared.slice(0, 2).join(" and ")}${p.shared.length > 2 ? ` and ${p.shared.length - 2} more` : ""}`;
   return p.sameArea ? "Lives in your area" : "";
 }
@@ -396,7 +402,9 @@ function HiIcon() {
   );
 }
 
-function SpotlightEntry() {
+function SpotlightEntry({ city }: { city: string }) {
+  const known = cityByName(city);
+  const stops = landmarksFor(city).slice(0, 3).map((l) => l.name).join(", ");
   return (
     <Link href="/meet/spotlight" className="press relative mt-6 block h-[148px] overflow-hidden rounded-[28px] bg-hero text-white">
       {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -406,8 +414,8 @@ function SpotlightEntry() {
         <span className="text-[13px] text-white/70">City spotlight</span>
         <div className="flex items-end justify-between gap-3">
           <div>
-            <p className="font-display text-[22px] font-semibold leading-tight">Fly over Hyderabad in 3D</p>
-            <p className="mt-0.5 text-[13px] text-white/70">Hi-Tech City, Charminar, Tank Bund</p>
+            <p className="font-display text-[22px] font-semibold leading-tight">Fly over {known?.name} in 3D</p>
+            <p className="mt-0.5 text-[13px] text-white/70">{stops}</p>
           </div>
           <span aria-hidden className="grid size-10 shrink-0 place-items-center rounded-full bg-white/15 backdrop-blur">
             <ArrowUpRight size={18} />

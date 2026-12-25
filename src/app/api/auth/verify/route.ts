@@ -2,7 +2,6 @@ import { NextResponse } from "next/server";
 import { getDb } from "@/lib/db";
 import { setSession } from "@/lib/session";
 import { demoOtp, normalizePhone } from "@/lib/phone";
-import { HOME_CITY } from "@/lib/geo";
 
 export async function POST(req: Request) {
   const { phone, otp } = await req.json().catch(() => ({}));
@@ -25,7 +24,7 @@ export async function POST(req: Request) {
     bio: "",
     gender: "unspecified",
     avatarSeed: seed,
-    city: HOME_CITY,
+    city: "", // picked or shared during onboarding
     interests: [] as string[],
     skills: [] as { category: string; level: string }[],
     verification: "phone",
