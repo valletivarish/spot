@@ -121,7 +121,7 @@ export default function MeetLayout({ children }: { children: React.ReactNode }) 
       <nav data-tabbar className="[view-transition-name:tabbar] fixed inset-x-0 bottom-0 z-40 mx-auto max-w-[440px] px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2">
         {showStrip && <div className="mb-2">{<AdStrip />}</div>}
         <div
-          className="isolate flex items-center justify-between rounded-[28px] border border-line bg-bg-2/90 px-2 py-2 backdrop-blur-xl"
+          className="isolate flex items-center justify-between rounded-[28px] border border-line bg-bg-2/95 px-2 py-2 backdrop-blur-xl"
           style={{ boxShadow: "var(--shadow-pop)" }}
         >
           {TABS.map(({ href, label, Icon, play, match, center }) => {

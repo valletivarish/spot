@@ -83,9 +83,9 @@ export default function DatingLayout({ children }: { children: React.ReactNode }
       </header>
       <div className="flex-1 pb-24">{pending ? <RouteSkeleton /> : children}</div>
 
-      <nav data-tabbar className="[view-transition-name:tabbar] fixed inset-x-0 bottom-0 z-40 mx-auto max-w-[440px] px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2">
+      <nav data-tabbar className="fixed inset-x-0 bottom-0 z-40 mx-auto max-w-[440px] px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2">
         <div
-          className="isolate flex items-center justify-between rounded-[28px] border border-white/10 bg-white/[0.07] px-2 py-2 backdrop-blur-2xl"
+          className="[view-transition-name:tabbar] isolate flex items-center justify-between rounded-[28px] border border-white/10 bg-surface/85 px-2 py-2 backdrop-blur-2xl"
           style={{ boxShadow: "0 18px 40px -12px rgba(0,0,0,0.8), inset 0 1px 0 rgba(255,255,255,0.06)" }}
         >
           {TABS.map(({ href, label, Icon, play }) => {
