@@ -20,9 +20,14 @@ export async function POST(req: Request) {
   // a launch city is named from the coordinates (maps say "Bangalore", "Gurugram", "Rangareddy"); elsewhere, the given name
   const city = cityNear({ lat, lng })?.name ?? canonicalCity(b.city);
   if (city) set.city = city;
-  // keep the old name rather than overwrite it with nothing
-  const area = placeName(b.neighborhood) || nearestNeighborhood({ lat, lng })?.name || "";
-  if (area) set.neighborhood = area.slice(0, 80);
+  if (b.neighborhood === undefined) {
+    // only a city was picked, so these are its middle: naming an area would be a guess
+    set.neighborhood = "";
+  } else {
+    // keep the old name rather than overwrite it with nothing
+    const area = placeName(b.neighborhood) || nearestNeighborhood({ lat, lng })?.name || "";
+    if (area) set.neighborhood = area.slice(0, 80);
+  }
 
   const d = await getDb();
   await d.collection("users").updateOne({ _id: new ObjectId(String(me._id)) }, { $set: set });

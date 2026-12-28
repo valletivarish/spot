@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { ObjectId } from "mongodb";
+import { MongoServerError, ObjectId, type Collection } from "mongodb";
 import { getDb } from "@/lib/db";
 import { getCurrentUser } from "@/lib/session";
 import { adHref } from "@/lib/adHref";
@@ -23,6 +23,16 @@ export async function POST(_req: Request, { params }: { params: Promise<{ id: st
     return NextResponse.json(href);
   const cost = ad.rateCents ?? 0;
   const now = new Date();
+  // Claim the click before taking money. The id is the same for this person, ad and day, so of several
+  // taps at once only one gets through.
+  const events = d.collection("adEvents") as unknown as Collection<{ _id: string } & Record<string, unknown>>;
+  const claim = `click:${id}:${me._id}:${now.toISOString().slice(0, 10)}`;
+  try {
+    await events.insertOne({ _id: claim, adId: id, businessId: String(ad.businessId), userId: String(me._id), type: "click", costCents: cost, placement: "feed", createdAt: now });
+  } catch (e) {
+    if (e instanceof MongoServerError && e.code === 11000) return NextResponse.json(href);
+    throw e;
+  }
   // take the money atomically, and only if it's there, so two clicks at once can't both bill one balance
   const paid = await d.collection("businesses").findOneAndUpdate(
     { _id: new ObjectId(String(ad.businessId)), walletBalanceCents: { $gte: cost } },
@@ -30,20 +40,12 @@ export async function POST(_req: Request, { params }: { params: Promise<{ id: st
     { returnDocument: "after" },
   );
   if (!paid) {
+    await events.deleteOne({ _id: claim });
     await d.collection("ads").updateOne({ _id: new ObjectId(id) }, { $set: { status: "paused" } });
     return NextResponse.json(href);
   }
   const balanceAfter = Number(paid.walletBalanceCents ?? 0);
 
-  await d.collection("adEvents").insertOne({
-    adId: id,
-    businessId: String(ad.businessId),
-    userId: String(me._id),
-    type: "click",
-    costCents: cost,
-    placement: "feed",
-    createdAt: now,
-  });
   await d.collection("walletTransactions").insertOne({
     businessId: String(ad.businessId),
     kind: "debit_ad",

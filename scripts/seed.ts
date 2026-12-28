@@ -7,6 +7,7 @@ import { fillDemoPeople } from "../src/lib/demoPeople";
 import { signUpDemo } from "../src/lib/tableDemo";
 import { ObjectId } from "mongodb";
 import { getDb } from "../src/lib/db";
+import { isLocalDb } from "../src/lib/localDb";
 import { demoDetails } from "../src/lib/datingSeed";
 import { FLAG_DEFS } from "../src/lib/flags";
 import { cadenceLabel } from "../src/app/meet/groups/rhythm";
@@ -134,6 +135,9 @@ const VIBE_DEFS = [
 ];
 
 async function main() {
+  // this wipes every collection, so it only runs on this machine's database unless told otherwise
+  if (!isLocalDb(process.env.MONGODB_URI || "mongodb://localhost:27017/spot") && process.env.SEED_WIPE_REMOTE !== "yes")
+    throw new Error("MONGODB_URI is not a local database. The seed deletes everything in it. Set SEED_WIPE_REMOTE=yes if you really mean to.");
   const d = await getDb();
   console.log("Connected. Clearing collections…");
   for (const n of ["users", "venues", "activities", "groups", "posts", "comments", "vibes", "vibeMessages", "recaps", "chats", "messages", "reports", "blocks", "flags", "config", "audit", "businesses", "sponsorships", "offers", "redemptions", "ads", "notifications", "friendships", "convos", "planMessages", "datingLikes", "datingMatches", "planMutes", "adEvents", "walletTransactions", "photos", "tables", "tableRounds", "tableSignups", "follows"])

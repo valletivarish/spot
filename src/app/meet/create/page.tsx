@@ -54,6 +54,7 @@ function CreatePlan() {
   const [skillLevel, setSkill] = useState("all-levels");
   const [womenOnly, setWomen] = useState(false);
   const [audience, setAudience] = useState<Audience>(ANYONE);
+  const [isPrivate, setIsPrivate] = useState(false);
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
   const [err, setErr] = useState("");
@@ -61,9 +62,15 @@ function CreatePlan() {
   useEffect(() => {
     fetch("/api/me/profile")
       .then((r) => r.json())
-      .then((d) => setMyArea(d?.neighborhood && d.neighborhood !== "Nearby" ? d.neighborhood : (d?.city ?? "")))
+      .then((d) => {
+        setMyArea(d?.neighborhood && d.neighborhood !== "Nearby" ? d.neighborhood : (d?.city ?? ""));
+        // a private account's plan reaches friends and followers, or the whole group when it's a group's
+        if (d?.privacy !== "private" || groupId) return;
+        setIsPrivate(true);
+        setAudience((a) => (a.who === "everyone" ? { ...a, who: "followers" } : a));
+      })
       .catch(() => {});
-  }, []);
+  }, [groupId]);
 
   const past = Boolean(startAt) && startAt < minAt; // same format, so string order is time order
   const valid = title.trim() && startAt && !past;
@@ -334,7 +341,7 @@ function CreatePlan() {
             </span>
           </button>
         </div>
-        <AudiencePicker value={audience} onChange={setAudience} />
+        <AudiencePicker value={audience} onChange={setAudience} isPrivate={isPrivate} />
       </div>
 
       <AnimatePresence>

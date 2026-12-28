@@ -158,7 +158,7 @@ export async function POST(req: Request) {
     skillLevel: b.skillLevel ?? "all-levels",
     womenOnly: Boolean(b.womenOnly),
     access: "public",
-    audience: cleanAudience(b.audience),
+    audience: cleanAudience(b.audience, me.privacy === "private" && !group),
     recurrence: "once",
     rsvps: [{ userId: myId, status: "in", at: new Date() }],
     status: "active",

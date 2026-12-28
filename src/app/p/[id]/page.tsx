@@ -23,7 +23,8 @@ async function load(id: string) {
     { projection: { title: 1, startAt: 1, durationMins: 1, venueName: 1, neighborhood: 1, city: 1, category: 1, coverSeed: 1, rsvps: 1, capacity: 1, womenOnly: 1, organizerId: 1, description: 1 } },
   );
   if (!a) return null;
-  const host = a.organizerId && ObjectId.isValid(String(a.organizerId)) ? await d.collection("users").findOne({ _id: new ObjectId(String(a.organizerId)) }, { projection: { name: 1 } }) : null;
+  const host = a.organizerId && ObjectId.isValid(String(a.organizerId)) ? await d.collection("users").findOne({ _id: new ObjectId(String(a.organizerId)) }, { projection: { name: 1, privacy: 1 } }) : null;
+  if (host?.privacy === "private") return null;
   const start = new Date(a.startAt as string | Date);
   const fmt = (o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat("en-IN", { ...o, timeZone: "Asia/Kolkata" }).format(start);
   return {

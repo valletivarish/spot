@@ -44,7 +44,8 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   if (!ObjectId.isValid(id)) return NextResponse.json({ error: "bad id" }, { status: 400 });
   const d = await getDb();
   // not for you, or not there: the answer is the same
-  const a = await d.collection("activities").findOne({ $and: [{ _id: new ObjectId(id) }, plansFor(await viewerOf(d, me))] });
+  const v = await viewerOf(d, me);
+  const a = await d.collection("activities").findOne({ $and: [{ _id: new ObjectId(id) }, plansFor(v)] });
   if (!a) return NextResponse.json({ error: "not found" }, { status: 404 });
 
   const myId = String(me._id);
@@ -88,6 +89,8 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
     skillLevel: a.skillLevel ?? "all levels",
     womenOnly: Boolean(a.womenOnly),
     audience: audienceLabel(a.audience),
+    // the public /p link only opens for plans anyone may see
+    shareable: !audienceLabel(a.audience) && !a.tableId && !v.privateIds.includes(String(a.organizerId)),
     // one-off plans are saved as "once" by the app and "none" by older data
         recurring: typeof a.recurrence === "string" && !["once", "none"].includes(a.recurrence),
     capacity,

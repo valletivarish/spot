@@ -1,4 +1,5 @@
 import type { Db, Document, ObjectId } from "mongodb";
+import { convoFor } from "./convoFor";
 import { tiesOf, type Ties } from "./follows";
 import { gateOf, REQUESTS_A_DAY, type ChatRequest, type Gate } from "./gate";
 import { notify } from "./notify";
@@ -22,13 +23,12 @@ export async function gateFor(d: Db, me: Me, convo: Document): Promise<Gate> {
 /** The Friends chat between me and someone, made if there isn't one. A stranger's starts as a request. */
 export async function openFriendsChat(d: Db, me: Me, targetId: string): Promise<Document> {
   const myId = String(me._id);
-  const key = { members: [myId, targetId].sort(), kind: "friends" };
-  const now = new Date();
-  const request = connected(await tiesOf(d, me), targetId, myId) ? {} : { request: { from: myId, status: "pending", at: now } };
-  await d.collection("convos").updateOne(key, { $setOnInsert: { ...key, createdAt: now, lastMessageAt: now, lastText: "", ...request } }, { upsert: true });
+  const request = connected(await tiesOf(d, me), targetId, myId) ? {} : { request: { from: myId, status: "pending", at: new Date() } };
+  const convo = await convoFor(d, myId, targetId, "friends", request);
+  if (!request.request) return convo;
   // opened before, but nothing was ever said: whoever writes first is the one asking
-  if (request.request) await d.collection("convos").updateOne({ ...key, lastText: "", "request.status": { $ne: "accepted" } }, { $set: request });
-  return (await d.collection("convos").findOne(key))!;
+  await d.collection("convos").updateOne({ _id: convo._id, lastText: "", "request.status": { $ne: "accepted" } }, { $set: request });
+  return (await d.collection("convos").findOne({ _id: convo._id }))!;
 }
 
 const tooMany = async (d: Db, myId: string, except: ObjectId) =>

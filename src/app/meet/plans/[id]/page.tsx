@@ -29,6 +29,7 @@ type Detail = {
   going: number;
   spotsLeft: number;
   imIn: boolean;
+  shareable: boolean;
   cover: string;
   description: string;
   lat: number | null;
@@ -259,13 +260,15 @@ export default function PlanDetail() {
         <div className="absolute inset-x-0 bottom-0 h-[62%] bg-gradient-to-t from-bg via-bg/75 to-transparent" />
         <div className="absolute inset-x-4 top-3 flex items-center justify-between">
           {back}
-          <button
-            onClick={share}
-            aria-label={shared ? "Link copied" : "Share plan"}
-            className="press grid size-10 place-items-center rounded-full bg-black/25 text-white backdrop-blur-md"
-          >
-            {shared ? <Check size={18} strokeWidth={3} /> : <Share2 size={18} />}
-          </button>
+          {p.shareable && (
+            <button
+              onClick={share}
+              aria-label={shared ? "Link copied" : "Share plan"}
+              className="press grid size-10 place-items-center rounded-full bg-black/25 text-white backdrop-blur-md"
+            >
+              {shared ? <Check size={18} strokeWidth={3} /> : <Share2 size={18} />}
+            </button>
+          )}
         </div>
         <div className="rise absolute inset-x-4 bottom-1">
           <div className="flex flex-wrap items-center gap-1.5">
@@ -310,7 +313,7 @@ export default function PlanDetail() {
             </div>
           </div>
         )}
-        {(p.imIn || p.isHost) && blocked !== "ended" && (
+        {p.shareable && (p.imIn || p.isHost) && blocked !== "ended" && (
           <button onClick={share} className="press mt-4 flex w-full items-center gap-3 rounded-3xl border border-line bg-surface p-4 text-left" style={{ boxShadow: "var(--shadow-card)" }}>
             <span className="grid size-10 shrink-0 place-items-center rounded-full bg-[#25d366] text-white">
               <Send size={17} />

@@ -7,7 +7,7 @@ import type { Audience } from "./audienceText";
 // posts or plans adds it: lists, single items, photos, likes, comments and votes. That way a hidden post
 // can't be reached through a side door.
 
-export type Viewer = { ties: Ties; close: Set<string>; kind: string | null; fields: string[]; privateIds: string[] };
+export type Viewer = { ties: Ties; close: Set<string>; kind: string | null; fields: string[]; privateIds: string[]; groupIds: ObjectId[] };
 
 export function cleanAudience(input: unknown, isPrivate = false): Audience {
   const a = (input ?? {}) as Record<string, unknown>;
@@ -16,8 +16,8 @@ export function cleanAudience(input: unknown, isPrivate = false): Audience {
 }
 
 export async function viewerOf(d: Db, me: { _id?: unknown; blockedIds?: unknown[]; workKind?: unknown; fields?: unknown }): Promise<Viewer> {
-  const [ties, privateIds] = await Promise.all([tiesOf(d, me), d.collection("users").distinct("_id", { privacy: "private" })]);
-  return { ties, close: closeTo(ties), kind: typeof me.workKind === "string" && me.workKind ? me.workKind : null, fields: cleanFields(me.fields), privateIds: privateIds.map(String) };
+  const [ties, privateIds, groupIds] = await Promise.all([tiesOf(d, me), d.collection("users").distinct("_id", { privacy: "private" }), d.collection("groups").distinct("_id", { "members.userId": String(me._id) })]);
+  return { ties, close: closeTo(ties), kind: typeof me.workKind === "string" && me.workKind ? me.workKind : null, fields: cleanFields(me.fields), privateIds: privateIds.map(String), groupIds };
 }
 
 // ids are text in most rows and ObjectIds in some older ones
@@ -39,6 +39,9 @@ function reaches(v: Viewer, author: string): Document[] {
   ];
 }
 
+/** Private accounts this person isn't connected to. */
+const shutTo = (v: Viewer) => both(v.privateIds.filter((x) => !v.ties.friends.has(x) && !v.ties.following.has(x)));
+
 export const STORY_HOURS = 24;
 const since = (now: number) => new Date(now - STORY_HOURS * 3600e3);
 
@@ -46,7 +49,6 @@ const since = (now: number) => new Date(now - STORY_HOURS * 3600e3);
 export function postsFor(v: Viewer, now = Date.now()): Document {
   const mine = { authorId: { $in: both([v.ties.me]) } };
   // a private account's posts are for friends and followers, including what it posted while public
-  const shut = v.privateIds.filter((x) => !v.ties.friends.has(x) && !v.ties.following.has(x));
   return {
     $and: [
       { authorId: { $nin: both(v.ties.hidden) } },
@@ -55,7 +57,7 @@ export function postsFor(v: Viewer, now = Date.now()): Document {
           mine,
           {
             $and: [
-              { authorId: { $nin: both(shut) } },
+              { authorId: { $nin: shutTo(v) } },
               ...reaches(v, "authorId"),
               { $or: [{ storyOnly: { $ne: true } }, { authorId: { $in: both(v.close) }, createdAt: { $gte: since(now) } }] },
             ],
@@ -71,12 +73,12 @@ export function storiesFor(v: Viewer, now = Date.now()): Document {
   return { $and: [postsFor(v, now), { authorId: { $in: both([v.ties.me, ...v.close]) }, createdAt: { $gte: since(now) } }] };
 }
 
-/** Plans this person may see: hosting, going, or it reaches them. Saturday Tables are only for people seated at them. */
+/** Plans this person may see: hosting, going, or it reaches them. A private account's plans reach friends, followers and the plan's group. Saturday Tables are only for people seated at them. */
 export function plansFor(v: Viewer): Document {
   return {
     $and: [
       { organizerId: { $nin: both(v.ties.hidden) } },
-      { $or: [{ organizerId: { $in: both([v.ties.me]) } }, { rsvps: { $elemMatch: { userId: { $in: both([v.ties.me]) }, status: "in" } } }, { $and: [{ tableId: { $exists: false } }, ...reaches(v, "organizerId")] }] },
+      { $or: [{ organizerId: { $in: both([v.ties.me]) } }, { rsvps: { $elemMatch: { userId: { $in: both([v.ties.me]) }, status: "in" } } }, { $and: [{ tableId: { $exists: false } }, { $or: [{ organizerId: { $nin: shutTo(v) } }, { groupId: { $in: v.groupIds } }] }, ...reaches(v, "organizerId")] }] },
     ],
   };
 }

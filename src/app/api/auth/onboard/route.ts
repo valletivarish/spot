@@ -37,9 +37,11 @@ export async function POST(req: Request) {
   if (isTenure(b.cityTenure)) set.cityTenure = b.cityTenure;
   // a city we don't list yet, typed in (launch cities are saved with your location instead)
   const city = canonicalCity(String(b.city ?? "").replace(/[^\p{L} .'-]/gu, ""));
+  const moved = city.length >= 2 && city !== me.city;
   if (city.length >= 2) set.city = city;
+  if (moved) set.neighborhood = ""; // the area and point saved before belong to another city
 
   const d = await getDb();
-  await d.collection("users").updateOne({ _id: new ObjectId(String(me._id)) }, { $set: set });
+  await d.collection("users").updateOne({ _id: new ObjectId(String(me._id)) }, { $set: set, ...(moved ? { $unset: { location: "" } } : {}) });
   return NextResponse.json({ ok: true });
 }
