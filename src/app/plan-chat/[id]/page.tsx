@@ -8,6 +8,8 @@ import { ArrowLeft, Check, Flag, Lock, Megaphone, MessageCircleOff, MessagesSqua
 import { Skeleton } from "@/components/Skeleton";
 import { Avatars, WhenChip } from "@/components/ui";
 import { haptic } from "@/lib/haptics";
+import { RetryCard } from "@/components/RetryCard";
+import { useDialog } from "@/components/useDialog";
 import { MODE_LABEL, REASON_LABEL, REPORT_REASONS, type ChatMode, type ReportReason } from "@/lib/planChat";
 
 type Msg = { id: string; fromId: string; system: boolean; name: string; photo: string; host: boolean; text: string; createdAt: string; removed?: boolean; flagged?: boolean };
@@ -41,6 +43,7 @@ export default function PlanChat() {
   const reduce = useReducedMotion();
   const [room, setRoom] = useState<Room | null>(null);
   const [blocked, setBlocked] = useState<string | null>(null);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [text, setText] = useState("");
   const [sendErr, setSendErr] = useState("");
   const [settings, setSettings] = useState(false);
@@ -51,33 +54,43 @@ export default function PlanChat() {
   const atBottom = useRef(true);
   const firstScroll = useRef(true);
   const pending = useRef<Msg[]>([]);
+  const closeAct = useCallback(() => (setAct(null), setReporting(false)), []);
+  const actBox = useDialog(closeAct, !!act);
+  const setBox = useDialog(() => setSettings(false), settings);
 
   const load = useCallback(() => {
     return fetch(`/api/meet/plans/${id}/chat`)
       .then(async (r) => {
+        if (!r.ok && ![403, 404, 410].includes(r.status)) throw new Error();
         const d = await r.json();
         if (!r.ok) return setBlocked(d?.error ?? "This chat isn't available");
+        setLoadFailed(false);
         const seen = new Set((d.messages as Msg[]).map((m) => m.id));
         pending.current = pending.current.filter((m) => !seen.has(m.id));
         setRoom({ ...d, messages: [...d.messages, ...pending.current] });
       })
-      .catch(() => {});
+      .catch(() => setLoadFailed(true));
   }, [id]);
 
   useEffect(() => {
     load();
-    // the server pings "changed" the moment someone posts; we then fetch the room as usual
-    const live = typeof EventSource !== "undefined" ? new EventSource(`/api/meet/plans/${id}/chat/live`) : null;
-    live?.addEventListener("changed", () => load());
     const t = setInterval(() => !document.hidden && load(), SAFETY_REFRESH_MS);
     const onVis = () => !document.hidden && load();
     document.addEventListener("visibilitychange", onVis);
     return () => {
-      live?.close();
       clearInterval(t);
       document.removeEventListener("visibilitychange", onVis);
     };
-  }, [load, id]);
+  }, [load]);
+
+  // the live stream opens only once the room has loaded; the server pings "changed" the moment someone posts
+  const loaded = !!room;
+  useEffect(() => {
+    if (!loaded || typeof EventSource === "undefined") return;
+    const live = new EventSource(`/api/meet/plans/${id}/chat/live`);
+    live.addEventListener("changed", () => load());
+    return () => live.close();
+  }, [loaded, load, id]);
 
   const count = room?.messages.length ?? 0;
   useLayoutEffect(() => {
@@ -155,22 +168,30 @@ export default function PlanChat() {
 
   if (blocked && !room) {
     return (
-      <div className="theme-day flex h-dvh flex-col items-center justify-center bg-bg px-6 text-center">
+      <main className="theme-day flex h-dvh flex-col items-center justify-center bg-bg px-6 text-center">
         <span className="grid size-14 place-items-center rounded-2xl bg-mint-soft text-mint-deep">
           <Lock size={24} />
         </span>
-        <p className="mt-4 font-display text-xl font-semibold text-ink">{blocked}</p>
+        <h1 className="mt-4 font-display text-xl font-semibold text-ink">{blocked}</h1>
         <p className="mt-1 max-w-[30ch] text-[14px] text-ink-soft">Only people going to the plan can read its chat.</p>
         <Link href={`/meet/plans/${id}`} className="press mt-5 rounded-full bg-mint px-5 py-2.5 text-[14px] font-semibold text-white">
           Back to the plan
         </Link>
-      </div>
+      </main>
+    );
+  }
+
+  if (!room && loadFailed) {
+    return (
+      <main className="theme-day flex h-dvh flex-col items-center justify-center bg-bg px-6">
+        <RetryCard title="Couldn't load this chat" className="w-full max-w-[360px]" onRetry={() => { setLoadFailed(false); load(); }} />
+      </main>
     );
   }
 
   if (!room) {
     return (
-      <div role="status" aria-label="Loading" className="theme-day flex h-dvh flex-col bg-bg">
+      <main role="status" aria-label="Loading" className="theme-day flex h-dvh flex-col bg-bg">
         <div className="bg-hero px-4 pb-12 pt-[max(0.75rem,env(safe-area-inset-top))]">
           <Skeleton className="size-10 rounded-full bg-white/20" />
           <Skeleton className="mt-5 h-8 w-3/5 bg-white/20" />
@@ -180,7 +201,7 @@ export default function PlanChat() {
           <Skeleton className="h-10 w-3/5 rounded-2xl" />
           <Skeleton className="ml-auto h-10 w-1/2 rounded-2xl" />
         </div>
-      </div>
+      </main>
     );
   }
 
@@ -191,7 +212,7 @@ export default function PlanChat() {
   const actSilenced = !!act && room.silenced.some((s) => s.id === act.fromId);
 
   return (
-    <div className="theme-day flex h-dvh flex-col bg-bg text-ink">
+    <main className="theme-day flex h-dvh flex-col bg-bg text-ink">
       <header className="relative shrink-0 overflow-hidden bg-hero px-4 pb-12 pt-[max(0.75rem,env(safe-area-inset-top))] text-white">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src={plan.cover} alt="" className="absolute inset-0 size-full object-cover opacity-35" />
@@ -287,7 +308,7 @@ export default function PlanChat() {
                       {!mine && !grouped && (
                         <p className="mb-0.5 ml-1 flex items-center gap-1.5 text-[12px] font-semibold text-ink-soft">
                           {m.name.split(" ")[0]}
-                          {m.host && <span className="rounded-full bg-mint-soft px-1.5 py-px text-[10.5px] font-semibold text-mint-deep">Host</span>}
+                          {m.host && <span className="rounded-full bg-mint-soft px-1.5 py-px text-[11px] font-semibold text-mint-deep">Host</span>}
                         </p>
                       )}
                       {m.removed ? (
@@ -337,7 +358,7 @@ export default function PlanChat() {
                 placeholder={placeholder}
                 aria-label="Message"
                 maxLength={1000}
-                className="h-10 min-w-0 flex-1 bg-transparent text-[15px] text-ink outline-none placeholder:text-ink-faint"
+                className="h-10 min-w-0 flex-1 bg-transparent text-[16px] text-ink outline-none placeholder:text-ink-faint"
               />
               <button
                 onClick={send}
@@ -366,11 +387,13 @@ export default function PlanChat() {
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              onClick={() => (setAct(null), setReporting(false))}
+              onClick={closeAct}
             />
             <motion.div
               key="act-sheet"
+              ref={actBox}
               role="dialog"
+              aria-modal="true"
               aria-label={`Options for ${actFirst}'s message`}
               className="fixed inset-x-0 bottom-0 z-50 mx-auto max-w-[440px] rounded-t-[28px] bg-bg px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3"
               initial={{ y: reduce ? 0 : "100%" }}
@@ -424,7 +447,9 @@ export default function PlanChat() {
             />
             <motion.div
               key="sheet"
+              ref={setBox}
               role="dialog"
+              aria-modal="true"
               aria-label="Who can post in this chat"
               className="fixed inset-x-0 bottom-0 z-50 mx-auto max-w-[440px] rounded-t-[28px] bg-bg px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3"
               initial={{ y: reduce ? 0 : "100%" }}
@@ -461,7 +486,7 @@ export default function PlanChat() {
           </>
         )}
       </AnimatePresence>
-    </div>
+    </main>
   );
 }
 

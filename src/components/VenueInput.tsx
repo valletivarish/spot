@@ -14,7 +14,9 @@ export function VenueInput({
   onPick,
   placeholder = "Where? (venue or spot)",
   large = false,
+  id,
 }: {
+  id?: string;
   value: string;
   onChange: (v: string) => void;
   onPick?: (p: Place) => void;
@@ -67,11 +69,12 @@ export function VenueInput({
       >
         <MapPin size={15} className="shrink-0 text-mint-deep" />
         <input
+          id={id}
           value={value}
           onChange={(e) => onChange(e.target.value.slice(0, 80))}
           onFocus={() => sug.length > 0 && setOpen(true)}
           placeholder={placeholder}
-          className={`w-full bg-transparent text-ink ${large ? "text-[15px]" : "text-[14px]"} outline-none placeholder:text-ink-faint`}
+          className={`w-full bg-transparent text-ink ${large ? "text-[16px]" : "text-[16px]"} outline-none placeholder:text-ink-faint`}
         />
         {loading && (
           <Loader2 size={14} className="shrink-0 animate-spin text-ink-faint" />

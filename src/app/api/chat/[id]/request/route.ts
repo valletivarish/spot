@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getDb } from "@/lib/db";
 import { getCurrentUser } from "@/lib/session";
+import { cleanId } from "@/lib/ids";
 import { convoFor } from "@/lib/chatAccess";
 import { acceptRequest, gateFor } from "@/lib/chatRequests";
 import { convoKey, publish } from "@/lib/liveBus";
@@ -9,7 +10,7 @@ import { convoKey, publish } from "@/lib/liveBus";
 export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const me = await getCurrentUser();
   if (!me?._id) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
-  const { id } = await params;
+  const id = cleanId((await params).id) ?? "";
   const { action } = await req.json().catch(() => ({}));
   if (action !== "accept" && action !== "decline") return NextResponse.json({ error: "bad request" }, { status: 400 });
   const d = await getDb();

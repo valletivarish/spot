@@ -1,5 +1,6 @@
+import { createHash } from "node:crypto";
 import { NextResponse } from "next/server";
-import { ObjectId } from "mongodb";
+import { MongoServerError, ObjectId } from "mongodb";
 import { getDb } from "@/lib/db";
 import { getCurrentUser } from "@/lib/session";
 import { areasIn } from "@/lib/areas";
@@ -33,7 +34,7 @@ export async function POST(req: Request) {
   const me = await getCurrentUser();
   if (!me?._id) return NextResponse.json({ error: "Sign in first" }, { status: 401 });
   if (!me.name || !me.city) return NextResponse.json({ error: "Finish setting up your profile first" }, { status: 400 });
-  const b = (await req.json().catch(() => ({}))) as Record<string, unknown>;
+  const b = ((await req.json().catch(() => null)) ?? {}) as Record<string, unknown>;
   const d = await getDb();
   const uid = new ObjectId(String(me._id));
 
@@ -57,30 +58,38 @@ export async function POST(req: Request) {
 
   const spot = areasOf(me.city).find((a) => a.name === app.area);
   const now = new Date();
-  await d.collection("businesses").insertOne({
-    name: app.name,
-    category: CAT_FOR[app.kind] ?? "other",
-    bizType: CAT_FOR[app.kind] ?? "other",
-    kind: app.kind,
-    neighborhood: app.area,
-    city: me.city,
-    address: app.address,
-    // the area's centre until our team pins the exact spot during the call
-    location: spot ? { type: "Point", coordinates: spot.center } : undefined,
-    ownerId: uid,
-    contactName: app.contactName,
-    contactPhone: app.phone,
-    proof: { kind: app.proofKind, value: app.proof },
-    wantsReach: app.reach,
-    about: app.about,
-    walletBalanceCents: 0,
-    verified: false,
-    status: "pending",
-    subscriptionTier: "free",
-    photoSeed: app.name.toLowerCase().replace(/[^a-z0-9]+/g, "-"),
-    appliedAt: now,
-    createdAt: now,
-  });
+  // The id comes from the person and which try this is, so two quick sends can't make two businesses.
+  const _id = new ObjectId(createHash("sha256").update(`business:${uid}:${mine.length}`).digest("hex").slice(0, 24));
+  try {
+    await d.collection("businesses").insertOne({
+      _id,
+      name: app.name,
+      category: CAT_FOR[app.kind] ?? "other",
+      bizType: CAT_FOR[app.kind] ?? "other",
+      kind: app.kind,
+      neighborhood: app.area,
+      city: me.city,
+      address: app.address,
+      // the area's centre until our team pins the exact spot during the call
+      location: spot ? { type: "Point", coordinates: spot.center } : undefined,
+      ownerId: uid,
+      contactName: app.contactName,
+      contactPhone: app.phone,
+      proof: { kind: app.proofKind, value: app.proof },
+      wantsReach: app.reach,
+      about: app.about,
+      walletBalanceCents: 0,
+      verified: false,
+      status: "pending",
+      subscriptionTier: "free",
+      photoSeed: app.name.toLowerCase().replace(/[^a-z0-9]+/g, "-"),
+      appliedAt: now,
+      createdAt: now,
+    });
+  } catch (e) {
+    if (e instanceof MongoServerError && e.code === 11000) return NextResponse.json({ error: "Your application is already with us" }, { status: 409 });
+    throw e;
+  }
   await d.collection("users").updateOne({ _id: uid }, { $unset: { advertiseStartedAt: "" } });
   return NextResponse.json({ ok: true });
 }

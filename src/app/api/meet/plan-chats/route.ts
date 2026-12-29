@@ -1,3 +1,4 @@
+import { ObjectId } from "mongodb";
 import { NextResponse } from "next/server";
 import { hiddenFor } from "@/lib/dating";
 import { getDb } from "@/lib/db";
@@ -16,7 +17,7 @@ export async function GET() {
     .find(
       {
         startAt: { $gte: new Date(Date.now() - 36 * 3600e3) },
-        $or: [{ organizerId: myId }, { rsvps: { $elemMatch: { userId: myId, status: "in" } } }],
+        $or: [{ organizerId: { $in: [myId, new ObjectId(myId)] } }, { rsvps: { $elemMatch: { userId: myId, status: "in" } } }],
       },
       { projection: { title: 1, category: 1, coverSeed: 1, startAt: 1, chatMode: 1, chatLastAt: 1, organizerId: 1 } },
     )

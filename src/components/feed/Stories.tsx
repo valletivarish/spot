@@ -2,7 +2,9 @@
 
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { Plus, X } from "lucide-react";
+import { Plus, X, Trash2 } from "lucide-react";
+import { ConfirmSheet } from "@/components/ConfirmSheet";
+import { useDialog } from "@/components/useDialog";
 import { haptic } from "@/lib/haptics";
 import { momentLabel } from "@/lib/moments";
 import { first, type Story } from "./types";
@@ -23,7 +25,7 @@ function markSeen(ids: string[]) {
   dispatchEvent(new Event(KEY));
 }
 
-export function StoriesRow({ stories, me, onCompose }: { stories: Story[]; me: { photo: string } | null; onCompose: () => void }) {
+export function StoriesRow({ stories, me, onCompose, onDelete }: { stories: Story[]; me: { photo: string } | null; onCompose: () => void; onDelete?: (postId: string) => void }) {
   const seenIds = useSyncExternalStore(subscribe, seen, () => "");
   // the order is frozen when a story opens: watching re-sorts the row (seen move last),
   // and the viewer must not follow that re-sort
@@ -54,7 +56,7 @@ export function StoriesRow({ stories, me, onCompose }: { stories: Story[]; me: {
           >
             <span className={`block rounded-full p-[2.5px] ${mine ? "bg-mint" : ""}`}>
               <span className={`block overflow-hidden rounded-full bg-surface-2 ${mine ? "size-[61px] border-2 border-bg" : "size-[64px] ring-2 ring-line ring-offset-2 ring-offset-bg"}`}>
-                {me && <img src={me.photo} alt="" className="size-full object-cover" />}
+                {me && <img loading="lazy" decoding="async" src={me.photo} alt="" className="size-full object-cover" />}
               </span>
             </span>
             <span className="w-full truncate text-center text-[11.5px] text-ink-soft">Your day</span>
@@ -83,7 +85,7 @@ export function StoriesRow({ stories, me, onCompose }: { stories: Story[]; me: {
             >
               <span className={`rounded-full p-[2.5px] ${fresh ? "bg-gradient-to-tr from-mint via-[#2fd3a0] to-[#ffc65a]" : "bg-line-strong"}`}>
                 <span className="block rounded-full bg-bg p-[2px]">
-                  <img src={s.photo} alt="" className="size-[57px] rounded-full object-cover" />
+                  <img loading="lazy" decoding="async" src={s.photo} alt="" className="size-[57px] rounded-full object-cover" />
                 </span>
               </span>
               <span className={`w-full truncate text-center text-[11.5px] ${fresh ? "font-semibold text-ink" : "text-ink-faint"}`}>{first(s.name)}</span>
@@ -91,12 +93,13 @@ export function StoriesRow({ stories, me, onCompose }: { stories: Story[]; me: {
           );
         })}
       </div>
-      <AnimatePresence>{open && <StoryViewer stories={open.list} start={open.i} onClose={() => setOpen(null)} />}</AnimatePresence>
+      <AnimatePresence>{open && <StoryViewer stories={open.list} start={open.i} onClose={() => setOpen(null)} onDelete={onDelete} />}</AnimatePresence>
     </>
   );
 }
 
-function StoryViewer({ stories, start, onClose }: { stories: Story[]; start: number; onClose: () => void }) {
+function StoryViewer({ stories, start, onClose, onDelete }: { stories: Story[]; start: number; onClose: () => void; onDelete?: (postId: string) => void }) {
+  const [asking, setAsking] = useState(false);
   const reduce = useReducedMotion();
   // pick up where you left off: the first post of theirs you haven't watched
   const [at, setAt] = useState(() => {
@@ -104,6 +107,7 @@ function StoryViewer({ stories, start, onClose }: { stories: Story[]; start: num
     const p = stories[start]?.posts.findIndex((x) => !ids.includes(x.id)) ?? 0;
     return { s: start, p: Math.max(0, p) };
   });
+  const box = useDialog(onClose);
   const story = stories[at.s];
   const post = story?.posts[at.p];
 
@@ -125,12 +129,13 @@ function StoryViewer({ stories, start, onClose }: { stories: Story[]; start: num
     });
 
   useEffect(() => {
+    if (asking) return;
     const t = setTimeout(() => step(1), SHOW_MS);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- restart the timer on every slide
-  }, [at.s, at.p]);
+  }, [at.s, at.p, asking]);
   useEffect(() => {
-    const k = (e: KeyboardEvent) => (e.key === "Escape" ? onClose() : e.key === "ArrowRight" ? step(1) : e.key === "ArrowLeft" ? step(-1) : null);
+    const k = (e: KeyboardEvent) => (e.key === "ArrowRight" ? step(1) : e.key === "ArrowLeft" ? step(-1) : null);
     addEventListener("keydown", k);
     return () => removeEventListener("keydown", k);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- step only reads state through its setter
@@ -141,7 +146,9 @@ function StoryViewer({ stories, start, onClose }: { stories: Story[]; start: num
 
   return (
     <motion.div
+      ref={box}
       role="dialog"
+      aria-modal="true"
       aria-label={`${story.name}'s day`}
       className="fixed inset-0 z-[60] mx-auto max-w-[440px] overflow-hidden bg-black text-white"
       initial={reduce ? { opacity: 0 } : { opacity: 0, scale: 0.94 }}
@@ -163,7 +170,7 @@ function StoryViewer({ stories, start, onClose }: { stories: Story[]; start: num
           transition={{ duration: 0.25 }}
         >
           {post.image ? (
-            <img src={post.image} alt="" className="size-full object-cover" draggable={false} />
+            <img loading="lazy" decoding="async" src={post.image} alt="" className="size-full object-cover" draggable={false} />
           ) : (
             <div className="grid size-full place-items-center bg-gradient-to-br from-mint-deep to-[#0b3d2a] px-8">
               <p className="text-center font-display text-[30px] leading-tight">{post.text}</p>
@@ -196,14 +203,36 @@ function StoryViewer({ stories, start, onClose }: { stories: Story[]; start: num
         ))}
       </div>
       <div className="absolute inset-x-3 top-[max(1.6rem,calc(env(safe-area-inset-top)+0.85rem))] flex items-center gap-2.5">
-        <img src={story.photo} alt="" className="size-8 rounded-full object-cover" />
+        <img loading="lazy" decoding="async" src={story.photo} alt="" className="size-8 rounded-full object-cover" />
         <p className="text-[14px] font-semibold">{first(story.name)}</p>
         <p className="text-[13px] text-white/70">{post.ago}</p>
         {moment && <span className="rounded-full bg-white/20 px-2 py-0.5 text-[11.5px] font-semibold backdrop-blur">{moment}</span>}
-        <button onClick={onClose} aria-label="Close" className="press ml-auto grid size-9 place-items-center rounded-full">
+        {story.mine && onDelete ? (
+          <button onClick={() => setAsking(true)} aria-label="Delete this story" className="press ml-auto grid size-9 place-items-center rounded-full">
+            <Trash2 size={19} />
+          </button>
+        ) : (
+          <span className="ml-auto" />
+        )}
+        <button onClick={onClose} aria-label="Close" className="press grid size-9 place-items-center rounded-full">
           <X size={22} />
         </button>
       </div>
+      <AnimatePresence>
+        {asking && onDelete && (
+          <ConfirmSheet
+            title="Delete this story?"
+            body="It goes for everyone, along with its likes and comments. This can't be undone."
+            confirm="Delete story"
+            onClose={() => setAsking(false)}
+            onConfirm={() => {
+              onDelete(post.id);
+              onClose();
+              return null;
+            }}
+          />
+        )}
+      </AnimatePresence>
 
       {/* tap left to go back, right to go on */}
       <button aria-label="Previous" className="absolute bottom-0 left-0 top-20 w-1/3" onClick={() => step(-1)} />

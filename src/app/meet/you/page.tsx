@@ -1,15 +1,18 @@
 "use client";
 
 import { FirstWeek } from "@/components/FirstWeek";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { RetryCard } from "@/components/RetryCard";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { animate, useReducedMotion } from "framer-motion";
+import { AnimatePresence, animate, useReducedMotion } from "framer-motion";
+import { ConfirmSheet } from "@/components/ConfirmSheet";
+import { errorOf } from "../plans/oops";
 import { Skeleton } from "@/components/Skeleton";
 import { coverFor } from "@/lib/covers";
 import { PhotoEdit } from "@/components/PhotoEdit";
 import { switchWorld } from "@/lib/worldSwitch";
-import { Sparkles, MapPin, CalendarDays, UsersRound, Flame, ArrowLeftRight, LogOut, Settings, Heart, PenLine, ChevronRight, ImageIcon, Megaphone } from "lucide-react";
+import { Sparkles, MapPin, CalendarDays, UsersRound, Flame, ArrowLeftRight, LogOut, Settings, Heart, PenLine, ChevronRight, ImageIcon, Megaphone, Trash2 } from "lucide-react";
 
 type Post = { id: string; text: string; image: string | null; likeCount: number; ago: string };
 type Me = {
@@ -43,10 +46,25 @@ export default function You() {
   const [me, setMe] = useState<Me | null>(null);
   const [founding, setFounding] = useState<{ city: string; rank: number } | null>(null);
 
-  useEffect(() => {
-    fetch("/api/meet/me").then((r) => r.json()).then((d) => setMe(d.error ? null : d)).catch(() => setMe(null));
-    fetch("/api/meet/city").then((r) => r.json()).then((d) => d?.founding && setFounding({ city: d.city, rank: d.rank })).catch(() => {});
+  const [failed, setFailed] = useState(false);
+  const [asking, setAsking] = useState<string | null>(null); // the post you're about to delete
+  async function removePost(id: string) {
+    const r = await fetch(`/api/meet/posts/${encodeURIComponent(id)}`, { method: "DELETE" }).catch(() => null);
+    if (!r?.ok && r?.status !== 404) return r ? await errorOf(r, "Couldn't delete that. Try again.") : "Couldn't delete that. Try again.";
+    setMe((m) => m && { ...m, posts: m.posts.filter((p) => p.id !== id) });
+    setAsking(null);
+    return null;
+  }
+  const loadMe = useCallback(() => {
+    fetch("/api/meet/me")
+      .then((r) => (r.ok ? r.json() : Promise.reject(r.status)))
+      .then((d) => setMe(d.error ? null : d))
+      .catch(() => setFailed(true));
   }, []);
+  useEffect(() => {
+    loadMe();
+    fetch("/api/meet/city").then((r) => r.json()).then((d) => d?.founding && setFounding({ city: d.city, rank: d.rank })).catch(() => {});
+  }, [loadMe]);
 
   // same circle reveal and sound as the world switch in the header (it also saves the mode)
   const toDating = (e: React.MouseEvent<HTMLElement>) => switchWorld("dating", e.currentTarget, router);
@@ -58,6 +76,7 @@ export default function You() {
     router.push("/");
   }
 
+  if (!me && failed) return <div className="pt-6"><RetryCard title="Couldn't load your profile" onRetry={() => { setFailed(false); loadMe(); }} /></div>;
   if (!me) return <YouSkeleton />;
 
   // drafts saved with neither text nor image render as empty cards; hide them
@@ -72,7 +91,7 @@ export default function You() {
       {/* cover: their neighbourhood at dusk, tinted toward Friends mint */}
       <section className="relative">
         <div className="relative h-44 overflow-hidden rounded-[28px] bg-mint-deep">
-          <img src={coverFor("neighbourhood", me.neighborhood, 900)} alt="" className="h-full w-full object-cover" />
+          <img loading="lazy" decoding="async" src={coverFor("neighbourhood", me.neighborhood, 900)} alt="" className="h-full w-full object-cover" />
           <div aria-hidden className="absolute inset-0 bg-gradient-to-t from-[#06301b]/85 via-[#0a8b4b]/35 to-transparent" />
           <p className="absolute bottom-4 right-4 flex items-center gap-1.5 rounded-full bg-white/20 px-2.5 py-1 text-[12px] font-semibold text-white backdrop-blur-md">
             <MapPin size={12} /> {me.neighborhood || me.city}
@@ -163,7 +182,7 @@ export default function You() {
       <section className="mt-7">
         <div className="flex items-end justify-between px-1">
           <h2 className="font-display text-[22px] font-semibold text-ink">Posts</h2>
-          <Link href="/meet/you/memories" className="press flex items-center gap-0.5 text-[13px] font-semibold text-mint-deep">
+          <Link href="/meet/you/memories" className="press -mr-2 flex min-h-10 items-center gap-0.5 whitespace-nowrap px-2 text-[13px] font-semibold text-mint-deep">
             Memories <ChevronRight size={15} />
           </Link>
         </div>
@@ -179,7 +198,10 @@ export default function You() {
               <div className="stagger mt-3 grid grid-cols-3 gap-1 overflow-hidden rounded-2xl">
                 {photoPosts.map((p) => (
                   <div key={p.id} className="relative aspect-square bg-surface-2">
-                    <img src={p.image!} alt={p.text || "Post photo"} className="h-full w-full object-cover" />
+                    <img loading="lazy" decoding="async" src={p.image!} alt={p.text || "Post photo"} className="h-full w-full object-cover" />
+                    <button onClick={() => setAsking(p.id)} aria-label="Delete this post" className="press absolute right-1 top-1 grid size-8 place-items-center rounded-full bg-black/60 text-white">
+                      <Trash2 size={14} />
+                    </button>
                     {p.likeCount > 0 && (
                       <span className="tnum absolute bottom-1.5 left-1.5 flex items-center gap-1 text-[11px] font-semibold text-white drop-shadow">
                         <Heart size={11} fill="currentColor" /> {p.likeCount}
@@ -193,7 +215,12 @@ export default function You() {
               <div className="stagger mt-3 space-y-2">
                 {textPosts.map((p) => (
                   <article key={p.id} className="rounded-2xl border border-line bg-surface px-4 py-3.5">
-                    <p className="font-display text-[17px] leading-snug text-ink">{p.text}</p>
+                    <div className="flex items-start gap-2">
+                      <p className="min-w-0 flex-1 font-display text-[17px] leading-snug text-ink">{p.text}</p>
+                      <button onClick={() => setAsking(p.id)} aria-label="Delete this post" className="press -mr-2 -mt-1.5 grid size-10 shrink-0 place-items-center rounded-full text-ink-faint">
+                        <Trash2 size={16} />
+                      </button>
+                    </div>
                     <p className="tnum mt-2 flex items-center gap-3 text-[12px] text-ink-faint">
                       <span className="flex items-center gap-1"><Heart size={12} /> {p.likeCount}</span>
                       <span>{p.ago} ago</span>
@@ -205,6 +232,18 @@ export default function You() {
           </>
         )}
       </section>
+
+      <AnimatePresence>
+        {asking && (
+          <ConfirmSheet
+            title="Delete this post?"
+            body="It goes from the feed for everyone, along with its likes and comments. This can't be undone."
+            confirm="Delete post"
+            onClose={() => setAsking(null)}
+            onConfirm={() => removePost(asking)}
+          />
+        )}
+      </AnimatePresence>
 
       <nav className="mt-7 overflow-hidden rounded-3xl border border-line bg-surface">
         {/* Dating is easy to find but never sold: a plain row that says what it is, no faces, no counts, no "someone likes you" */}

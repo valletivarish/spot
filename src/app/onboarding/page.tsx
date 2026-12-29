@@ -87,7 +87,8 @@ export default function Onboarding() {
       body: JSON.stringify({ lat, lng, city: cityName, neighborhood: area }),
     }).catch(() => null);
     if (!r?.ok) {
-      setPlaceErr("Couldn't save that. Try again.");
+      const d = await r?.json().catch(() => null);
+      setPlaceErr(typeof d?.error === "string" && d.error.length < 120 ? d.error : "Couldn't save that. Try again.");
       return false;
     }
     return true;
@@ -216,7 +217,7 @@ export default function Onboarding() {
                 <label htmlFor="name" className="mb-2 block text-[13px] font-semibold text-ink-faint">Your name</label>
                 <input id="name" value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === "Enter" && step0Ok && go(1)}
                   placeholder="What should people call you?" maxLength={60} autoComplete="given-name"
-                  className="h-13 w-full rounded-2xl border border-line-strong bg-surface px-4 py-3.5 text-[15px] text-ink outline-none transition-colors placeholder:text-ink-faint focus:border-rose" />
+                  className="h-13 w-full rounded-2xl border border-line-strong bg-surface px-4 py-3.5 text-[16px] text-ink outline-none transition-colors placeholder:text-ink-faint focus:border-rose" />
               </div>
 
               <div>
@@ -276,7 +277,7 @@ export default function Onboarding() {
                     onChange={(e) => setCity(e.target.value.replace(/[^\p{L} .'-]/gu, "").slice(0, 60))}
                     placeholder="Your city, e.g. Indore"
                     aria-label="Your city"
-                    className="mt-3 h-12 w-full rounded-2xl border border-line-strong bg-surface px-4 text-[15px] text-ink outline-none placeholder:text-ink-faint focus:border-rose"
+                    className="mt-3 h-12 w-full rounded-2xl border border-line-strong bg-surface px-4 text-[16px] text-ink outline-none placeholder:text-ink-faint focus:border-rose"
                   />
                 )}
               </div>

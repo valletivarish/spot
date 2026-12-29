@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { ObjectId } from "mongodb";
 import { getDb } from "@/lib/db";
 import { getCurrentUser } from "@/lib/session";
+import { allow, tooMany } from "@/lib/rateLimit";
+import { cleanId } from "@/lib/ids";
 import { businessPhotoFor } from "@/lib/covers";
 import { convoKey, publish } from "@/lib/liveBus";
 import { areaFor, isJunkName } from "@/lib/dating";
@@ -29,7 +31,7 @@ async function load(id: string) {
 
 /** Spot venues that suit a date, in my city, my neighbourhood first. */
 export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
-  const { id } = await params;
+  const id = cleanId((await params).id) ?? "";
   const ctx = await load(id);
   if ("err" in ctx) return ctx.err;
   const { me, db } = ctx;
@@ -56,7 +58,7 @@ const when = (at: Date) =>
 
 /** Send an invite: { place: { businessId } | { name, area }, at } */
 export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
-  const { id } = await params;
+  const id = cleanId((await params).id) ?? "";
   const ctx = await load(id);
   if ("err" in ctx) return ctx.err;
   const { myId, db, convo } = ctx;
@@ -68,9 +70,10 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     return NextResponse.json({ error: "Pick a time in the next two months" }, { status: 400 });
 
   let place: { name: string; area: string; businessId?: string; photo?: string };
-  const bid = body?.place?.businessId;
-  if (bid) {
-    if (!ObjectId.isValid(bid)) return NextResponse.json({ error: "bad place" }, { status: 400 });
+  const rawBid = body?.place?.businessId;
+  if (rawBid) {
+    const bid = cleanId(rawBid);
+    if (!bid) return NextResponse.json({ error: "bad place" }, { status: 400 });
     const b = await db.collection("businesses").findOne({ _id: new ObjectId(bid), status: "approved" });
     if (!b) return NextResponse.json({ error: "bad place" }, { status: 400 });
     place = {
@@ -85,6 +88,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     place = { name, area: areaFor(name, String(body?.place?.area ?? "").trim().slice(0, 80)) };
   }
 
+  if (!(await allow(db, `msg:${myId}`, 60, 60))) return tooMany();
   const now = new Date();
   // an earlier invite still waiting is replaced by this one
   await db.collection("messages").updateMany({ convoId: id, "date.status": "pending" }, { $set: { "date.status": "replaced" } });
@@ -98,7 +102,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
 
 /** Answer an invite: { messageId, action: "accept" | "decline" }. Only the invitee can answer. */
 export async function PATCH(req: Request, { params }: { params: Promise<{ id: string }> }) {
-  const { id } = await params;
+  const id = cleanId((await params).id) ?? "";
   const ctx = await load(id);
   if ("err" in ctx) return ctx.err;
   const { myId, db } = ctx;

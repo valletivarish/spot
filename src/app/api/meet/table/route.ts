@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { ObjectId } from "mongodb";
 import { getDb } from "@/lib/db";
 import { getCurrentUser } from "@/lib/session";
+import { womenOnlyBlock } from "@/lib/womenOnly";
 import { DEFAULT_CATEGORIES } from "@/lib/config";
 import { isDemoSeed, photoOf } from "@/lib/photos";
 import { isNewcomer } from "@/lib/newcomer";
@@ -54,7 +55,7 @@ export async function GET(req: Request) {
     question: questionFor(round.key),
     count: (await comingTo(d, city, round.key)).list.length,
     joined: mine ? { answer: mine.answer, pref: mine.pref } : null,
-    woman: me.gender === "female",
+    woman: !womenOnlyBlock(me),
     needsPhoto: !me.photoId && !isDemoSeed(me.avatarSeed),
     table: seat && !seat.cancelledAt ? await show(d, seat, myId, me.interests ?? [], round.key, phase === "revealed", city) : null,
     called: Boolean(seat?.cancelledAt),
@@ -110,8 +111,8 @@ export async function POST(req: Request) {
   const b = await req.json().catch(() => ({}));
   const { answer, problem } = cleanAnswer(b.answer);
   if (problem) return NextResponse.json({ error: problem }, { status: 400 });
-  // only women choose; the safer option is the default
-  const pref = me.gender === "female" ? (isPref(b.pref) ? b.pref : "company") : "any";
+  // only women choose (not someone who switched to it this month); the safer option is the default
+  const pref = !womenOnlyBlock(me) ? (isPref(b.pref) ? b.pref : "company") : "any";
   const d = await getDb();
   const userId = String(me._id);
   const clash = await findClash(d, userId, round.startsAt, TABLE_MINS);

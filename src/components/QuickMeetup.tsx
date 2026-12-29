@@ -7,6 +7,7 @@ import { Loader2, MapPin, Minus, Plus, X, Zap } from "lucide-react";
 import categories from "@/config/categories.json";
 import { coverFor } from "@/lib/covers";
 import { haptic } from "@/lib/haptics";
+import { useDialog } from "./useDialog";
 import { clampPlayers, quickPlansFor, quickTimes, type QuickPlan, type QuickTime } from "@/lib/quickPlans";
 
 const labelOf = new Map((categories as { id: string; label: string }[]).map((c) => [c.id, c.label]));
@@ -56,7 +57,7 @@ export function QuickMeetup() {
             }}
             className="press flex shrink-0 items-center gap-2 rounded-full border border-line bg-surface py-1.5 pl-1.5 pr-3.5"
           >
-            <img src={coverFor(q.category, q.id, 120)} alt="" className="size-8 rounded-full object-cover" />
+            <img loading="lazy" decoding="async" src={coverFor(q.category, q.id, 120)} alt="" className="size-8 rounded-full object-cover" />
             <span className="text-[13.5px] font-semibold text-ink">{q.label}</span>
             {q.city && <MapPin size={12} className="-ml-1 text-mint-deep" aria-label={`Only in ${q.city}`} />}
           </button>
@@ -77,6 +78,7 @@ function QuickSheet({ plan, area, onClose }: { plan: QuickPlan; area: string; on
   const [where, setWhere] = useState("");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
+  const box = useDialog(onClose);
 
   async function post() {
     setBusy(true);
@@ -116,6 +118,7 @@ function QuickSheet({ plan, area, onClose }: { plan: QuickPlan; area: string; on
         aria-hidden
       />
       <motion.div
+        ref={box}
         role="dialog"
         aria-modal="true"
         aria-label={`Start ${plan.label}`}
@@ -127,7 +130,7 @@ function QuickSheet({ plan, area, onClose }: { plan: QuickPlan; area: string; on
       >
         <div className="mx-auto h-1 w-10 rounded-full bg-line-strong" aria-hidden />
         <div className="mt-3 flex items-center gap-3">
-          <img src={coverFor(plan.category, plan.id, 200)} alt="" className="size-12 rounded-2xl object-cover" />
+          <img loading="lazy" decoding="async" src={coverFor(plan.category, plan.id, 200)} alt="" className="size-12 rounded-2xl object-cover" />
           <div className="min-w-0 flex-1">
             <p className="text-[12px] font-semibold text-mint-deep">{plan.city ? `Only in ${plan.city}` : "Up for it now"}</p>
             <input
@@ -183,7 +186,7 @@ function QuickSheet({ plan, area, onClose }: { plan: QuickPlan; area: string; on
             value={where}
             onChange={(e) => setWhere(e.target.value.slice(0, 120))}
             placeholder={area ? `A spot near ${area}` : "A park, a cafe, a turf"}
-            className="min-w-0 flex-1 bg-transparent text-[14.5px] text-ink outline-none placeholder:text-ink-faint"
+            className="min-w-0 flex-1 bg-transparent text-[16px] text-ink outline-none placeholder:text-ink-faint"
           />
         </div>
 

@@ -2,10 +2,12 @@
 
 import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { Heart, MessageCircle, Send, MapPin, ArrowUp } from "lucide-react";
+import { Heart, MessageCircle, Send, MapPin, ArrowUp, Trash2, Ellipsis } from "lucide-react";
 import Link from "next/link";
 import { LikeBurst } from "@/components/LikeBurst";
 import { Tick } from "@/components/ui";
+import { ConfirmSheet } from "@/components/ConfirmSheet";
+import { useDialog } from "@/components/useDialog";
 import { haptic } from "@/lib/haptics";
 import { momentLabel } from "@/lib/moments";
 import { first, type Comment, type Post } from "./types";
@@ -13,8 +15,10 @@ import { first, type Comment, type Post } from "./types";
 const SPRING = { type: "spring", stiffness: 420, damping: 30 } as const;
 
 /** One post in the Friends feed: who, when and which part of their day, the photo, then like, comment, share. */
-export function PostCard({ post: p, onLike, onComments, onVote }: {
+export function PostCard({ post: p, mine, onDelete, onLike, onComments, onVote }: {
   post: Post;
+  mine?: boolean;
+  onDelete?: (p: Post) => void;
   onLike: (p: Post) => void;
   onComments: (p: Post) => void;
   onVote: (p: Post, option: number) => void;
@@ -23,6 +27,7 @@ export function PostCard({ post: p, onLike, onComments, onVote }: {
   const [pop, setPop] = useState(0); // double-tap heart
   const [burst, setBurst] = useState(0);
   const [copied, setCopied] = useState(false);
+  const [asking, setAsking] = useState(false);
   const moment = momentLabel(p.moment);
 
   const like = () => {
@@ -49,14 +54,34 @@ export function PostCard({ post: p, onLike, onComments, onVote }: {
     <article id={`post-${p.id}`} className="scroll-mt-24 px-4" aria-label={`Post by ${p.author.name}`}>
       <header className="flex items-center gap-2.5">
         <Link href={`/meet/people/${p.author.id}`} className="flex min-w-0 flex-1 items-center gap-2.5">
-          <img src={p.author.photo} alt="" className="size-9 rounded-full object-cover" />
+          <img loading="lazy" decoding="async" src={p.author.photo} alt="" className="size-9 rounded-full object-cover" />
           <span className="min-w-0 leading-tight">
             <span className="block truncate text-[14px] font-semibold text-ink">{p.author.name}</span>
             <span className="block truncate text-[12px] text-ink-faint">{[p.neighborhood, p.ago, p.audience].filter(Boolean).join(" · ")}</span>
           </span>
         </Link>
         {moment && <span className="shrink-0 rounded-full bg-mint-soft px-2.5 py-1 text-[11.5px] font-semibold text-mint-deep">{moment}</span>}
+        {mine && onDelete && (
+          <button onClick={() => setAsking(true)} aria-label="Delete post" className="press -mr-2 grid size-10 shrink-0 place-items-center rounded-full text-ink-faint">
+            <Ellipsis size={20} />
+          </button>
+        )}
       </header>
+      <AnimatePresence>
+        {asking && onDelete && (
+          <ConfirmSheet
+            title="Delete this post?"
+            body="It goes from the feed for everyone, along with its likes and comments. This can't be undone."
+            confirm="Delete post"
+            onClose={() => setAsking(false)}
+            onConfirm={() => {
+              setAsking(false);
+              onDelete(p);
+              return null;
+            }}
+          />
+        )}
+      </AnimatePresence>
 
       {p.image ? (
         <div className="relative mt-2.5 select-none overflow-hidden rounded-3xl bg-surface-2" onDoubleClick={doubleTap}>
@@ -136,7 +161,7 @@ export function PostCard({ post: p, onLike, onComments, onVote }: {
         </p>
       )}
       {p.commentCount > 0 && (
-        <button onClick={() => onComments(p)} className="mt-1 text-[13.5px] text-ink-faint">
+        <button onClick={() => onComments(p)} className="mt-0.5 inline-flex min-h-8 items-center text-[13.5px] text-ink-faint">
           {p.commentCount === 1 ? "View 1 comment" : `View all ${p.commentCount} comments`}
         </button>
       )}
@@ -171,26 +196,41 @@ function PollView({ post: p, onVote }: { post: Post; onVote: (p: Post, option: n
 }
 
 /** Bottom sheet with a post's comments and a box to add one. */
-export function CommentsSheet({ post, mine, onClose, onAdded }: { post: Post; mine?: boolean; onClose: () => void; onAdded: (postId: string) => void }) {
+export function CommentsSheet({ post, mine, onClose, onAdded, onRemoved }: { post: Post; mine?: boolean; onClose: () => void; onAdded: (postId: string) => void; onRemoved?: (postId: string) => void }) {
   const [rows, setRows] = useState<Comment[] | null>(null);
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
+  const [askDel, setAskDel] = useState<string | null>(null);
   const end = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     fetch(`/api/meet/posts/${post.id}/comments`).then((r) => r.json()).then((d) => setRows(d.comments ?? [])).catch(() => setRows([]));
   }, [post.id]);
+
+  async function remove(c: Comment) {
+    setAskDel(null);
+    const at = rows?.findIndex((x) => x.id === c.id) ?? -1;
+    setRows((cur) => cur?.filter((x) => x.id !== c.id) ?? cur);
+    onRemoved?.(post.id);
+    haptic("tick");
+    const r = await fetch(`/api/meet/posts/${post.id}/comments?commentId=${encodeURIComponent(c.id)}`, { method: "DELETE" }).catch(() => null);
+    if (r?.ok || r?.status === 404) return;
+    // put it back where it was
+    setRows((cur) => {
+      if (!cur || cur.some((x) => x.id === c.id)) return cur;
+      const next = [...cur];
+      next.splice(Math.min(Math.max(at, 0), next.length), 0, c);
+      return next;
+    });
+    onAdded(post.id);
+    setErr("Couldn't delete that comment. Try again");
+    haptic("warning");
+  }
   useEffect(() => {
     end.current?.scrollIntoView({ behavior: "smooth" });
   }, [rows?.length]);
-  useEffect(() => {
-    const k = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", k);
-    return () => window.removeEventListener("keydown", k);
-  }, [onClose]);
+  const box = useDialog(onClose);
 
   async function send() {
     const body = text.trim();
@@ -200,7 +240,7 @@ export function CommentsSheet({ post, mine, onClose, onAdded }: { post: Post; mi
     const c = await r?.json().catch(() => null);
     setBusy(false);
     if (!r?.ok || !c?.id) {
-      setErr(r?.status === 429 ? "One sec, then send again" : "Couldn't post that. Try again");
+      setErr(typeof c?.error === "string" && c.error.length < 120 ? c.error : r?.status === 429 ? "One sec, then send again" : "Couldn't post that. Try again");
       return haptic("warning");
     }
     setErr("");
@@ -214,7 +254,9 @@ export function CommentsSheet({ post, mine, onClose, onAdded }: { post: Post; mi
     <>
       <motion.div className="fixed inset-0 z-50 bg-ink/30" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onClose} />
       <motion.div
+        ref={box}
         role="dialog"
+        aria-modal="true"
         aria-label="Comments"
         className="fixed inset-x-0 bottom-0 z-50 mx-auto flex max-h-[80dvh] max-w-[440px] flex-col rounded-t-[28px] bg-surface pb-[max(0.75rem,env(safe-area-inset-bottom))]"
         style={{ boxShadow: "var(--shadow-pop)" }}
@@ -237,10 +279,22 @@ export function CommentsSheet({ post, mine, onClose, onAdded }: { post: Post; mi
           ) : (
             rows.map((c) => (
               <motion.div key={c.id} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={SPRING} className="flex gap-3 py-2">
-                <img src={c.author.photo} alt="" className="size-8 shrink-0 rounded-full object-cover" />
-                <p className="min-w-0 break-words text-[14px] leading-snug text-ink">
+                <img loading="lazy" decoding="async" src={c.author.photo} alt="" className="size-8 shrink-0 rounded-full object-cover" />
+                <p className="min-w-0 flex-1 break-words text-[14px] leading-snug text-ink">
                   <span className="font-semibold">{first(c.author.name)}</span> {c.text}
                 </p>
+                {c.canDelete && (
+                  askDel === c.id ? (
+                    <span className="flex shrink-0 items-center gap-1.5">
+                      <button onClick={() => setAskDel(null)} className="press h-8 rounded-full bg-surface-2 px-3 text-[12.5px] font-semibold text-ink-soft">Keep</button>
+                      <button onClick={() => remove(c)} className="press h-8 rounded-full bg-rose px-3 text-[12.5px] font-semibold text-white">Delete</button>
+                    </span>
+                  ) : (
+                    <button onClick={() => setAskDel(c.id)} aria-label="Delete comment" className="press -mr-1.5 grid size-8 shrink-0 place-items-center rounded-full text-ink-faint">
+                      <Trash2 size={15} />
+                    </button>
+                  )
+                )}
               </motion.div>
             ))
           )}
@@ -255,7 +309,7 @@ export function CommentsSheet({ post, mine, onClose, onAdded }: { post: Post; mi
             placeholder="Add a comment"
             aria-label="Add a comment"
             maxLength={300}
-            className="h-11 flex-1 rounded-full border border-line-strong bg-bg-2 px-4 text-[15px] text-ink outline-none placeholder:text-ink-faint focus:border-ink-faint"
+            className="h-11 flex-1 rounded-full border border-line-strong bg-bg-2 px-4 text-[16px] text-ink outline-none placeholder:text-ink-faint focus:border-ink-faint"
           />
           <button onClick={send} disabled={!text.trim() || busy} aria-label="Post comment" className="press grid size-11 shrink-0 place-items-center rounded-full bg-mint text-white transition-opacity disabled:opacity-35">
             <ArrowUp size={19} strokeWidth={2.5} />

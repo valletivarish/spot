@@ -42,7 +42,7 @@ export async function GET(req: Request) {
 export async function POST(req: Request) {
   const me = await getCurrentUser();
   if (!me?._id) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
-  const body = await req.json().catch(() => ({}));
+  const body = (await req.json().catch(() => null)) ?? {};
   const mine = { userId: new ObjectId(String(me._id)), kind: { $ne: "match" }, read: false };
   const cols = await db();
   if (body.all === true) {

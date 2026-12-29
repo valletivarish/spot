@@ -1,4 +1,5 @@
 import type { Db } from "mongodb";
+import { convoIdFor } from "./convoFor";
 
 /**
  * Friends: a two-way connection that starts as a request and becomes a friendship once accepted.
@@ -16,6 +17,8 @@ export interface Friendship {
 }
 
 export const pairOf = (a: string, b: string) => [a, b].sort() as [string, string];
+/** One id per pair, so two requests at the same moment can only make one row. Older rows keep the id they had, so look rows up by `members`, not by this. */
+export const friendshipIdFor = (members: string[]) => convoIdFor(members, "friendship");
 
 /** Where I stand with someone, seen from my side. */
 export function statusFor(f: Pick<Friendship, "status" | "requesterId"> | null | undefined, myId: string): FriendStatus {

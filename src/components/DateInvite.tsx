@@ -5,6 +5,7 @@ import { motion } from "framer-motion";
 import { CalendarHeart, MapPin, Search, Check, Send, Share2, CalendarPlus, Clock } from "lucide-react";
 import { haptic } from "@/lib/haptics";
 import { areaFor } from "@/lib/dating";
+import { useDialog } from "./useDialog";
 
 export type DatePlace = { name: string; area: string; businessId?: string; photo?: string };
 export type DateInfo = { place: DatePlace; at: string; status: "pending" | "accepted" | "declined" | "replaced" };
@@ -45,6 +46,7 @@ export function DatePlanner({ convoId, name, initial, onClose, onSent }: {
   const [time, setTime] = useState<[number, number] | null>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
+  const box = useDialog(onClose);
 
   useEffect(() => {
     fetch(`/api/chat/${convoId}/date`).then((r) => r.json()).then((d) => setVenues(d.venues ?? [])).catch(() => setVenues([]));
@@ -95,7 +97,9 @@ export function DatePlanner({ convoId, name, initial, onClose, onSent }: {
     <>
       <motion.div className="fixed inset-0 z-50 bg-black/60" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onClose} />
       <motion.div
+        ref={box}
         role="dialog"
+        aria-modal="true"
         aria-label={`Plan a date with ${name}`}
         className="fixed inset-x-0 bottom-0 z-50 mx-auto max-h-[88dvh] max-w-[440px] overflow-y-auto rounded-t-[30px] border-t border-line bg-bg-2 px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-3"
         initial={{ y: "100%" }}
@@ -127,7 +131,7 @@ export function DatePlanner({ convoId, name, initial, onClose, onSent }: {
                   {on && <span className="absolute right-2 top-2 grid size-6 place-items-center rounded-full bg-rose text-white"><Check size={14} strokeWidth={3} /></span>}
                   <span className="block px-2.5 py-2">
                     <span className="block truncate text-[13.5px] font-semibold text-ink">{v.name}</span>
-                    <span className="block truncate text-[11.5px] text-ink-faint">{v.area}</span>
+                    <span className="block truncate text-[12px] text-ink-faint">{v.area}</span>
                   </span>
                 </button>
               );
@@ -143,8 +147,9 @@ export function DatePlanner({ convoId, name, initial, onClose, onSent }: {
               setQ(e.target.value);
               if (e.target.value.trim().length < 2) setFound([]);
             }}
+            aria-label="Search any place"
             placeholder="Search any place"
-            className="min-w-0 flex-1 bg-transparent text-[15px] text-ink outline-none placeholder:text-ink-faint"
+            className="min-w-0 flex-1 bg-transparent text-[16px] text-ink outline-none placeholder:text-ink-faint"
           />
         </label>
         {found.length > 0 && (

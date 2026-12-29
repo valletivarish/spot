@@ -1,8 +1,10 @@
 import type { Browser, Page } from "@playwright/test";
 import { MongoClient } from "mongodb";
 
-export const TARUN = "6a1d9074b5f1f0c166316043";
-export const PRIYA = "6a1d9074b5f1f0c166316045";
+// The seed gives people new ids every time, so global-setup looks them up and passes them on.
+export const TARUN = process.env.E2E_TARUN!;
+export const PRIYA = process.env.E2E_PRIYA!;
+/** A Dating chat between the two, made by global-setup. */
 export const TARUN_PRIYA_CHAT = "6a242810b357cd3cfbf801b6";
 
 /** A signed-in page for a seeded user, with the Next dev badge hidden (it covers the bottom-left corner). */
@@ -16,7 +18,7 @@ export async function as(browser: Browser, userId: string, to: string): Promise<
       document.head.append(s);
     })
   );
-  await page.goto(`/api/dev/login?u=${userId}&to=${encodeURIComponent(to)}`, { waitUntil: "networkidle" });
+  await page.goto(`/api/dev/login?u=${userId}&to=${encodeURIComponent(to)}`, { waitUntil: "load" }); // not networkidle: chats keep a live connection open
   return page;
 }
 

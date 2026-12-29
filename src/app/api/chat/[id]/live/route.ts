@@ -1,5 +1,7 @@
+import { ObjectId } from "mongodb";
 import { getDb } from "@/lib/db";
 import { getCurrentUser } from "@/lib/session";
+import { cleanId } from "@/lib/ids";
 import { convoKey, subscribe } from "@/lib/liveBus";
 import { convoFor } from "@/lib/chatAccess";
 
@@ -10,8 +12,9 @@ import { convoFor } from "@/lib/chatAccess";
 export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const me = await getCurrentUser();
   if (!me?._id) return new Response("unauthorized", { status: 401 });
-  const { id } = await params;
-  const ctx = await convoFor(await getDb(), me, id);
+  const id = cleanId((await params).id) ?? "";
+  const d = await getDb();
+  const ctx = await convoFor(d, me, id);
   if ("status" in ctx) return new Response("not allowed", { status: ctx.status });
   const { myId } = ctx;
 
@@ -32,7 +35,23 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
         if (!sig) return send("event: changed\ndata: {}\n\n");
         if (sig.to === myId) send(`event: call\ndata: ${JSON.stringify(sig)}\n\n`);
       });
-      const beat = setInterval(() => send(": keep-alive\n\n"), 25000);
+      const close = () => {
+        stop();
+        try {
+          controller.close();
+        } catch {}
+      };
+      // every beat checks the person is still allowed in: signed out everywhere, deleted, blocked or removed from the chat ends the stream (and the call signals on it)
+      const beat = setInterval(async () => {
+        try {
+          const u = await d.collection("users").findOne({ _id: new ObjectId(myId) });
+          const ok = u && !u.deleting && Number(u.sessionVersion ?? 0) === Number(me.sessionVersion ?? 0) && !("status" in (await convoFor(d, u, id)));
+          if (ok) send(": keep-alive\n\n");
+          else close();
+        } catch {
+          send(": keep-alive\n\n");
+        }
+      }, 25000);
       stop = () => {
         off();
         clearInterval(beat);

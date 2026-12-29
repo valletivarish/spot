@@ -28,11 +28,15 @@ export function DatingPhotos({ onCount, onFirst }: { onCount: (n: number) => voi
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once, on open
   }, []);
 
+  const changing = useRef(false);
   async function change(id: string, method: "PATCH" | "DELETE") {
+    if (changing.current) return;
+    changing.current = true;
     haptic("tick");
     setErr("");
     const r = await fetch(`/api/me/photos/${id}`, { method }).catch(() => null);
     const d = await r?.json().catch(() => null);
+    changing.current = false;
     if (!r?.ok) return setErr(d?.error ?? "That didn't work. Try again.");
     show(d);
   }
@@ -48,7 +52,7 @@ export function DatingPhotos({ onCount, onFirst }: { onCount: (n: number) => voi
               <X size={15} />
             </button>
             {i === 0 ? (
-              <span className="absolute bottom-1.5 left-1.5 rounded-full bg-black/55 px-2 py-0.5 text-[11px] font-semibold text-white">On your card</span>
+              <span className="absolute bottom-1.5 left-1.5 rounded-full bg-black/55 px-2 py-0.5 text-[12px] font-semibold text-white">On your card</span>
             ) : (
               <button type="button" onClick={() => change(p.id, "PATCH")} aria-label={`Put photo ${i + 1} on your card`} className="press absolute bottom-1 left-1 grid size-8 place-items-center rounded-full bg-black/55 text-white">
                 <Star size={14} />

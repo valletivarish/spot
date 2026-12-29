@@ -10,10 +10,11 @@ import { callHint, type CallState } from "@/lib/calls";
 import { ArrowLeft, ArrowUp, Phone, Video, MoreVertical, Ban, Flag, Check, MessageCircleOff, HandHeart, Quote, CalendarHeart, RotateCw } from "lucide-react";
 import { DateCard, DatePlanner, type DateInfo, type DatePlace } from "@/components/DateInvite";
 import { Skeleton } from "@/components/Skeleton";
+import { useDialog } from "@/components/useDialog";
 import { haptic } from "@/lib/haptics";
 
 // failed: the send did not go through; the bubble stays so it can be retried
-type Msg = { id: string; fromId: string; text: string; createdAt: string; date?: DateInfo; failed?: boolean };
+type Msg = { id: string; fromId: string; text: string; createdAt: string; date?: DateInfo; failed?: boolean; call?: { secs: number; video: boolean; missed?: boolean } };
 type Data = {
   meId: string;
   kind: "dating" | "friends";
@@ -21,7 +22,8 @@ type Data = {
   gate?: Gate;
   opener?: string;
   call?: CallState;
-  other: { id: string; name: string; neighborhood: string; photo: string };
+  // deleted: their account is gone (the thread stays readable, nothing new can be sent)
+  other: { id: string; name: string; neighborhood: string; photo: string; deleted?: boolean };
   messages: Msg[];
 };
 
@@ -41,12 +43,16 @@ export default function ChatThread() {
   const [toast, setToast] = useState("");
   // the date planner: closed, or open (optionally starting from a place)
   const [planner, setPlanner] = useState<{ place?: DatePlace } | null>(null);
+  const menuBox = useDialog(() => setMenu(false), menu);
+  const confirmBox = useDialog(() => setConfirm(null), !!confirm);
   const endRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   // follow new messages only while the reader is at the bottom; never yank them out of the history
   const pinnedRef = useRef(true);
   const inFlight = useRef(0);
   const savedIds = useRef(new Set<string>());
+  const closing = useRef(false);
+  const answering = useRef(false);
   // messages already there on load render in place; only new ones animate in
   const [loadedCount, setLoadedCount] = useState(0);
   const reduce = useReducedMotion();
@@ -75,10 +81,18 @@ export default function ChatThread() {
     flash(`${data.other.name.split(" ")[0]} is blocked`);
     setTimeout(() => router.push(data.kind === "friends" ? "/meet" : "/dating/matches"), 900);
   }
+  const [reporting, setReporting] = useState(false);
   async function report() {
-    if (!data) return;
-    await fetch("/api/safety/report", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ targetId: data.other.id, reason: "inappropriate" }) }).catch(() => {});
+    if (!data || reporting) return;
+    setReporting(true);
+    const r = await fetch("/api/safety/report", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ targetId: data.other.id, reason: "inappropriate" }) }).catch(() => null);
+    setReporting(false);
     setMenu(false);
+    if (!r?.ok) {
+      haptic("warning");
+      const d = await r?.json().catch(() => null);
+      return flash(r ? "That didn't go through. Try again." : "You're offline. Try again.");
+    }
     flash("Thanks, we will look into it.");
   }
 
@@ -87,7 +101,10 @@ export default function ChatThread() {
     if (!data || data.closed) return;
     haptic("tick", "tick");
     setConfirm(null);
+    if (closing.current) return;
+    closing.current = true;
     const r = await fetch(`/api/chat/${id}/close`, { method: "POST" }).catch(() => null);
+    closing.current = false;
     if (!r?.ok) {
       haptic("warning");
       return flash("Couldn't close the chat. Try again.");
@@ -154,6 +171,10 @@ export default function ChatThread() {
         haptic("success");
         callRef.current = { dir: "in", video: sig.video };
         setCall(callRef.current);
+      } else if (sig.type === "ring") {
+        // already in a call: tell the caller, so they are not left ringing
+        fetch(`/api/chat/${id}/call`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ type: "busy", video: sig.video }) }).catch(() => {});
+        return;
       }
       callSignals.dispatchEvent(new CustomEvent("signal", { detail: sig }));
     });
@@ -187,8 +208,14 @@ export default function ChatThread() {
         });
         const d = await r.json().catch(() => null);
         if (r.ok && d?.id) saved = d;
-        else if (d?.message) flash(d.message);
-      } catch {}
+        else {
+          flash(d?.message || (r.status === 409 && d?.error === "closed" ? "This chat is closed." : r.status === 401 ? "You're signed out. Sign in again to send." : "Couldn't send. Tap the message to try again."));
+          // the thread changed under us (closed, request answered): show its real state
+          if (r.status === 409) fetch(`/api/chat/${id}`).then((x) => x.json()).then((f) => !f.error && setData((cur) => (cur ? { ...cur, closed: f.closed, gate: f.gate, call: f.call } : cur))).catch(() => {});
+        }
+      } catch {
+        flash("You're offline. Tap the message to try again.");
+      }
       if (saved) {
         haptic("tap", "send");
         savedIds.current.add(String(saved.id));
@@ -222,22 +249,35 @@ export default function ChatThread() {
   }
 
   async function answerRequest(action: "accept" | "decline") {
-    haptic(action === "accept" ? "success" : "tick");
+    if (answering.current) return;
+    answering.current = true;
     const r = await fetch(`/api/chat/${id}/request`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action }) }).catch(() => null);
-    if (!r?.ok) return flash("That didn't go through. Try again.");
+    answering.current = false;
+    if (!r?.ok) {
+      haptic("warning");
+      return flash("That didn't go through. Try again.");
+    }
+    haptic(action === "accept" ? "success" : "tick");
     if (action === "decline") return router.push("/meet/chats");
     setData((cur) => (cur ? { ...cur, gate: "open" } : cur));
   }
 
   async function answer(m: Msg, action: "accept" | "decline") {
-    if (action === "accept") haptic("success", "match");
-    else haptic("tap");
+    if (answering.current) return;
+    answering.current = true;
     const r = await fetch(`/api/chat/${id}/date`, {
       method: "PATCH",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ messageId: m.id, action }),
     }).catch(() => null);
     const d = await r?.json().catch(() => null);
+    answering.current = false;
+    if (!r?.ok || !d?.date) {
+      haptic("warning");
+      return flash(d?.error && r?.status !== 500 && /\s/.test(String(d.error)) ? d.error : r ? "That didn't go through. Try again." : "You're offline. Try again.");
+    }
+    if (action === "accept") haptic("success", "match");
+    else haptic("tap");
     if (d?.date) setData((cur) => (cur ? { ...cur, messages: cur.messages.map((x) => (x.id === m.id ? { ...x, date: d.date } : x)) } : cur));
   }
 
@@ -245,28 +285,29 @@ export default function ChatThread() {
 
   if (data === null) {
     return (
-      <div className="theme-day grid h-dvh place-items-center bg-bg px-8 text-center text-ink">
+      <main className="theme-day grid h-dvh place-items-center bg-bg px-8 text-center text-ink">
         <div className="rise">
           <span className="mx-auto grid size-14 place-items-center rounded-full bg-surface-2 text-ink-soft">
             <MessageCircleOff size={24} />
           </span>
-          <p className="mt-4 font-display text-xl font-semibold">This chat is unavailable</p>
+          <h1 className="mt-4 font-display text-xl font-semibold">This chat is unavailable</h1>
           <p className="mt-1.5 text-sm text-ink-soft">It may have been removed, or the link is wrong.</p>
           <button onClick={() => router.back()} className="press mt-5 rounded-full bg-ink px-5 py-2.5 text-sm font-semibold text-bg">Go back</button>
         </div>
-      </div>
+      </main>
     );
   }
 
   const friends = data.kind === "friends";
+  const gone = Boolean(data.other.deleted);
   // Dating shows first names only
-  const shownName = friends ? data.other.name : data.other.name.split(" ")[0];
+  const shownName = gone ? "Deleted account" : friends ? data.other.name : data.other.name.split(" ")[0];
   const accent = friends ? "bg-mint text-bg" : "bg-rose text-white";
   const back = () => router.push(friends ? "/meet/chats" : "/dating/matches");
   const gate = data.gate ?? "open";
-  const first = data.other.name.split(" ")[0];
+  const first = gone ? "They" : data.other.name.split(" ")[0];
   const hasText = text.trim().length > 0;
-  const closed = Boolean(data.closed);
+  const closed = Boolean(data.closed) || gone;
   const last = data.messages[count - 1];
   // saying yes to a date is a reply too
   const theirTurn = !friends && !closed && count > 0 && last.fromId !== data.meId && last.date?.status !== "accepted";
@@ -287,14 +328,14 @@ export default function ChatThread() {
           />
         )}
       </AnimatePresence>
-      <header className="flex items-center gap-3 border-b border-line bg-surface/80 px-3 py-2.5 backdrop-blur-xl pt-[max(0.625rem,env(safe-area-inset-top))]">
+      <header className="flex items-center gap-2 border-b border-line bg-surface/80 px-3 py-2.5 backdrop-blur-xl pt-[max(0.625rem,env(safe-area-inset-top))]">
         <button onClick={back} className="press -ml-1 grid size-11 place-items-center rounded-full text-ink-soft" aria-label="Back">
           <ArrowLeft size={20} />
         </button>
         <img src={data.other.photo} alt="" className="pop-in size-9 rounded-full object-cover" />
         <div className="min-w-0 flex-1">
-          <p className="truncate font-display text-base font-semibold leading-tight text-ink">{shownName}</p>
-          {data.other.neighborhood && <p className="truncate text-[11px] text-ink-faint">{data.other.neighborhood}</p>}
+          <h1 className="truncate font-display text-base font-semibold leading-tight text-ink">{shownName}</h1>
+          {data.other.neighborhood && <p className="truncate text-[12px] text-ink-faint">{data.other.neighborhood}</p>}
         </div>
         {data.call && !closed && gate === "open" && ((cs: CallState) => (
           <>
@@ -323,7 +364,7 @@ export default function ChatThread() {
         </button>
       </header>
 
-      <div
+      <main
         className="flex-1 overflow-y-auto px-4 py-4"
         onScroll={(e) => {
           const el = e.currentTarget;
@@ -399,7 +440,7 @@ export default function ChatThread() {
                   }`}
                   style={isMine && endsRun && !m.failed ? { boxShadow: friends ? "var(--shadow-mint)" : "var(--shadow-rose)" } : undefined}
                 >
-                  {m.text}
+                  {m.call?.missed ? (isMine ? "No answer" : m.call.video ? "Missed video call" : "Missed call") : m.text}
                 </span>
                 {m.failed && (
                   <button
@@ -415,12 +456,12 @@ export default function ChatThread() {
           })
         )}
         <div ref={endRef} />
-      </div>
+      </main>
 
       {closed ? (
         <div className="border-t border-line bg-surface px-4 py-4 pb-[max(1rem,env(safe-area-inset-bottom))] text-center">
-          <p className="text-sm text-ink-soft">This chat is closed. You are no longer matched.</p>
-          <button onClick={back} className="press mt-2 text-sm font-semibold text-rose">Back to matches</button>
+          <p className="text-sm text-ink-soft">{gone ? "This account was deleted. You can read this chat but not reply." : "This chat is closed. You are no longer matched."}</p>
+          <button onClick={back} className="press mt-2 text-sm font-semibold text-rose">{friends ? "Back to chats" : "Back to matches"}</button>
         </div>
       ) : gate === "asked" ? (
         <section aria-label="Message request" className="rise border-t border-line bg-surface px-4 py-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
@@ -471,7 +512,8 @@ export default function ChatThread() {
             onKeyDown={(e) => e.key === "Enter" && send()}
             maxLength={gate === "new" ? REQUEST_MAX : 2000}
             placeholder={`Message ${shownName}`}
-            className="h-11 flex-1 rounded-full border border-line-strong bg-bg-2 px-4 text-[15px] text-ink outline-none transition-colors placeholder:text-ink-faint focus:border-ink-faint"
+            aria-label={`Message ${shownName}`}
+            className="h-11 min-w-0 flex-1 rounded-full border border-line-strong bg-bg-2 px-4 text-[16px] text-ink outline-none transition-colors placeholder:text-ink-faint focus:border-ink-faint"
           />
           {/* morphs only when the field flips between empty and filled, not on every keystroke */}
           <motion.button
@@ -533,6 +575,10 @@ export default function ChatThread() {
             className="fixed inset-0 z-50 mx-auto flex max-w-[440px] items-end bg-bg/60 backdrop-blur-sm"
           >
             <motion.div
+              ref={menuBox}
+              role="dialog"
+              aria-modal="true"
+              aria-label="Chat options"
               initial={{ y: "100%" }} animate={{ y: 0 }} exit={{ y: "100%" }}
               transition={{ type: "spring", duration: 0.35, bounce: 0.1 }}
               onClick={(e) => e.stopPropagation()}
@@ -546,12 +592,18 @@ export default function ChatThread() {
                   <span className="ml-auto text-[12px] font-normal text-ink-faint">Sends a kind goodbye</span>
                 </button>
               )}
-              <button onClick={report} className="press flex w-full items-center gap-3 rounded-2xl px-4 py-3.5 text-left text-[15px] font-semibold text-ink">
-                <Flag size={18} className="text-ink-soft" /> Report {shownName}
-              </button>
-              <button onClick={() => ask("block")} className="press flex w-full items-center gap-3 rounded-2xl px-4 py-3.5 text-left text-[15px] font-semibold text-rose">
-                <Ban size={18} /> Block {shownName}
-              </button>
+              {gone ? (
+                <p className="px-4 py-3 text-[13px] text-ink-soft">This account was deleted, so there is no one to report or block.</p>
+              ) : (
+                <>
+                  <button onClick={report} disabled={reporting} className="press flex w-full items-center gap-3 rounded-2xl px-4 py-3.5 text-left text-[15px] font-semibold text-ink disabled:opacity-60">
+                    <Flag size={18} className="text-ink-soft" /> Report {shownName}
+                  </button>
+                  <button onClick={() => ask("block")} className="press flex w-full items-center gap-3 rounded-2xl px-4 py-3.5 text-left text-[15px] font-semibold text-rose">
+                    <Ban size={18} /> Block {shownName}
+                  </button>
+                </>
+              )}
               <button onClick={() => setMenu(false)} className="press mt-1 w-full rounded-2xl bg-bg-2 px-4 py-3.5 text-[15px] font-semibold text-ink-soft">Cancel</button>
             </motion.div>
           </motion.div>
@@ -567,6 +619,7 @@ export default function ChatThread() {
             className="fixed inset-0 z-50 mx-auto flex max-w-[440px] items-end bg-bg/60 backdrop-blur-sm"
           >
             <motion.div
+              ref={confirmBox}
               role="alertdialog"
               aria-modal="true"
               aria-labelledby="confirm-title"

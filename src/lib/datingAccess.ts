@@ -33,3 +33,9 @@ export function joinProblem(b: JoinInput): string | null {
   if (!PLEDGES.every((p) => agreed.has(p.id))) return "Agree to the Spot promise to continue";
   return null;
 }
+
+/** Saved with a new gender: when it was changed, if they had already chosen one. A first choice isn't a change. */
+export function genderChange(me: { gender?: unknown; genderChangedAt?: unknown }, next: unknown): { genderChangedAt?: Date } {
+  const chosen = GENDERS.includes(me.gender as (typeof GENDERS)[number]) || Boolean(me.genderChangedAt); // or cleared it since
+  return chosen && next !== me.gender ? { genderChangedAt: new Date() } : {};
+}

@@ -4,6 +4,7 @@
 // rules, and a person from our team who calls before anything goes live.
 
 import type { Reach } from "./adTargeting";
+import { httpsUrl } from "./adHref";
 
 export const MIN_FILL_SECONDS = 45; // the form can't be done faster by someone who read it
 export const MAX_FILL_HOURS = 6;
@@ -52,7 +53,7 @@ export function normalizeProof(kind: ProofKind, v: string) {
 
 export function proofProblem(kind: unknown, value: unknown): string | null {
   if (typeof kind !== "string" || !PROOFS.some((p) => p.id === kind)) return "Choose how we can check your business";
-  const v = normalizeProof(kind as ProofKind, String(value ?? ""));
+  const v = normalizeProof(kind as ProofKind, typeof value === "string" ? value : "");
   if (kind === "gstin") return GSTIN.test(v) && gstinChecksumOk(v) ? null : "That GSTIN doesn't look right. Check it on your certificate";
   if (kind === "fssai") return FSSAI.test(v) ? null : "An FSSAI licence number is 14 digits";
   if (kind === "udyam") return UDYAM.test(v) ? null : "A Udyam number looks like UDYAM-TS-02-0012345";
@@ -119,4 +120,27 @@ export function checkApplication(b: Record<string, unknown>, opts: { startedAt?:
     : b.agree !== true ? "Please agree to the advertising rules"
     : null);
   return { app, problem };
+}
+
+/** Reads the words, money and link of a new ad (targetProblem checks who sees it). Amounts are in paise. */
+export function checkAd(b: Record<string, unknown>) {
+  const rate = typeof b.rateCents === "number" ? b.rateCents : NaN;
+  const budget = typeof b.budgetCents === "number" ? b.budgetCents : NaN;
+  const link = b.ctaHref == null || b.ctaHref === "" ? "" : httpsUrl(b.ctaHref);
+  const ad = {
+    headline: text(b.headline, 80),
+    body: text(b.body, 160),
+    ctaLabel: text(b.ctaLabel, 24) || "Learn more",
+    ctaHref: link ?? "", // empty: the ad opens the business on Maps
+    rateCents: Math.round(rate),
+    budgetCents: Math.round(budget),
+  };
+  const problem =
+    !ad.headline ? "Add a headline"
+    : !(rate >= 100 && rate <= 5000) ? "Per click must be Rs 1 to Rs 50"
+    : !(budget >= 10000 && budget <= 10000000) ? "Budget must be Rs 100 to Rs 1,00,000"
+    : link === null ? "Link must be a full web address starting with https://"
+    : link.length > 500 ? "That link is too long. Use one under 500 characters"
+    : null;
+  return { ad, problem };
 }

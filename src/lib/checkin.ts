@@ -37,7 +37,7 @@ export async function sendDueReminders(d: Db, userId: string, now = Date.now()):
   const soon = await d
     .collection("activities")
     .find(
-      { startAt: { $gt: new Date(now), $lte: new Date(now + REMIND_BEFORE_MS) }, rsvps: { $elemMatch: { userId, status: "in" } } },
+      { startAt: { $gt: new Date(now), $lte: new Date(now + REMIND_BEFORE_MS) }, status: { $ne: "cancelled" }, rsvps: { $elemMatch: { userId, status: "in" } } },
       { projection: { title: 1, startAt: 1, venueName: 1 } },
     )
     .toArray();

@@ -1,47 +1,57 @@
-# Spot — *Plans, not posts.*
+# Spot
 
-A hyperlocal activity & community app for **Hyderabad**: discover real-world activities nearby, RSVP, build recurring communities, and gather your people — **participation over passive scrolling**. The opposite of a doomscroll feed.
+One account, two sides of your city. **Friends** (`/meet`, light mint) is for plans, groups, rooms and the Saturday Table. **Dating** (`/dating`, dark and rose) is separate and opt-in. Works across India, with the launch cities listed in `src/lib/cities.ts`.
 
-> Strategy & full product analysis: `~/.claude/plans/you-are-a-multi-agent-moonlit-harbor.md`
-
-## Stack
-- **Next.js 16** (App Router, Turbopack) · TypeScript · React 19
-- **Tailwind CSS v4** — the *"Daylight"* design system (warm light theme, coral + turf-green, Bricolage Grotesque / Hanken Grotesk / Geist Mono)
-- **MongoDB** (native driver) · **Framer Motion** · **MapLibre GL** (OSM tiles, no key)
-- **Vitest** (unit) · **Playwright** (e2e/visual)
+Next.js 16, React 19, Tailwind 4, MongoDB (native driver), Framer Motion, MapLibre.
 
 ## Run it
+
+MongoDB must be running on this machine.
+
 ```bash
-# MongoDB must be running locally (mongodb://localhost:27017/spot)
 pnpm install
-pnpm seed     # seeds a living Hyderabad: Gachibowli to the Old City
-pnpm dev      # http://localhost:3000
+pnpm seed                # wipes the local database and fills it with demo people and plans
+pnpm dev -p 3100
 ```
-**Log in:** phone `9000000001`, OTP `123456` → signs in as the **founder** (Tarun, Gachibowli).
-Any other number runs the full onboarding (phone → OTP → profile).
 
-## What's here
-- **Home** — local-first feed (Nearby default), live-vibes rail, "this week near you" ticket cards
-- **Spots** (the wedge) — discover (filters + list/map), detail + **RSVP/waitlist/spots-left**, create (**specific time, category-aware defaults, recurrence, women-only**)
-- **Groups** — permanent community pages, roster, schedule, join, chat
-- **Vibes** — live local chat rooms (no virtual currency, ever)
-- **Recaps · Scout · Chats · Profile · Safety** (report/block, women-only mode)
-- **Founder Console** (`/founder`, founder-gated) — the control plane
+Sign in with `9000000001` and code `123456` (the demo founder). In development, `/api/dev/login?u=<userId>&to=/meet` signs in as anyone.
 
-## The control plane (config-driven, flag-flippable)
-Everything ships in code; behavior is toggled from the Founder Console with **no deploy**:
-- **Feature flags** (`src/lib/flags.ts`, 40 flags): wedge/social/safety **ON**; marketing/monetization/verticals/AI/i18n **OFF**. Hierarchical resolution: `user > cohort > neighborhood > city > global` + percentage rollout.
-- **JSON config** (`src/config/*.json`): categories (21, broad), skill levels, filters, nav, copy — editable as JSON in the console, Zod-validated, versioned. Add a category → it appears app-wide, no code change.
-- The **marketing/monetization layer** (business profiles, promoted spots, sponsored listings) is built but dark by default — flip `biz.profiles` / `ads.promotedSpots` to reveal it.
+The seed refuses to touch a database that isn't local unless `SEED_WIPE_REMOTE=yes` is set.
 
-## Tests
+## Checks
+
 ```bash
-pnpm test     # vitest: flag resolution, default-state table, config validation
-pnpm build    # full typecheck (41 routes)
+pnpm exec tsc --noEmit
+pnpm test                # unit tests
+pnpm test:e2e            # needs the dev server on 3100; snapshots the local database and puts it back
+pnpm lint src e2e
 ```
 
-## Architecture notes
-- `src/lib/` — `db` (Mongo singleton), `types`/`dto`, `collections`, `enrich` (DTO mappers), `flags`(+`-server`), `config`(+`-server`), `session`, `api` (route helpers), `geo`, `utils`.
-- `src/app/(app)/` — authed app shell (bottom nav, user+flags context); `src/app/onboarding`, `src/app/founder` sit outside it.
-- API routes are Node-runtime route handlers; client pages use SWR.
-- Keep the project **out of iCloud-synced folders** (Desktop/Documents) or the file watcher can lose access mid-run.
+## Production
+
+Copy `.env.example`. The server won't start without `MONGODB_URI` and a `SESSION_SECRET` of 32 characters or more.
+
+- `GET /api/health` answers 200 when the app can reach its database.
+- Server errors are logged as one JSON line each, without what the person sent.
+- Indexes are created on the first request (`src/lib/db.ts`). A failed one is logged.
+- Run one server process for now. Live chat events travel in memory (`src/lib/liveBus.ts`), so with several, messages can take up to 20 seconds to appear.
+- The IP rate limit reads the last `x-forwarded-for` entry, so put exactly one proxy in front.
+
+Not ready yet:
+
+- **Sign-in codes:** there is no SMS provider, so real people can't sign in in production. `SPOT_DEMO_OTP=1` opens seeded demo accounts only, never founders.
+- **Calls:** there is no TURN server, so some calls between mobile networks won't connect.
+- **Perks:** people get a code, but there is no screen for staff to redeem it.
+- **Ad payments:** founders add credit by hand in `/founder/ads` after being paid outside the app.
+
+## Where things are
+
+| Path | What |
+| --- | --- |
+| `src/app` | Screens, and `api` routes beside them |
+| `src/app/globals.css` | Colours, type and motion for both themes |
+| `src/components/useDialog.ts` | Keyboard and focus behaviour every sheet uses |
+| `src/lib/audience.ts` | Who may see a post or plan. Every list and single item goes through it |
+| `src/lib/deleteAccount.ts` | Every collection that holds a person's data, and what happens to it. Update it when you add one |
+| `src/lib/rateLimit.ts`, `src/lib/ids.ts` | Limits, and safe handling of ids from requests |
+| `public/img` | Covers and demo portraits. Cached for a year, so give a changed picture a new name |

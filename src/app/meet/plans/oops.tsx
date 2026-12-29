@@ -21,9 +21,9 @@ export function useOops() {
 }
 
 /** Server error text when it sent one, else a plain fallback. */
-export async function errorOf(r: Response, fallback: string): Promise<string> {
+export async function errorOf(r: Response, fallback: string, max = 80): Promise<string> {
   const d = await r.json().catch(() => ({}));
-  return typeof d?.error === "string" && d.error.length < 80 ? d.error : fallback;
+  return typeof d?.error === "string" && d.error.length < max ? d.error : fallback;
 }
 
 export function Oops({ msg }: { msg: string }) {

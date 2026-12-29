@@ -3,7 +3,7 @@ import { ObjectId } from "mongodb";
 import { getDb } from "@/lib/db";
 import { getCurrentUser } from "@/lib/session";
 import { photoUrl } from "@/lib/photos";
-import { MAX_DATING_PHOTOS, dropPhotos, readJpeg, savePhoto } from "@/lib/photoStore";
+import { MAX_DATING_PHOTOS, MAX_PHOTO_BYTES, dropPhotos, readJpeg, savePhoto } from "@/lib/photoStore";
 
 type Mine = { photoId?: string; datingPhotoIds?: string[] };
 const view = (u: Mine) => ({
@@ -21,7 +21,9 @@ export async function GET() {
 export async function POST(req: Request) {
   const me = await getCurrentUser();
   if (!me?._id) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
-  const b = await req.json().catch(() => ({}));
+  // turned away on its stated size, before reading it all in; readJpeg checks the real size after
+  if (Number(req.headers.get("content-length")) > MAX_PHOTO_BYTES * 1.4 + 1000) return NextResponse.json({ error: "That photo is too big" }, { status: 413 });
+  const b = (await req.json().catch(() => null)) ?? {};
   const kind = b.kind === "dating" ? "dating" : b.kind === "profile" ? "profile" : null;
   if (!kind) return NextResponse.json({ error: "bad request" }, { status: 400 });
   const img = readJpeg(b.image);

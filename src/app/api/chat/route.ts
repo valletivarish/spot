@@ -14,7 +14,8 @@ export async function GET(req: Request) {
   const kind = new URL(req.url).searchParams.get("kind");
 
   const d = await getDb();
-  const q: Record<string, unknown> = { members: myId, closed: { $ne: true } };
+  // closed threads are left out, except a Friends one whose other person deleted their account: it stays, closed
+  const q: Record<string, unknown> = { members: myId, $or: [{ closed: { $ne: true } }, { deleted: true, kind: "friends" }] };
   if (kind === "friends" || kind === "dating") q.kind = kind;
   const ties = await tiesOf(d, me);
   const hidden = ties.hidden;
@@ -41,10 +42,13 @@ export async function GET(req: Request) {
       kind: c.kind as string,
       gate: gateIn(ties, c),
       other: {
-        name: u?.name ?? "Someone",
+        name: u ? (u.name ?? "Someone") : "Deleted account",
+        ...(u ? {} : { deleted: true }),
         neighborhood: u?.neighborhood ?? "",
         photo: c.kind === "dating" ? datingPhotoOf(u) : photoOf(u),
       },
+      closed: Boolean(c.closed),
+      deleted: Boolean(c.deleted),
       lastText: (c.lastText as string) ?? "",
       lastMessageAt: c.lastMessageAt ?? null,
       // no per-user read receipts yet: "their turn to reply" stands in for unread

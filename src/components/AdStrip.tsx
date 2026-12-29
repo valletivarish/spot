@@ -84,7 +84,7 @@ export function AdStrip() {
           </motion.span>
         </AnimatePresence>
       </span>
-      <span className="shrink-0 rounded-full bg-mint-soft px-1.5 py-0.5 text-[10px] font-semibold text-mint-deep">Ad</span>
+      <span className="shrink-0 rounded-full bg-mint-soft px-1.5 py-0.5 text-[12px] font-semibold text-mint-deep">Ad</span>
       <ArrowUpRight size={15} className="shrink-0 text-mint-deep" />
     </motion.button>
     <button

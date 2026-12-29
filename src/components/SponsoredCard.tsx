@@ -1,8 +1,9 @@
 "use client";
 
+import { useRef } from "react";
 import { useRouter } from "next/navigation";
 import { BadgeCheck, ArrowUpRight } from "lucide-react";
-import { adLabel } from "./AdMeta";
+import { adLabel, openAd } from "./AdMeta";
 
 export type FeedAd = {
   id: string;
@@ -20,15 +21,12 @@ export type FeedAd = {
 export function SponsoredCard({ ad }: { ad: FeedAd }) {
   const router = useRouter();
 
+  const opening = useRef(false); // a double tap would count (and charge) the click twice
   async function go() {
-    let href = ad.ctaHref || "/";
-    try {
-      const r = await fetch(`/api/ads/${ad.id}/click`, { method: "POST" });
-      const d = await r.json();
-      href = d.ctaHref || href;
-    } catch {}
-    if (/^https?:\/\//.test(href)) window.open(href, "_blank");
-    else router.push(href);
+    if (opening.current) return;
+    opening.current = true;
+    await openAd(ad, router.push);
+    opening.current = false;
   }
 
   return (

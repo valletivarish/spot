@@ -1,6 +1,8 @@
+import { ObjectId } from "mongodb";
 import { NextResponse } from "next/server";
 import { getDb } from "@/lib/db";
 import { getCurrentUser } from "@/lib/session";
+import { hiddenFor } from "@/lib/dating";
 import { coverFor } from "@/lib/covers";
 
 // Everything you've shared, plus recaps from plans you went to, newest first.
@@ -11,18 +13,19 @@ export async function GET() {
   const myId = String(me._id);
 
   const [posts, plans] = await Promise.all([
-    d.collection("posts").find({ authorId: myId }).sort({ createdAt: -1 }).limit(200).toArray(),
+    d.collection("posts").find({ authorId: myId }, { projection: { createdAt: 1, text: 1, photo: 1, likes: 1, venue: 1, neighborhood: 1, hasImage: { $gt: [{ $strLenCP: { $ifNull: ["$image", ""] } }, 0] } } }).sort({ createdAt: -1 }).limit(200).toArray(),
     d.collection("activities")
-      .find({ $or: [{ organizerId: myId }, { rsvps: { $elemMatch: { userId: myId, status: "in" } } }] }, { projection: { title: 1, category: 1, venueName: 1 } })
+      .find({ $or: [{ organizerId: { $in: [myId, new ObjectId(myId)] } }, { rsvps: { $elemMatch: { userId: myId, status: "in" } } }] }, { projection: { title: 1, category: 1, venueName: 1 } })
       .toArray(),
   ]);
   const planById = new Map(plans.map((a) => [String(a._id), a]));
-  const recaps = await d
+  const hidden = await hiddenFor(d, me);
+  const recaps = (await d
     .collection("recaps")
     .find({ $or: [{ authorId: myId }, { activityId: { $in: plans.map((a) => a._id) } }] })
     .sort({ createdAt: -1 })
     .limit(100)
-    .toArray();
+    .toArray()).filter((r) => !hidden.has(String(r.authorId)));
 
   const items = [
     ...posts

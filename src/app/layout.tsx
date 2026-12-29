@@ -3,12 +3,14 @@ import { Fraunces, Instrument_Sans } from "next/font/google";
 import "./globals.css";
 import { NavDirection } from "@/components/NavDirection";
 import { ImageFade } from "@/components/ImageFade";
+import { SITE_URL } from "@/lib/site";
+import { Motion } from "@/components/Motion";
 
 const display = Fraunces({
   subsets: ["latin"],
   variable: "--font-fraunces",
   display: "swap",
-  axes: ["opsz", "SOFT"],
+  axes: ["opsz"],
 });
 
 const sans = Instrument_Sans({
@@ -18,10 +20,12 @@ const sans = Instrument_Sans({
 });
 
 export const metadata: Metadata = {
-  title: "Spot",
+  metadataBase: new URL(SITE_URL),
+  title: { default: "Spot", template: "%s · Spot" },
   description: "Two sides of your city. Meet people, or meet someone.",
-  manifest: "/manifest.webmanifest",
   appleWebApp: { capable: true, statusBarStyle: "black-translucent", title: "Spot" },
+  twitter: { card: "summary_large_image" },
+  formatDetection: { telephone: false },
 };
 
 export const viewport: Viewport = {
@@ -29,15 +33,14 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
-  maximumScale: 1,
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="en" className={`${display.variable} ${sans.variable}`} suppressHydrationWarning>
-      <body className="min-h-dvh bg-bg">
+      <body className="min-h-dvh">
         <div className="grain relative z-0 mx-auto flex min-h-dvh w-full max-w-[440px] flex-col overflow-x-clip bg-bg">
-          {children}
+          <Motion>{children}</Motion>
         </div>
         <NavDirection />
         <ImageFade />

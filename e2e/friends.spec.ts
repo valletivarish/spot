@@ -33,8 +33,11 @@ test("the old board link lands on the Home feed", async ({ browser }) => {
 
 test("switch to Dating and back", async ({ browser }) => {
   const p = await as(browser, TARUN, "/meet");
-  await p.getByRole("button", { name: /Dating/ }).first().click();
+  await p.getByRole("tab", { name: "Dating" }).click();
   await p.waitForURL(/\/dating$/, { timeout: 10_000 });
-  await p.locator("nav[data-tabbar]").getByRole("button", { name: /Friends/ }).or(p.getByRole("button", { name: /Friends/ })).first().click();
-  await p.waitForURL(/\/meet$/, { timeout: 10_000 });
+  // taps don't count while the full-screen animation is still covering the button
+  await expect(async () => {
+    await p.getByRole("tab", { name: "Friends" }).click();
+    await p.waitForURL(/\/meet$/, { timeout: 2_000 });
+  }).toPass({ timeout: 10_000 });
 });

@@ -1,49 +1,80 @@
-import { MongoClient, Db } from "mongodb";
+import { MongoClient, Db, type CreateIndexesOptions, type IndexSpecification } from "mongodb";
 
-const uri = process.env.MONGODB_URI || "mongodb://localhost:27017/spot";
-const options = {};
-
-let clientPromise: Promise<MongoClient>;
-
-// Cache the client across hot-reloads in dev to avoid exhausting connections.
+// Cached on globalThis so hot reloads in dev don't open a new pool each time.
 declare global {
   // eslint-disable-next-line no-var
-  var _spotMongoClientPromise: Promise<MongoClient> | undefined;
+  var _spotMongo: Promise<MongoClient> | undefined;
 }
 
-if (process.env.NODE_ENV === "development") {
-  if (!global._spotMongoClientPromise) {
-    global._spotMongoClientPromise = new MongoClient(uri, options).connect();
-  }
-  clientPromise = global._spotMongoClientPromise;
-} else {
-  clientPromise = new MongoClient(uri, options).connect();
+function connect(): Promise<MongoClient> {
+  const uri = process.env.MONGODB_URI || (process.env.NODE_ENV === "production" ? "" : "mongodb://localhost:27017/spot");
+  if (!uri) return Promise.reject(new Error("MONGODB_URI is not set"));
+  // fail in 8 s rather than leave someone staring at a spinner for the default 30
+  return new MongoClient(uri, { serverSelectionTimeoutMS: 8000 }).connect();
+}
+
+/** One shared client. A failed connection isn't kept, so the next request tries again. */
+function client(): Promise<MongoClient> {
+  return (globalThis._spotMongo ??= connect().catch((e) => {
+    globalThis._spotMongo = undefined;
+    throw e;
+  }));
 }
 
 let indexed: Promise<unknown> | null = null;
 
-// Indexes the hot read paths need. createIndex is idempotent, so this runs once per process.
+// Indexes the hot read paths need, and the unique ones the app's double-tap handling relies on. createIndex is
+// idempotent, so this runs once per process. Keep keys and options the same as scripts/seed.ts, or Mongo refuses them.
 function ensureIndexes(d: Db) {
+  // each on its own, so one that can't be built (old duplicates, say) doesn't hide what happened to the rest
+  const index = (c: string, keys: IndexSpecification, opts?: CreateIndexesOptions) =>
+    d.collection(c).createIndex(keys, opts).catch((e) => console.error(`index on ${c} ${JSON.stringify(keys)} failed`, e));
   return Promise.all([
-    d.collection("posts").createIndex({ city: 1, createdAt: -1, _id: -1 }), // city feed, newest first, cursor paging
-    d.collection("posts").createIndex({ authorId: 1, createdAt: -1 }), // rate limit and profile posts
-    d.collection("follows").createIndex({ from: 1 }),
-    d.collection("follows").createIndex({ to: 1 }),
-    d.collection("comments").createIndex({ postId: 1, createdAt: 1 }),
-    d.collection("messages").createIndex({ convoId: 1, createdAt: 1 }),
+    index("users", { phone: 1 }, { unique: true }), // one account per number, even when two first logins race
+    index("users", { username: 1 }, { unique: true }),
+    index("users", { location: "2dsphere" }),
+    index("users", { city: 1 }), // Dating deck and People lists read one city at a time
+    index("users", { privacy: 1 }), // every feed and plan list asks who is private
+    index("venues", { location: "2dsphere" }),
+    index("activities", { location: "2dsphere" }),
+    index("activities", { startAt: 1 }),
+    index("activities", { "rsvps.userId": 1, startAt: 1 }), // plans you're in: Home, clash checks, reminders
+    index("groups", { slug: 1 }, { unique: true }),
+    index("groups", { "members.userId": 1 }), // your groups, whatever the city
+    index("flags", { key: 1 }, { unique: true }),
+    index("config", { namespace: 1, version: -1 }),
+    index("friendships", { members: 1 }),
+    index("planMessages", { planId: 1, createdAt: 1 }),
+    index("posts", { city: 1, createdAt: -1, _id: -1 }), // city feed, newest first, cursor paging
+    index("posts", { authorId: 1, createdAt: -1 }), // rate limit and profile posts
+    index("convos", { members: 1, lastMessageAt: -1 }), // inbox and the unread badge
+    index("notifications", { userId: 1, createdAt: -1 }),
+    index("datingMatches", { pair: 1 }),
+    index("photos", { userId: 1 }),
+    index("ads", { status: 1 }),
+    index("adEvents", { adId: 1, userId: 1, createdAt: -1 }),
+    index("vibes", { city: 1 }),
+    index("groups", { city: 1 }),
+    index("follows", { from: 1 }),
+    index("follows", { to: 1 }),
+    index("comments", { postId: 1, createdAt: 1 }),
+    index("messages", { convoId: 1, createdAt: 1 }),
+    index("vibeMessages", { vibeId: 1, createdAt: 1 }),
+    // one like per person per person (writes upsert on this pair); "who liked me" reads by toId
+    index("datingLikes", { fromId: 1, toId: 1 }, { unique: true }),
+    index("datingLikes", { toId: 1 }),
     // one reminder per person per plan, even when two requests check at once
-    d.collection("notifications").createIndex({ userId: 1, kind: 1, planId: 1 }, { unique: true, partialFilterExpression: { kind: "reminder" } }),
-    // one perk code per person per perk (also made by the seed)
-    d.collection("redemptions").createIndex({ offerId: 1, userId: 1 }, { unique: true }),
-  ]).catch((e) => console.error("ensureIndexes failed", e));
+    index("notifications", { userId: 1, kind: 1, planId: 1 }, { unique: true, partialFilterExpression: { kind: "reminder" } }),
+    // one perk code per person per perk (also made by the seed), and no two people with the same code
+    index("redemptions", { offerId: 1, userId: 1 }, { unique: true }),
+    index("redemptions", { code: 1 }, { unique: true }),
+    index("rateLimits", { expireAt: 1 }, { expireAfterSeconds: 0 }),
+  ]);
 }
 
 /** Returns the `spot` database (name taken from the connection string). */
 export async function getDb(): Promise<Db> {
-  const client = await clientPromise;
-  const d = client.db();
+  const d = (await client()).db();
   indexed ??= ensureIndexes(d);
   return d;
 }
-
-export default clientPromise;

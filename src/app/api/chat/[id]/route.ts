@@ -4,6 +4,8 @@ import { NextResponse } from "next/server";
 import { ObjectId } from "mongodb";
 import { getDb } from "@/lib/db";
 import { getCurrentUser } from "@/lib/session";
+import { allow } from "@/lib/rateLimit";
+import { cleanId } from "@/lib/ids";
 import { datingPhotoOf, photoOf } from "@/lib/photos";
 import { hiddenFor } from "@/lib/dating";
 import { convoKey, publish } from "@/lib/liveBus";
@@ -13,8 +15,8 @@ import { convoFor, typedCounts } from "@/lib/chatAccess";
 export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
   const me = await getCurrentUser();
   if (!me?._id) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
-  const { id } = await params;
-  if (!ObjectId.isValid(id)) return NextResponse.json({ error: "bad id" }, { status: 400 });
+  const id = cleanId((await params).id);
+  if (!id) return NextResponse.json({ error: "bad id" }, { status: 400 });
 
   const d = await getDb();
   const convo = await d.collection("convos").findOne({ _id: new ObjectId(id) });
@@ -25,22 +27,26 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   const otherId = (convo.members as string[]).find((m) => m !== myId)!;
   if ((await hiddenFor(d, me)).has(otherId)) return NextResponse.json({ error: "blocked" }, { status: 403 });
   const other = await d.collection("users").findOne({ _id: new ObjectId(otherId) });
-  const messages = await d.collection("messages").find({ convoId: id }).sort({ createdAt: 1 }).limit(300).toArray();
+  // the newest 300, oldest first: sorting the other way would freeze a long chat at its first 300
+  const messages = (await d.collection("messages").find({ convoId: id }).sort({ createdAt: -1 }).limit(300).toArray()).reverse();
   const { mine, theirs } = await typedCounts(d, id, myId, otherId);
   // a dating chat ends when either person leaves Dating: history stays readable, nothing new goes through
-  const closed = Boolean(convo.closed) || (convo.kind === "dating" && (!me.datingJoinedAt || !other?.datingJoinedAt));
+  // a person who deleted their account leaves the thread behind, closed
+  const closed = Boolean(convo.closed) || !other || (convo.kind === "dating" && (!me.datingJoinedAt || !other?.datingJoinedAt));
 
   return NextResponse.json({
     meId: myId,
     kind: convo.kind,
     closed,
+    deleted: !other || Boolean(convo.deleted),
     gate: await gateFor(d, me, convo),
     call: callState(mine, theirs, closed),
     // the match's own opener, offered as a first line in a new dating chat
     opener: convo.kind === "dating" ? ((other?.openingQuestion as string | undefined) ?? "") : "",
     other: {
       id: otherId,
-      name: other?.name ?? "Someone",
+      name: other ? (other.name ?? "Someone") : "Deleted account",
+      ...(other ? {} : { deleted: true }),
       neighborhood: other?.neighborhood ?? "",
       photo: convo.kind === "dating" ? datingPhotoOf(other) : photoOf(other),
     },
@@ -51,8 +57,8 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
 export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const me = await getCurrentUser();
   if (!me?._id) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
-  const { id } = await params;
-  if (!ObjectId.isValid(id)) return NextResponse.json({ error: "bad id" }, { status: 400 });
+  const id = cleanId((await params).id);
+  if (!id) return NextResponse.json({ error: "bad id" }, { status: 400 });
   const { text } = await req.json().catch(() => ({}));
   if (!text || !String(text).trim()) return NextResponse.json({ error: "empty" }, { status: 400 });
 
@@ -61,6 +67,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   if ("status" in ctx) return NextResponse.json({ error: "not allowed" }, { status: ctx.status });
   const { convo, myId, otherId } = ctx;
   if (convo.closed) return NextResponse.json({ error: "closed" }, { status: 409 });
+  if (!(await allow(d, `msg:${myId}`, 60, 60))) return NextResponse.json({ error: "slow", message: "You're going a bit fast. Try again in a moment." }, { status: 429 });
 
   const now = new Date();
   const gate = await gateFor(d, me, convo);

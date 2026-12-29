@@ -60,7 +60,7 @@ export function PlanPerk() {
         >
           <div className="relative flex items-center gap-3 overflow-hidden rounded-3xl border border-[#f5d98a] bg-[#fffaf0] p-3 pr-10">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={found.perk.photo} alt="" className="size-14 shrink-0 rounded-2xl object-cover" />
+            <img loading="lazy" decoding="async" src={found.perk.photo} alt="" className="size-14 shrink-0 rounded-2xl object-cover" />
             <Link href={`/meet/perks/${found.perk.id}`} className="min-w-0 flex-1">
               <span className="flex items-center gap-1 text-[11.5px] font-semibold text-[#8a5a00]">
                 <Gift size={12} /> Near your {day} plan · Partner perk

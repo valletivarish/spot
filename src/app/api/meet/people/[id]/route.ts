@@ -4,6 +4,7 @@ import { NextResponse } from "next/server";
 import { ObjectId } from "mongodb";
 import { getDb } from "@/lib/db";
 import { getCurrentUser } from "@/lib/session";
+import { cleanId } from "@/lib/ids";
 import { DEFAULT_CATEGORIES } from "@/lib/config";
 import { datingAgeOf } from "@/lib/dating";
 import { friendMap, friendsOf, mutualCount } from "@/lib/friends";
@@ -17,8 +18,8 @@ const LABEL = new Map((DEFAULT_CATEGORIES as { id: string; label: string }[]).ma
 export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
   const me = await getCurrentUser();
   if (!me?._id) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
-  const { id } = await params;
-  if (!ObjectId.isValid(id)) return NextResponse.json({ error: "not found" }, { status: 404 });
+  const id = cleanId((await params).id);
+  if (!id) return NextResponse.json({ error: "not found" }, { status: 404 });
   const d = await getDb();
   const u = await d.collection("users").findOne({ _id: new ObjectId(id) });
   const ties = await tiesOf(d, me);

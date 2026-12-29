@@ -26,25 +26,28 @@ export default function Welcome() {
   const slide = reduce ? 0 : 36;
 
   async function sendCode() {
-    if (phone.replace(/\D/g, "").length < 6) { setError("Enter a valid number"); return; }
+    if (busy) return;
+    // same rule as the server: an Indian mobile, 10 digits starting 6 to 9, with an optional +91 or 0
+    if (!/^(?:\+?91|0)?[6-9]\d{9}$/.test(phone.replace(/[\s().\p{Pd}\p{Cf}]/gu, ""))) { setError("Enter a 10-digit Indian mobile number"); return; }
     setBusy(true); setError("");
     try {
       const r = await fetch("/api/auth/start", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ phone }) });
       const d = await r.json().catch(() => ({}));
       if (r.ok) { setDemoCode(d.demoCode ?? ""); setDir(1); setStep("otp"); }
-      else setError(r.status === 503 ? "Sign-in by SMS isn't open yet" : "Could not send the code");
+      else setError(typeof d.error === "string" && d.error ? d.error : "Could not send the code");
     } catch {
       setError("No connection. Check your internet and try again");
     } finally { setBusy(false); }
   }
 
   async function verify() {
+    if (busy || otp.length < 6) return;
     setBusy(true); setError("");
     try {
       const r = await fetch("/api/auth/verify", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ phone, otp }) });
       const d = await r.json().catch(() => ({}));
       if (!r.ok) {
-        setError("That code is not right");
+        setError(typeof d.error === "string" && d.error ? d.error : "That code is not right");
         haptic("warning");
         if (!reduce) shake.start({ x: [0, -10, 10, -7, 7, -3, 0], transition: { duration: 0.38, ease: "easeInOut" } });
         return;
@@ -116,7 +119,7 @@ export default function Welcome() {
                   className="h-14 w-full rounded-2xl border border-line-strong bg-surface px-4 text-lg text-ink outline-none transition-colors placeholder:text-ink-faint focus:border-rose"
                 />
                 <ErrorLine error={error} />
-                <button onClick={sendCode} disabled={busy} className="press flex h-14 w-full items-center justify-center gap-2 rounded-2xl bg-rose text-lg font-semibold text-white disabled:opacity-50" style={{ boxShadow: "var(--shadow-rose)" }}>
+                <button onClick={sendCode} disabled={busy} className="press flex h-[52px] w-full items-center justify-center gap-2 rounded-2xl bg-rose text-lg font-semibold text-white disabled:opacity-50" style={{ boxShadow: "var(--shadow-rose)" }}>
                   {busy ? <Loader2 className="animate-spin" size={20} /> : <>Continue <ArrowRight size={20} /></>}
                 </button>
               </>
@@ -135,7 +138,7 @@ export default function Welcome() {
                     onKeyDown={(e) => e.key === "Enter" && verify()}
                     onFocus={() => setFocused(true)}
                     onBlur={() => setFocused(false)}
-                    className="absolute inset-0 z-10 w-full cursor-text opacity-0"
+                    className="absolute inset-0 z-10 w-full cursor-text text-[16px] opacity-0"
                     aria-describedby="otp-hint"
                   />
                   <div className="grid grid-cols-6 gap-2" aria-hidden>
@@ -161,7 +164,7 @@ export default function Welcome() {
                 </motion.div>
                 {demoCode && <p id="otp-hint" className="text-[12px] text-ink-faint">Demo code is <span className="tnum font-semibold text-ink-soft">{demoCode}</span></p>}
                 <ErrorLine error={error} />
-                <button onClick={verify} disabled={busy || otp.length < 6} className="press flex h-14 w-full items-center justify-center gap-2 rounded-2xl bg-rose text-lg font-semibold text-white disabled:opacity-50" style={{ boxShadow: "var(--shadow-rose)" }}>
+                <button onClick={verify} disabled={busy || otp.length < 6} className="press flex h-[52px] w-full items-center justify-center gap-2 rounded-2xl bg-rose text-lg font-semibold text-white disabled:opacity-50" style={{ boxShadow: "var(--shadow-rose)" }}>
                   {busy ? <Loader2 className="animate-spin" size={20} /> : "Verify"}
                 </button>
                 <button onClick={() => { setDir(-1); setStep("phone"); setOtp(""); setError(""); }} className="press w-full py-1 text-center text-[13px] font-medium text-ink-soft">Change number</button>

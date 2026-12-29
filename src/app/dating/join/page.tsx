@@ -58,18 +58,24 @@ export default function JoinDating() {
   const [photos, setPhotos] = useState<number>(0);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
+  const [checked, setChecked] = useState(false);
 
   useEffect(() => {
     fetch("/api/me/dating")
-      .then((r) => r.json())
+      .then((r) => {
+        if (!r.ok) throw new Error("status");
+        return r.json();
+      })
       .then((d) => {
+        setChecked(true);
         if (d.status && d.status !== "new") return router.replace("/dating");
         if (d.age) setAge(String(d.age));
         if (["female", "male", "nonbinary"].includes(d.gender)) setGender(d.gender);
         if (d.seeking) setSeeking(d.seeking);
         setPhotos(d.photos ?? 0);
       })
-      .catch(() => {});
+      // without the answer we can't tell a new member from one who already joined, and joining again overwrites their details
+      .catch(() => setErr("Couldn't check your Dating status. Check your connection and reload."));
   }, [router]);
 
   const i = STEPS.indexOf(step);
@@ -82,6 +88,8 @@ export default function JoinDating() {
   const ageN = Number(age);
 
   async function join() {
+    if (busy) return;
+    if (!checked) return setErr("Couldn't check your Dating status. Check your connection and reload.");
     setBusy(true);
     setErr("");
     const r = await fetch("/api/me/dating", {

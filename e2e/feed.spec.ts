@@ -27,7 +27,7 @@ test("like and comment on a post", async ({ browser }) => {
   await like.click();
   await expect(like).toHaveAttribute("aria-pressed", was === "true" ? "false" : "true");
 
-  await post.getByRole("button", { name: "Comments" }).click();
+  await post.getByRole("button", { name: "Comments", exact: true }).click();
   const sheet = p.getByRole("dialog", { name: "Comments" });
   const text = `Where is this ${Date.now()}`;
   await sheet.getByLabel("Add a comment").fill(text);

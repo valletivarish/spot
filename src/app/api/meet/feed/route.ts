@@ -1,11 +1,12 @@
 import { NextResponse } from "next/server";
-import { audienceLabel } from "@/lib/audienceText";
 import { cleanAudience, postsFor, storiesFor, viewerOf } from "@/lib/audience";
 import { cleanFields } from "@/lib/work";
 import { ObjectId, type Document } from "mongodb";
 import { getDb } from "@/lib/db";
 import { getCurrentUser } from "@/lib/session";
-import { FACE_FIELDS, photoOf } from "@/lib/photos";
+import { allow, tooMany } from "@/lib/rateLimit";
+import { readJpeg } from "@/lib/photoStore";
+import { ago, feedItem, feedProject, peopleOf } from "@/lib/feedPost";
 import { isMoment } from "@/lib/moments";
 
 // The Friends feed: everyday posts from people in your city, newest first.
@@ -14,16 +15,6 @@ import { isMoment } from "@/lib/moments";
 // - uploaded photos are served from /api/meet/posts/:id/image, so the feed JSON stays small
 const PAGE = 12;
 const isFrom = (x: unknown): x is "everyone" | "following" | "friends" => x === "everyone" || x === "following" || x === "friends";
-
-function ago(d?: Date | string) {
-  if (!d) return "now";
-  const mins = Math.floor((Date.now() - new Date(d).getTime()) / 60000);
-  if (mins < 1) return "now";
-  if (mins < 60) return `${mins}m`;
-  const h = Math.floor(mins / 60);
-  if (h < 24) return `${h}h`;
-  return `${Math.floor(h / 24)}d`;
-}
 
 const encode = (p: Document) => `${new Date(p.createdAt).getTime()}_${p._id}`;
 function decode(c: string | null) {
@@ -60,16 +51,7 @@ export async function GET(req: Request) {
       { $match: match },
       { $sort: { createdAt: -1, _id: -1 } },
       { $limit: PAGE + 1 },
-      {
-        $project: {
-          authorId: 1, kind: 1, text: 1, moment: 1, photo: 1, venue: 1, neighborhood: 1, createdAt: 1, poll: 1, commentCount: 1, audience: 1,
-          hasImage: { $gt: [{ $strLenCP: { $ifNull: ["$image", ""] } }, 0] },
-          likeCount: { $size: { $ifNull: ["$likes", []] } },
-          likedByMe: { $in: [myId, { $ifNull: ["$likes", []] }] },
-          // two names to say who liked it, people you know first is a later refinement
-          someLikers: { $slice: [{ $ifNull: ["$likes", []] }, -2] },
-        },
-      },
+      { $project: feedProject(myId) },
     ])
     .toArray();
   const more = posts.length > PAGE;
@@ -101,43 +83,9 @@ export async function GET(req: Request) {
         .toArray();
 
   const userIds = [...new Set([...page.flatMap((p) => [String(p.authorId), ...(p.someLikers as string[])]), ...(stories ?? []).map((s) => String(s._id))])];
-  const users = await d
-    .collection("users")
-    .find({ _id: { $in: userIds.filter((x) => ObjectId.isValid(x)).map((x) => new ObjectId(x)) } }, { projection: { ...FACE_FIELDS } })
-    .toArray();
-  const byId = new Map(users.map((u) => [String(u._id), u]));
-  const person = (id: string) => {
-    const u = byId.get(id);
-    return { id, name: (u?.name as string) ?? "Someone", photo: photoOf(u) };
-  };
+  const person = await peopleOf(d, userIds);
 
-  const feed = page.map((p) => {
-    const poll = p.poll as { options: string[]; votes: Record<string, number> } | undefined;
-    return {
-      id: String(p._id),
-      kind: (p.kind as string) ?? "text",
-      text: (p.text as string) ?? "",
-      moment: (p.moment as string) ?? null,
-      image: p.hasImage ? `/api/meet/posts/${p._id}/image` : ((p.photo as string) ?? null),
-      poll: poll
-        ? {
-            options: poll.options,
-            counts: poll.options.map((_, i) => Object.values(poll.votes ?? {}).filter((v) => v === i).length),
-            total: Object.keys(poll.votes ?? {}).length,
-            myVote: (poll.votes ?? {})[myId] ?? null,
-          }
-        : null,
-      venue: (p.venue as string) ?? null,
-      neighborhood: (p.neighborhood as string) ?? "",
-      author: person(String(p.authorId)),
-      likeCount: p.likeCount as number,
-      likedByMe: p.likedByMe as boolean,
-      likers: (p.someLikers as string[]).filter((x) => x !== myId).map((x) => person(x).name.split(" ")[0]),
-      commentCount: (p.commentCount as number) ?? 0,
-      ago: ago(p.createdAt as Date),
-      audience: audienceLabel(p.audience),
-    };
-  });
+  const feed = page.map((p) => feedItem(p, myId, person, v.ties.hidden));
 
   return NextResponse.json({
     me: myId,
@@ -167,11 +115,12 @@ export async function POST(req: Request) {
   const me = await getCurrentUser();
   if (!me?._id) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   const myId = String(me._id);
-  const body = await req.json().catch(() => ({}));
-  const text = String(body.text ?? "").trim();
-  // images arrive already resized on the device (about 1080px JPEG); anything over ~2 MB is refused
-  const image = typeof body.image === "string" && /^data:image\/(jpeg|png|webp);base64,/.test(body.image) ? body.image : "";
-  if (image.length > 2_800_000) return NextResponse.json({ error: "That photo is too large" }, { status: 413 });
+  const body = (await req.json().catch(() => null)) ?? {};
+  const text = typeof body.text === "string" ? body.text.trim() : "";
+  // the app always sends a JPEG it has already resized to about 1080px; readJpeg checks the bytes, not just the label
+  const photo = body.image ? readJpeg(body.image) : null;
+  if (photo && "error" in photo) return NextResponse.json({ error: photo.error }, { status: 400 });
+  const image: string = photo ? body.image : "";
   const pollOptions = Array.isArray(body.poll) ? body.poll.map((o: unknown) => String(o).trim().slice(0, 60)).filter(Boolean).slice(0, 4) : [];
   const venue = typeof body.venue === "string" ? body.venue.trim().slice(0, 80) : "";
   const moment = isMoment(body.moment) ? body.moment : undefined;
@@ -181,6 +130,7 @@ export async function POST(req: Request) {
   // one post every 15 seconds per person, checked on the (authorId, createdAt) index
   if (await d.collection("posts").findOne({ authorId: myId, createdAt: { $gte: new Date(Date.now() - 15_000) } }, { projection: { _id: 1 } }))
     return NextResponse.json({ error: "Wait 15 seconds between posts" }, { status: 429 });
+  if (!(await allow(d, `post:${myId}`, 60, 86400))) return tooMany("You've posted a lot today. Try again tomorrow.");
 
   const doc: Record<string, unknown> = {
     authorId: myId,

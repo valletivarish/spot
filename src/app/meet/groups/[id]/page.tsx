@@ -1,8 +1,10 @@
 "use client";
 
+import { smallCover } from "@/lib/covers";
+import { useProfile } from "../../profile";
 import Link from "next/link";
 import { ContextAd } from "@/components/ContextAd";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { ArrowLeft, Check, CalendarDays, Share2, UsersRound, Flame, Plus, ChevronRight } from "lucide-react";
@@ -11,6 +13,8 @@ import { Avatars, Tick, WhenChip } from "@/components/ui";
 import { WeekDots, cadenceLabel, nextFromRhythm } from "../rhythm";
 import { haptic } from "@/lib/haptics";
 import { Oops, errorOf, useOops } from "../../plans/oops";
+import { RetryCard } from "@/components/RetryCard";
+import { ConfirmSheet } from "@/components/ConfirmSheet";
 
 const EASE = [0.23, 1, 0.32, 1] as const;
 
@@ -41,28 +45,33 @@ const sameDay = (a: Date, b: Date) => a.toDateString() === b.toDateString();
 export default function GroupDetail() {
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
-  const [g, setG] = useState<Detail | null | "missing">(null);
+  const [g, setG] = useState<Detail | null | "missing" | "failed">(null);
+  const [leaving, setLeaving] = useState(false);
   const [busy, setBusy] = useState(false);
   const [tab, setTab] = useState<Tab>("About");
   // Set only when you join here, so your tile slides into the member grid; on reload the API lists you itself.
   const [justJoined, setJustJoined] = useState(false);
-  const [myPhoto, setMyPhoto] = useState("");
   const reduce = useReducedMotion();
   const [msg, oops] = useOops();
 
+  const load = useCallback(
+    () =>
+      fetch(`/api/meet/groups/${id}`)
+        .then(async (r) => {
+          if (r.status === 404) return setG("missing");
+          if (!r.ok) throw new Error();
+          setG(await r.json());
+        })
+        .catch(() => setG((cur) => (cur === null || cur === "failed" ? "failed" : cur))),
+    [id],
+  );
   useEffect(() => {
-    fetch(`/api/meet/groups/${id}`)
-      .then((r) => r.json())
-      .then((d) => setG(d.error ? "missing" : d))
-      .catch(() => setG("missing"));
-    fetch("/api/me/profile")
-      .then((r) => r.json())
-      .then((d) => d?.photo && setMyPhoto(d.photo))
-      .catch(() => {});
-  }, [id]);
+    load();
+  }, [id, load]);
+  const myPhoto = useProfile().profile?.photo ?? "";
 
   async function toggle() {
-    if (!g || g === "missing") return;
+    if (!g || typeof g === "string" || busy) return;
     setBusy(true);
     const next = !g.joined;
     haptic(next ? "success" : "tick");
@@ -78,7 +87,11 @@ export default function GroupDetail() {
       if (!r.ok) {
         setG(g);
         setJustJoined(false);
-        oops(await errorOf(r, fail));
+        oops(await errorOf(r, fail, 200));
+      } else if (!next && (await r.json().catch(() => null))?.closed) {
+        // you were the last member: the group is gone, so go back to the list with a note
+        sessionStorage.setItem("spot:groups-note", "That group closed because you were its last member.");
+        router.replace("/meet/plans?tab=groups");
       }
     } catch {
       setG(g);
@@ -91,7 +104,7 @@ export default function GroupDetail() {
 
   async function share() {
     try {
-      if (navigator.share) await navigator.share({ title: g && g !== "missing" ? g.name : "Spot group", url: location.href });
+      if (navigator.share) await navigator.share({ title: g && typeof g !== "string" ? g.name : "Spot group", url: location.href });
       else await navigator.clipboard.writeText(location.href);
     } catch {}
   }
@@ -107,6 +120,19 @@ export default function GroupDetail() {
           <Skeleton className="h-9 w-3/4" />
           <Skeleton className="h-4 w-1/2" />
           <Skeleton className="mt-4 h-40 w-full rounded-[28px]" />
+        </div>
+      </div>
+    );
+  }
+
+  if (g === "failed") {
+    return (
+      <div className="px-4 pt-3">
+        <button onClick={() => router.back()} aria-label="Back" className="press grid size-10 place-items-center rounded-full bg-surface text-ink-soft" style={{ boxShadow: "var(--shadow-card)" }}>
+          <ArrowLeft size={18} />
+        </button>
+        <div className="mt-10">
+          <RetryCard title="Couldn't load this group" className="mx-0" onRetry={() => { setG(null); load(); }} />
         </div>
       </div>
     );
@@ -143,6 +169,22 @@ export default function GroupDetail() {
   return (
     <div className="pb-6">
       <Oops msg={msg} />
+      <AnimatePresence>
+        {leaving && (
+          <ConfirmSheet
+            title={`Leave ${g.name}?`}
+            body="You'll stop seeing its sessions. If you're the only host, the group passes to another member, or closes if nobody else is in it."
+            confirm="Leave group"
+            keep="Stay"
+            onClose={() => setLeaving(false)}
+            onConfirm={async () => {
+              setLeaving(false);
+              await toggle();
+              return null;
+            }}
+          />
+        )}
+      </AnimatePresence>
       <div className="relative h-[40vh] min-h-[300px] overflow-hidden">
         <motion.img
           src={g.cover}
@@ -183,7 +225,7 @@ export default function GroupDetail() {
         </div>
 
         <button
-          onClick={toggle}
+          onClick={() => (g.joined ? setLeaving(true) : toggle())}
           disabled={busy}
           aria-pressed={g.joined}
           className={`press mt-4 grid h-12 w-full place-items-center overflow-hidden rounded-full text-[15px] font-semibold transition-[background-color,color,box-shadow] duration-200 ${
@@ -221,7 +263,7 @@ export default function GroupDetail() {
                 <div className="my-4 border-t border-white/10" />
               </>
             )}
-            <p className="text-[12.5px] font-semibold text-mint">Next session</p>
+            <p className="text-[12.5px] font-semibold text-[#3ddc91]">Next session</p>
             {nextAt && (
               <div className="mt-2 flex items-center gap-2">
                 <WhenChip start={nextAt} durationMins={matched?.durationMins} />
@@ -307,7 +349,7 @@ export default function GroupDetail() {
                         <div key={m.id} className="rounded-2xl bg-surface p-3 text-center">
                           <div className="relative mx-auto w-fit">
                             {/* eslint-disable-next-line @next/next/no-img-element */}
-                            <img src={m.photo} alt="" className="size-12 rounded-full object-cover" />
+                            <img loading="lazy" decoding="async" src={m.photo} alt="" className="size-12 rounded-full object-cover" />
                             <span className="tnum absolute -right-1 -top-1 grid size-5 place-items-center rounded-full bg-mint text-[10px] font-semibold text-white ring-2 ring-surface">
                               {i + 1}
                             </span>
@@ -335,7 +377,7 @@ export default function GroupDetail() {
                         style={{ boxShadow: "var(--shadow-card)" }}
                       >
                         {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img src={s.cover} alt="" className="size-[72px] shrink-0 rounded-2xl object-cover" />
+                        <img loading="lazy" decoding="async" src={smallCover(s.cover)} alt="" className="size-[72px] shrink-0 rounded-2xl object-cover" />
                         <div className="min-w-0 flex-1">
                           <WhenChip start={s.startAt} durationMins={s.durationMins} />
                           <p className="mt-1.5 truncate font-display text-[17px] font-semibold leading-tight text-ink">{s.title}</p>
@@ -375,7 +417,7 @@ export default function GroupDetail() {
                     >
                       {myPhoto ? (
                         // eslint-disable-next-line @next/next/no-img-element
-                        <img src={myPhoto} alt="You" className="mx-auto size-16 rounded-full object-cover ring-2 ring-mint ring-offset-2 ring-offset-bg" />
+                        <img loading="lazy" decoding="async" src={myPhoto} alt="You" className="mx-auto size-16 rounded-full object-cover ring-2 ring-mint ring-offset-2 ring-offset-bg" />
                       ) : (
                         <span className="mx-auto grid size-16 place-items-center rounded-full bg-mint-soft text-mint-deep ring-2 ring-mint ring-offset-2 ring-offset-bg">
                           <UsersRound size={20} />
@@ -395,7 +437,7 @@ export default function GroupDetail() {
                     className="text-center"
                   >
                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
+                    <img loading="lazy" decoding="async"
                       src={m.photo}
                       alt=""
                       className={`mx-auto size-16 rounded-full object-cover ${m.role === "admin" ? "ring-2 ring-mint ring-offset-2 ring-offset-bg" : ""}`}

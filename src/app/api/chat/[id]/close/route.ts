@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { ObjectId } from "mongodb";
 import { getDb } from "@/lib/db";
 import { getCurrentUser } from "@/lib/session";
+import { cleanId } from "@/lib/ids";
 import { convoKey, publish } from "@/lib/liveBus";
 import { CLOSE_MESSAGE } from "@/lib/dating";
 
@@ -9,8 +10,8 @@ import { CLOSE_MESSAGE } from "@/lib/dating";
 export async function POST(_req: Request, { params }: { params: Promise<{ id: string }> }) {
   const me = await getCurrentUser();
   if (!me?._id) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
-  const { id } = await params;
-  if (!ObjectId.isValid(id)) return NextResponse.json({ error: "bad id" }, { status: 400 });
+  const id = cleanId((await params).id);
+  if (!id) return NextResponse.json({ error: "bad id" }, { status: 400 });
 
   const d = await getDb();
   const myId = String(me._id);

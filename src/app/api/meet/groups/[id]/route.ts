@@ -3,15 +3,14 @@ import { NextResponse } from "next/server";
 import { ObjectId } from "mongodb";
 import { getDb } from "@/lib/db";
 import { getCurrentUser } from "@/lib/session";
+import { asIds } from "@/lib/follows";
+import { womenOnlyBlock } from "@/lib/womenOnly";
+import { cleanId } from "@/lib/ids";
 import { notify } from "@/lib/notify";
-import { DEFAULT_CATEGORIES } from "@/lib/config";
+import { leaveGroup } from "@/lib/groupLeave";
+import { pretty } from "@/lib/categoryLabel";
 import { photoOf } from "@/lib/photos";
 import { coverFor } from "@/lib/covers";
-
-const CAT: Record<string, string> = Object.fromEntries(
-  (DEFAULT_CATEGORIES as { id: string; label: string }[]).map((c) => [c.id, c.label])
-);
-const pretty = (id: string) => CAT[id] ?? id.replace(/-/g, " ").replace(/\b\w/g, (m) => m.toUpperCase());
 
 const DAY_LABEL: Record<string, string> = { sun: "Sun", mon: "Mon", tue: "Tue", wed: "Wed", thu: "Thu", fri: "Fri", sat: "Sat" };
 function fmtTime(t?: string) {
@@ -30,16 +29,18 @@ function whenLabel(dt: Date) {
 export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
   const me = await getCurrentUser();
   if (!me?._id) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
-  const { id } = await params;
-  if (!ObjectId.isValid(id)) return NextResponse.json({ error: "bad id" }, { status: 400 });
+  const id = cleanId((await params).id);
+  if (!id) return NextResponse.json({ error: "bad id" }, { status: 400 });
   const d = await getDb();
   const g = await d.collection("groups").findOne({ _id: new ObjectId(id) });
   if (!g) return NextResponse.json({ error: "not found" }, { status: 404 });
 
   const myId = String(me._id);
   const members = (g.members as { userId: string; role: string; attendance?: number }[]) ?? [];
-  const ids = members.map((m) => String(m.userId));
-  const users = await d.collection("users").find({ _id: { $in: ids.map((x) => new ObjectId(x)) } }).toArray();
+  const v = await viewerOf(d, me);
+  // people you blocked, or who blocked you, aren't listed; the count stays true
+  const listed = members.filter((m) => !v.ties.hidden.has(String(m.userId))).slice(0, 24);
+  const users = await d.collection("users").find({ _id: { $in: asIds(listed.map((m) => String(m.userId))) } }).toArray();
   const byId = new Map(users.map((u) => [String(u._id), u]));
 
   // Recurring cadence + next 4 weeks of real, RSVP-able sessions linked to this group.
@@ -49,7 +50,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   const horizon = new Date(now + 28 * 24 * 3600 * 1000);
   const acts = await d
     .collection("activities")
-    .find({ ...plansFor(await viewerOf(d, me)), groupId: g._id, startAt: { $gte: new Date(now - 2 * 3600 * 1000), $lte: horizon } })
+    .find({ ...plansFor(v), groupId: g._id, startAt: { $gte: new Date(now - 2 * 3600 * 1000), $lte: horizon } })
     .sort({ startAt: 1 })
     .limit(8)
     .toArray();
@@ -72,11 +73,13 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   return NextResponse.json({
     id: String(g._id),
     name: g.name,
-    category: pretty(g.category as string),
-    categoryId: g.category,
+    category: pretty(g.category),
+    categoryId: String(g.category ?? ""),
     neighborhood: g.neighborhood ?? "Nearby",
     description: g.description ?? "",
     womenOnly: Boolean(g.womenOnly),
+    // why a woman-only group is closed to you, when it is
+    ...(g.womenOnly && !members.some((m) => String(m.userId) === myId) && womenOnlyBlock(me) ? { joinReason: womenOnlyBlock(me) } : {}),
     memberCount: members.length,
     cadence,
     sessions,
@@ -84,7 +87,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
     recurringDays: days,
     recurringTime: (g.recurringTime as string) ?? "",
     joined: members.some((m) => String(m.userId) === myId),
-    members: members.slice(0, 24).map((m) => {
+    members: listed.map((m) => {
       const u = byId.get(String(m.userId));
       return {
         id: String(m.userId),
@@ -100,8 +103,8 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
 export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const me = await getCurrentUser();
   if (!me?._id) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
-  const { id } = await params;
-  if (!ObjectId.isValid(id)) return NextResponse.json({ error: "bad id" }, { status: 400 });
+  const id = cleanId((await params).id);
+  if (!id) return NextResponse.json({ error: "bad id" }, { status: 400 });
   const { action } = await req.json().catch(() => ({}));
   const d = await getDb();
   const myId = String(me._id);
@@ -112,19 +115,21 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   const mine = members.find((m) => String(m.userId) === myId);
 
   if (action === "leave") {
-    // the last admin can't walk out and leave a group nobody runs
-    if (mine?.role === "admin" && members.filter((m) => m.role === "admin").length === 1 && members.length > 1)
-      return NextResponse.json({ error: "Make someone else an admin before you leave" }, { status: 409 });
-    await d.collection("groups").updateOne({ _id: g._id }, { $pull: { members: { userId: myId } } } as never);
-    return NextResponse.json({ joined: false });
+    if (!mine) return NextResponse.json({ ok: true, joined: false, closed: false });
+    const { heir, closed } = await leaveGroup(d, g._id, myId, members);
+    if (heir) await notify(heir, "join", `You run ${g.name} now that ${me.name} has left`, `/meet/groups/${id}`, me._id);
+    return NextResponse.json({ ok: true, joined: false, closed });
   }
   // already in: nothing changes (an admin tapping Join again stays admin)
   if (mine) return NextResponse.json({ joined: true });
-  if (g.womenOnly && me.gender !== "female") return NextResponse.json({ error: "This group is for women only" }, { status: 403 });
+  const no = g.womenOnly ? womenOnlyBlock(me) : null;
+  if (no) return NextResponse.json({ error: no }, { status: 403 });
   const r = await d.collection("groups").updateOne(
     { _id: g._id, "members.userId": { $ne: myId } },
-    { $push: { members: { userId: myId, role: "member", joinedAt: new Date(), attendance: 0 } } } as never
+    // whoever joins a group nobody runs, runs it
+    [{ $set: { members: { $ifNull: ["$members", []] } } }, { $set: { members: { $concatArrays: ["$members", [{ userId: myId, role: { $cond: [{ $in: ["admin", "$members.role"] }, "member", "admin"] }, joinedAt: "$$NOW", attendance: 0 }]] } } }]
   );
+  if (!r.matchedCount && !(await d.collection("groups").findOne({ _id: g._id }, { projection: { _id: 1 } }))) return NextResponse.json({ error: "This group has closed" }, { status: 404 });
   if (r.modifiedCount) {
     for (const a of members.filter((m) => m.role === "admin")) await notify(a.userId, "join", `${me.name} joined ${g.name}`, `/meet/groups/${id}`, me._id);
   }

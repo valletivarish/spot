@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { ObjectId } from "mongodb";
 import { getDb } from "@/lib/db";
 import { getCurrentUser } from "@/lib/session";
-import { datingStatus, joinProblem } from "@/lib/datingAccess";
+import { datingStatus, genderChange, joinProblem } from "@/lib/datingAccess";
 import { cleanDetails } from "@/lib/datingProfile";
 import { cleanPrompts, datingAgeOf } from "@/lib/dating";
 import { datingPhotosOf } from "@/lib/photos";
@@ -22,7 +22,7 @@ export async function GET() {
 export async function POST(req: Request) {
   const me = await getCurrentUser();
   if (!me?._id) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
-  const b = (await req.json().catch(() => ({}))) as { join?: Record<string, unknown>; off?: unknown; leave?: unknown };
+  const b = ((await req.json().catch(() => null)) ?? {}) as { join?: Record<string, unknown>; off?: unknown; leave?: unknown };
   const d = await getDb();
   const _id = new ObjectId(String(me._id));
 
@@ -38,6 +38,7 @@ export async function POST(req: Request) {
       {
         $set: {
           gender: j.gender,
+          ...genderChange(me, j.gender),
           seeking: j.seeking,
           datingDetails: cleanDetails(j.details),
           ...(prompts.length ? { datingPrompts: prompts } : {}),

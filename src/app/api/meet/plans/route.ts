@@ -1,19 +1,20 @@
-import { cleanAudience, plansFor, viewerOf } from "@/lib/audience";
+import { NOT_CANCELLED, cleanAudience, plansFor, viewerOf } from "@/lib/audience";
 import { NextResponse } from "next/server";
 import { ObjectId } from "mongodb";
 import { getDb } from "@/lib/db";
 import { getCurrentUser } from "@/lib/session";
-import { DEFAULT_CATEGORIES } from "@/lib/config";
+import { cleanId } from "@/lib/ids";
+import { allow, tooMany } from "@/lib/rateLimit";
+import { womenOnlyBlock } from "@/lib/womenOnly";
+import { pickedSpot, pinSpot, roughSpot } from "@/lib/planSpot";
+import { CATEGORY_IDS, pretty } from "@/lib/categoryLabel";
 import { coverFor } from "@/lib/covers";
 import { FACE_FIELDS, photoOf } from "@/lib/photos";
 import { clashLabel, findClash } from "@/lib/clash";
-import { friendsGoingLine, friendsOf } from "@/lib/friends";
-import { RADII, distanceKm, latLngOf, toPoint, type Radius } from "@/lib/geo";
+import { friendsGoingLine } from "@/lib/friends";
+import { RADII, distanceKm, latLngOf, type Radius } from "@/lib/geo";
 
-const CAT: Record<string, string> = Object.fromEntries(
-  (DEFAULT_CATEGORIES as { id: string; label: string }[]).map((c) => [c.id, c.label])
-);
-const pretty = (id: string) => CAT[id] ?? id.replace(/-/g, " ").replace(/\b\w/g, (m) => m.toUpperCase());
+const SKILLS = new Set(["all-levels", "beginner", "casual", "intermediate", "advanced", "competitive"]);
 
 function whenLabel(d: Date) {
   const day = new Intl.DateTimeFormat("en-IN", { weekday: "short", timeZone: "Asia/Kolkata" }).format(d);
@@ -41,7 +42,7 @@ export async function GET(req: Request) {
   const v = await viewerOf(d, me);
   const [cityActs, myActs, weekCount] = await Promise.all([
     d.collection("activities").find({ $and: [inCity, plansFor(v), { tableId: { $exists: false } }] }).sort({ startAt: 1 }).limit(40).toArray(),
-    d.collection("activities").find({ ...live, rsvps: { $elemMatch: { userId: meId, status: "in" } } }).toArray(),
+    d.collection("activities").find({ ...live, ...NOT_CANCELLED, rsvps: { $elemMatch: { userId: meId, status: "in" } } }).toArray(),
     d.collection("activities").countDocuments({ $and: [inCity, plansFor(v)], tableId: { $exists: false }, startAt: { $gte: new Date(now), $lt: new Date(now + 7 * 864e5) } }),
   ]);
   const seen = new Set(cityActs.map((a) => String(a._id)));
@@ -53,12 +54,17 @@ export async function GET(req: Request) {
   // Faces of who's going: one users query for every attendee shown.
   type Rsvp = { userId: unknown; status: string };
   const ins = (a: Record<string, unknown>) => ((a.rsvps as Rsvp[]) ?? []).filter((r) => r.status === "in");
+  // who may be shown: nobody blocked either way, though a host still sees guests who blocked them
+  const iBlocked = new Set((me.blockedIds ?? []).map(String));
+  const shown = (a: Record<string, unknown>) => {
+    const hide = String(a.organizerId) === meId ? iBlocked : v.ties.hidden;
+    return ins(a).map((r) => String(r.userId)).filter((u) => !hide.has(u));
+  };
   // your friends go first in the faces row, and get named ("Meera + 2 friends going")
-  const myFriends = (await friendsOf(d, [meId])).get(meId) ?? new Set<string>();
-  const friendsIn = (a: Record<string, unknown>) => ins(a).map((r) => String(r.userId)).filter((u) => myFriends.has(u) && u !== meId);
+  const friendsIn = (a: Record<string, unknown>) => shown(a).filter((u) => v.ties.friends.has(u) && u !== meId);
   const faceOrder = (a: Record<string, unknown>) => {
     const f = friendsIn(a);
-    return [...f, ...ins(a).map((r) => String(r.userId)).filter((u) => !f.includes(u))].slice(0, 5);
+    return [...f, ...shown(a).filter((u) => !f.includes(u))].slice(0, 5);
   };
   const faceIds = [...new Set(upcoming.flatMap(({ a }) => [...faceOrder(a), ...friendsIn(a)]))].filter((id) => ObjectId.isValid(id));
   const users = await d
@@ -71,18 +77,18 @@ export async function GET(req: Request) {
   const plans = upcoming.map(({ a, start }) => {
       const going = ins(a).length;
       const capacity = (a.capacity as number) ?? 0;
-      const coords = (a.location as { coordinates?: number[] } | undefined)?.coordinates;
+      const at = pinSpot(a);
       return {
         id: String(a._id),
         title: a.title as string,
-        category: pretty(a.category as string),
+        category: pretty(a.category),
         neighborhood: (a.neighborhood as string) ?? "Nearby",
         city: (a.city as string) ?? "",
         venue: (a.venueName as string) ?? "",
         when: whenLabel(start),
         startAt: start.toISOString(),
         durationMins: (a.durationMins as number) ?? 90,
-        categoryId: a.category as string,
+        categoryId: String(a.category ?? ""),
         cover: coverFor(a.category as string, (a.coverSeed as string) ?? String(a._id)),
         faces: faceOrder(a).map((u) => face.get(u)).filter(Boolean),
         friendsGoing: friendsGoingLine(friendsIn(a).map((u) => firstName.get(u)).filter((n): n is string => !!n)),
@@ -94,10 +100,10 @@ export async function GET(req: Request) {
         womenOnly: Boolean(a.womenOnly),
         // one-off plans are saved as "once" by the app and "none" by older data
         recurring: typeof a.recurrence === "string" && !["once", "none"].includes(a.recurrence),
-        lat: coords ? coords[1] : null,
-        lng: coords ? coords[0] : null,
+        lat: at?.lat ?? null,
+        lng: at?.lng ?? null,
         // how far from you, and whether it's inside the radius (your own far-off plans still come back for Going)
-        km: here && coords ? distanceKm(here, { lat: coords[1], lng: coords[0] }) : null,
+        km: distanceKm(here, at),
         near: near.has(String(a._id)),
       };
     });
@@ -112,10 +118,14 @@ export async function GET(req: Request) {
 export async function POST(req: Request) {
   const me = await getCurrentUser();
   if (!me?._id) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
-  const b = await req.json().catch(() => ({}));
-  if (!b.title || !String(b.title).trim() || !b.startAt) {
-    return NextResponse.json({ error: "Add a name and a time" }, { status: 400 });
-  }
+  const b = ((await req.json().catch(() => null)) ?? {}) as Record<string, unknown>;
+  const text = (x: unknown, max: number) => (typeof x === "string" ? x.trim().slice(0, max) : "");
+  const title = text(b.title, 120);
+  if (!title || typeof b.startAt !== "string" || !b.startAt) return NextResponse.json({ error: "Add a name and a time" }, { status: 400 });
+  const category = b.category ?? "cafe";
+  if (typeof category !== "string" || !CATEGORY_IDS.includes(category)) return NextResponse.json({ error: "Pick what the plan is from the list" }, { status: 400 });
+  const skillLevel = b.skillLevel ?? "all-levels";
+  if (typeof skillLevel !== "string" || !SKILLS.has(skillLevel)) return NextResponse.json({ error: "Pick a level from the list" }, { status: 400 });
   const startAt = new Date(b.startAt);
   if (Number.isNaN(+startAt)) return NextResponse.json({ error: "That time doesn't look right" }, { status: 400 });
   if (+startAt < Date.now() - 60_000) return NextResponse.json({ error: "Pick a time that hasn't passed yet" }, { status: 400 });
@@ -129,34 +139,34 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: `You're already going to ${clashLabel(clash)} then. Pick another time or leave that plan.`, code: "clash", clash }, { status: 409 });
   }
   // Posting a session for a group you are in links the plan to it.
-  const group =
-    typeof b.groupId === "string" && ObjectId.isValid(b.groupId)
-      ? await d.collection("groups").findOne({ _id: new ObjectId(b.groupId), "members.userId": String(me._id) }, { projection: { _id: 1 } })
-      : null;
+  const groupId = cleanId(b.groupId);
+  const group = groupId ? await d.collection("groups").findOne({ _id: new ObjectId(groupId), "members.userId": String(me._id) }, { projection: { _id: 1, womenOnly: 1 } }) : null;
+  // a women-only group's sessions are women-only, whatever the form said
+  const womenOnly = b.womenOnly === true || Boolean(group?.womenOnly);
+  const no = womenOnly ? womenOnlyBlock(me) : null;
+  if (no) return NextResponse.json({ error: me.gender === "female" ? no : "Only women can host a women-only plan" }, { status: 403 });
   const myId = String(me._id);
-  const lat = Number(b.lat);
-  const lng = Number(b.lng);
-  const location =
-    Number.isFinite(lat) && Number.isFinite(lng) ? toPoint({ lat, lng }) : (() => {
-      const mine = latLngOf(me.location);
-      return mine ? toPoint(mine) : null;
-    })();
+  if (!(await allow(d, `plan:${myId}`, 20, 86400))) return tooMany("You've started a lot of plans today. Try again tomorrow.");
+  const venueName = text(b.venueName, 120);
+  // the picked venue's area when there is one, else yours
+  const neighborhood = text(b.neighborhood, 60) || me.neighborhood || "";
+  const venue = pickedSpot(venueName, b.lat, b.lng);
   const doc = {
-    title: String(b.title).trim().slice(0, 120),
-    description: String(b.description ?? "").slice(0, 600),
-    category: b.category ?? "cafe",
-    coverSeed: String(b.category ?? "cafe"), // matches the live preview on /meet/create
+    title,
+    description: text(b.description, 600),
+    category,
+    coverSeed: category, // matches the live preview on /meet/create
     organizerId: myId,
-    venueName: String(b.venueName ?? "").slice(0, 120),
-    // the picked venue's area when there is one, else where you are
-    neighborhood: String(b.neighborhood ?? "").trim().slice(0, 60) || me.neighborhood || "",
+    venueName,
+    neighborhood,
     city: me.city ?? "",
-    location,
+    location: venue ?? roughSpot(neighborhood, me.city, me.location),
+    ...(venue ? {} : { approx: true }), // the point is only the area, so check-in can't measure from it
     startAt,
     durationMins,
-    capacity: Math.min(50, Math.max(2, Number(b.capacity) || 8)),
-    skillLevel: b.skillLevel ?? "all-levels",
-    womenOnly: Boolean(b.womenOnly),
+    capacity: Math.min(50, Math.max(2, Math.round(Number(b.capacity)) || 8)),
+    skillLevel,
+    womenOnly,
     access: "public",
     audience: cleanAudience(b.audience, me.privacy === "private" && !group),
     recurrence: "once",

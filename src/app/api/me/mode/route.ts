@@ -6,7 +6,7 @@ import { getCurrentUser } from "@/lib/session";
 export async function POST(req: Request) {
   const user = await getCurrentUser();
   if (!user?._id) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
-  const body = await req.json().catch(() => ({}));
+  const body = (await req.json().catch(() => null)) ?? {};
   const mode = body?.mode;
   if (mode !== "meet" && mode !== "dating") {
     return NextResponse.json({ error: "bad mode" }, { status: 400 });

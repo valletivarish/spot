@@ -1,6 +1,7 @@
 import { ageOf } from "./dob";
 import type { Db } from "mongodb";
 import type { DatingPrompt } from "./types";
+import { isDemoSeed } from "./photos";
 import { hashString } from "./utils";
 
 // Prompt library, grouped like Hinge's so everyone finds something that fits them.
@@ -44,7 +45,8 @@ export async function hiddenFor(d: Db, me: { _id?: unknown; blockedIds?: unknown
 
 // Seeded demo accounts have phones like 9000000001 / 9101000017 and no age on file.
 const SEED_PHONE = /^9\d0[01]000\d{3}$/;
-export const isSeedUser = (u: { phone?: unknown; age?: unknown }) => u.age == null && SEED_PHONE.test(String(u.phone ?? ""));
+// the number range alone proves nothing (a real person can have one), so the avatar seed has to be a demo name too
+export const isSeedUser = (u: { phone?: unknown; age?: unknown; avatarSeed?: unknown }) => u.age == null && SEED_PHONE.test(String(u.phone ?? "")) && isDemoSeed(u.avatarSeed);
 
 /** A real age, or a stable made-up one for seed data only. null means: keep them out of Dating. */
 export function datingAgeOf(u: { _id?: unknown; dob?: unknown; age?: unknown; phone?: unknown; avatarSeed?: unknown }): number | null {
@@ -69,8 +71,8 @@ export function cleanPrompts(input: unknown): DatingPrompt[] {
   const seen = new Set<string>();
   const out: DatingPrompt[] = [];
   for (const p of input) {
-    const q = String(p?.q ?? "").trim().replace(/\s+/g, " ").slice(0, 80);
-    const a = String(p?.a ?? "").trim().slice(0, 120);
+    const q = (typeof p?.q === "string" ? p.q : "").trim().replace(/\s+/g, " ").slice(0, 80);
+    const a = (typeof p?.a === "string" ? p.a : "").trim().slice(0, 120);
     if (!a || q.length < 3 || seen.has(q)) continue; // library or their own question
     seen.add(q);
     out.push({ q, a });

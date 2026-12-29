@@ -70,7 +70,7 @@ export default function NewGroupPage() {
   const label = "mb-2 mt-6 block px-1 text-[13px] font-semibold text-ink-faint";
 
   return (
-    <main className="px-4 pb-8 pt-3">
+    <div className="px-4 pb-8 pt-3">
       <button onClick={() => router.back()} aria-label="Back" className="press mb-3 grid size-10 place-items-center rounded-full bg-surface text-ink-soft" style={{ boxShadow: "var(--shadow-card)" }}>
         <ArrowLeft size={18} />
       </button>
@@ -79,12 +79,12 @@ export default function NewGroupPage() {
 
       {category && (
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={coverFor(category, name || category)} alt="" className="rise mt-5 h-32 w-full rounded-[24px] object-cover" />
+        <img loading="lazy" decoding="async" src={coverFor(category, name || category)} alt="" className="rise mt-5 h-32 w-full rounded-[24px] object-cover" />
       )}
 
       <label className={label} htmlFor="gname">Name</label>
       <input id="gname" value={name} maxLength={GROUP_NAME.max} onChange={(e) => setName(e.target.value)} placeholder="Kondapur Sunday Box Cricket"
-        className="h-12 w-full rounded-2xl border border-line-strong bg-surface px-4 text-[15px] text-ink outline-none focus:border-mint" />
+        className="h-12 w-full rounded-2xl border border-line-strong bg-surface px-4 text-[16px] text-ink outline-none focus:border-mint" />
 
       <p className={label}>What you&apos;ll do</p>
       <div className="flex flex-wrap gap-2">
@@ -101,7 +101,7 @@ export default function NewGroupPage() {
           ))}
         </div>
       ) : (
-        <input value={area} onChange={(e) => setArea(e.target.value)} placeholder="Your area" className="h-12 w-full rounded-2xl border border-line-strong bg-surface px-4 text-[15px] text-ink outline-none focus:border-mint" />
+        <input value={area} onChange={(e) => setArea(e.target.value)} placeholder="Your area" className="h-12 w-full rounded-2xl border border-line-strong bg-surface px-4 text-[16px] text-ink outline-none focus:border-mint" />
       )}
 
       <p className={label}>When it meets <span className="font-normal">(optional)</span></p>
@@ -128,7 +128,7 @@ export default function NewGroupPage() {
       <label className={label} htmlFor="gabout">About <span className="font-normal">(optional)</span></label>
       <textarea id="gabout" value={about} maxLength={GROUP_ABOUT_MAX} onChange={(e) => setAbout(e.target.value)} rows={3}
         placeholder="Who it's for, what to bring, how it usually goes"
-        className="w-full resize-none rounded-2xl border border-line-strong bg-surface px-4 py-3 text-[15px] text-ink outline-none focus:border-mint" />
+        className="w-full resize-none rounded-2xl border border-line-strong bg-surface px-4 py-3 text-[16px] text-ink outline-none focus:border-mint" />
 
       {me?.gender === "female" && (
         <button type="button" onClick={() => setWomenOnly((v) => !v)} aria-pressed={womenOnly}
@@ -148,6 +148,6 @@ export default function NewGroupPage() {
           {busy ? <Loader2 size={18} className="animate-spin" /> : <Users size={18} />} {problem && (name || category) ? problem : "Create group"}
         </button>
       </div>
-    </main>
+    </div>
   );
 }

@@ -1,3 +1,4 @@
+import { randomInt } from "node:crypto";
 import { ObjectId, type Db } from "mongodb";
 import { businessPhotoFor } from "./covers";
 import { distanceKm, latLngOf, type LatLng } from "./geo";
@@ -73,8 +74,8 @@ export function perkNear(perks: Perk[], place: LatLng | null, maxKm = 1.5): (Per
   return best;
 }
 
-/** Short, unambiguous code to show at the counter (no 0/O or 1/I). */
-export function perkCode(rand: () => number = Math.random): string {
+/** Short, unambiguous code to show at the counter (no 0/O or 1/I), and not guessable from other codes. */
+export function perkCode(): string {
   const A = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-  return Array.from({ length: 6 }, () => A[Math.floor(rand() * A.length)]).join("");
+  return Array.from({ length: 6 }, () => A[randomInt(A.length)]).join("");
 }

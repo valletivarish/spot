@@ -102,12 +102,12 @@ export function WhenChip({ start, durationMins = 90, className = "" }: { start: 
 export function SectionHeader({ title, href, action = "See all", icon }: { title: string; href?: string; action?: string; icon?: React.ReactNode }) {
   return (
     <div className="mb-3 flex items-end justify-between gap-3 px-4">
-      <h2 className="flex items-center gap-2 font-display text-[22px] font-semibold leading-none text-ink">
+      <h2 className="flex min-w-0 items-center gap-2 font-display text-[22px] font-semibold leading-none text-ink">
         {icon}
         {title}
       </h2>
       {href && (
-        <Link href={href} className="press -mr-1 flex items-center gap-0.5 rounded-full px-2 py-1 text-[13px] font-semibold text-mint-deep">
+        <Link href={href} className="press -mr-1 flex min-h-8 shrink-0 items-center gap-0.5 whitespace-nowrap rounded-full px-2 text-[13px] font-semibold text-mint-deep">
           {action}
           <ChevronRight size={15} />
         </Link>

@@ -2,10 +2,12 @@ import { NextResponse } from "next/server";
 import { ObjectId } from "mongodb";
 import { getDb } from "@/lib/db";
 import { getCurrentUser } from "@/lib/session";
+import { cleanId } from "@/lib/ids";
+import { allow, tooMany } from "@/lib/rateLimit";
 import { notify } from "@/lib/notify";
 import { hiddenFor } from "@/lib/dating";
 import { FACE_FIELDS, photoOf } from "@/lib/photos";
-import { friendsOf, mutualCount, pairOf, statusFor, type Friendship } from "@/lib/friends";
+import { friendsOf, friendshipIdFor, mutualCount, pairOf, statusFor, type Friendship } from "@/lib/friends";
 
 type Action = "request" | "accept" | "decline" | "cancel" | "remove";
 const ACTIONS: Action[] = ["request", "accept", "decline", "cancel", "remove"];
@@ -61,9 +63,10 @@ export async function GET() {
 export async function POST(req: Request) {
   const me = await getCurrentUser();
   if (!me?._id) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
-  const { targetId, action } = await req.json().catch(() => ({}));
+  const { targetId: raw, action } = (await req.json().catch(() => null)) ?? {};
+  const targetId = cleanId(raw);
   const myId = String(me._id);
-  if (typeof targetId !== "string" || !ObjectId.isValid(targetId) || targetId === myId || !ACTIONS.includes(action)) {
+  if (!targetId || targetId === myId || !ACTIONS.includes(action)) {
     return NextResponse.json({ error: "Couldn't find that person" }, { status: 400 });
   }
   const d = await getDb();
@@ -72,8 +75,9 @@ export async function POST(req: Request) {
   const existing = await col.findOne({ members });
   const now = new Date();
 
+  if ((action === "request" || action === "accept") && (await hiddenFor(d, me)).has(targetId)) return NextResponse.json({ error: "You can't add this person" }, { status: 403 });
   if (action === "request") {
-    if ((await hiddenFor(d, me)).has(targetId)) return NextResponse.json({ error: "You can't add this person" }, { status: 403 });
+    if (!(await allow(d, `friend:${myId}`, 100, 86400))) return tooMany("You've sent a lot of friend requests today. Try again tomorrow.");
     const them = await d.collection("users").findOne({ _id: new ObjectId(targetId) }, { projection: { _id: 1 } });
     if (!them) return NextResponse.json({ error: "Couldn't find that person" }, { status: 404 });
     // They already asked you: adding them back is a yes.
@@ -83,8 +87,9 @@ export async function POST(req: Request) {
       return NextResponse.json({ status: "friends" });
     }
     if (!existing) {
-      await col.insertOne({ members, requesterId: myId, status: "pending", createdAt: now });
-      await notify(targetId, "friend", `${me.name} sent you a friend request`, "/meet/you/friends", me._id);
+      // upsert on the pair with a fixed id: of two requests at once, one makes the row and tells them
+      const made = await d.collection("friendships").updateOne({ members }, { $setOnInsert: { _id: friendshipIdFor(members) as never, members, requesterId: myId, status: "pending", createdAt: now } }, { upsert: true }).catch((e) => (e?.code === 11000 ? null : Promise.reject(e)));
+      if (made?.upsertedCount) await notify(targetId, "friend", `${me.name} sent you a friend request`, "/meet/you/friends", me._id);
     }
     return NextResponse.json({ status: statusFor(existing ?? { status: "pending", requesterId: myId }, myId) });
   }

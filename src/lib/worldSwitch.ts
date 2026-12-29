@@ -22,7 +22,7 @@ export async function switchWorld(mode: keyof typeof WORLD, from: HTMLElement | 
   await growTo(WORLD[mode].href, from, nav, WORLD[mode], saved, card);
 }
 
-/** card: `from` is a card with a photo; it opens to full screen instead of growing as a circle. */
+/** card: `from` is one half of the chooser; it opens from the street line instead of growing as a circle. */
 let busy = false; // one switch at a time: a double tap must not stack a second veil
 
 export async function growTo(href: string, from: HTMLElement | null, nav: Nav, v: Veil, before?: Promise<unknown>, card = false) {
@@ -68,14 +68,6 @@ async function grow(href: string, from: HTMLElement | null, nav: Nav, v: Veil, b
     glow.style.cssText = `position:absolute;inset:0;background:radial-gradient(60% 45% at 50% 40%, ${v.glow}, transparent 70%);opacity:0`;
     veil.append(bloom, glow);
   }
-  const photo = card ? from?.querySelector("img")?.src : undefined;
-  if (photo) {
-    // the card's own photo fills the screen, then the world's colour washes over it
-    const img = document.createElement("div");
-    img.style.cssText = `position:absolute;inset:0;background:url("${photo}") center/cover`;
-    veil.append(img);
-    img.animate([{ opacity: 1, transform: "scale(1)" }, { opacity: 0, transform: "scale(1.08)" }], { duration: 700, delay: 380, easing: "ease-in-out", fill: "forwards" });
-  }
   // everything that names the place lives on one stage, so it can zoom through as one
   const stage = document.createElement("div");
   stage.style.cssText = "position:absolute;inset:0;z-index:2;display:grid;place-items:center;will-change:transform";
@@ -104,12 +96,15 @@ async function grow(href: string, from: HTMLElement | null, nav: Nav, v: Veil, b
   document.body.append(dim, veil);
 
   dim.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 420, easing: "ease-out", fill: "forwards" });
-  const shape =
-    card && r
-      ? [`inset(${r.top}px ${innerWidth - r.right}px ${innerHeight - r.bottom}px ${r.left}px round 30px)`, "inset(0px 0px 0px 0px round 0px)"]
-      : [`circle(0px at ${cx}px ${cy}px)`, `circle(${radius}px at ${cx}px ${cy}px)`];
+  // the half you chose (app/page.tsx), from the street line out to its own edge of the screen
+  const night = from?.dataset.side === "night";
+  const top = r && night ? r.top : 0;
+  const bottom = r && !night ? r.bottom : innerHeight;
+  const corners = [[r?.left ?? 0, top], [r?.right ?? innerWidth, top], [r?.right ?? innerWidth, bottom], [r?.left ?? 0, bottom]];
+  const from4 = `polygon(${corners.map(([x, y]) => `${x}px ${y}px`).join(",")})`;
+  const full4 = `polygon(0px 0px,${innerWidth}px 0px,${innerWidth}px ${innerHeight}px,0px ${innerHeight}px)`;
   const grow = card
-    ? veil.animate([{ clipPath: shape[0] }, { clipPath: shape[1] }], { duration: 520, easing: "cubic-bezier(0.32, 0.72, 0, 1)", fill: "forwards" })
+    ? veil.animate([{ clipPath: from4 }, { clipPath: full4 }], { duration: 520, easing: "cubic-bezier(0.32, 0.72, 0, 1)", fill: "forwards" })
     : bloom.animate([{ transform: "scale(0.02)" }, { transform: "scale(1)" }], { duration: GROW, easing: "cubic-bezier(0.32, 0.72, 0, 1)", fill: "forwards" });
   if (!card) glow.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 300, delay: GROW - 120, easing: "ease-out", fill: "forwards" });
   label.animate(
@@ -150,7 +145,7 @@ const HEART =
 
 // fetch the faces early, so they are decoded before anyone taps
 if (typeof window !== "undefined") {
-  const load = () => [...CROWD, ...PAIR].forEach((id) => { new Image().src = `/img/people/${id}.jpg`; });
+  const load = () => [...CROWD, ...PAIR].forEach((id) => { new Image().src = `/img/people/${id}-s.webp`; });
   if ("requestIdleCallback" in window) requestIdleCallback(load);
   else setTimeout(load, 1500);
 }
@@ -193,7 +188,7 @@ function people(stage: HTMLElement, kind: "pair" | "crowd"): HTMLElement[] {
     stage.append(outer);
     return { outer, inner };
   };
-  const face = (id: string) => make(`background:url(/img/people/${id}.jpg) center 30%/cover`, S, 2);
+  const face = (id: string) => make(`background:url(/img/people/${id}-s.webp) center 30%/cover`, S, 2);
   const angle = (k: number) => -Math.PI / 2 + (k / 8) * Math.PI * 2;
   // a swirl: angle and radius change together, sampled so the effect's easing shapes the whole path
   const swirl = (a0: number, a1: number, r0: number, r1: number, s0: number, s1: number) =>

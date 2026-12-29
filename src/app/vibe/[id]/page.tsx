@@ -7,6 +7,7 @@ import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { ArrowLeft, Send, Radio } from "lucide-react";
 import { Skeleton } from "@/components/Skeleton";
 import { Avatars, LiveDot, Tick } from "@/components/ui";
+import { RetryCard } from "@/components/RetryCard";
 import { haptic } from "@/lib/haptics";
 
 type Msg = { id: string; fromId: string; name: string; photo: string; text: string };
@@ -21,6 +22,7 @@ export default function VibeRoom() {
   const reduce = useReducedMotion();
   const [room, setRoom] = useState<Room | null>(null);
   const [missing, setMissing] = useState(false);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [sendErr, setSendErr] = useState("");
   const [text, setText] = useState("");
   const [myPhoto, setMyPhoto] = useState("");
@@ -37,15 +39,17 @@ export default function VibeRoom() {
     return fetch(`/api/meet/vibes/${id}`)
       .then((r) => {
         if (r.status === 404 || r.status === 400) setMissing(true);
+        else if (!r.ok) throw new Error();
         return r.json();
       })
       .then((d: Room & { error?: string }) => {
+        setLoadFailed(false);
         if (d.error) return;
         const seen = new Set(d.messages.map((m) => m.id));
         pending.current = pending.current.filter((m) => !seen.has(m.id));
         setRoom({ ...d, messages: [...d.messages, ...pending.current] });
       })
-      .catch(() => {});
+      .catch(() => setLoadFailed(true));
   }, [id]);
 
   // Poll while the tab is visible; catch up immediately when it comes back.
@@ -100,8 +104,8 @@ export default function VibeRoom() {
       // take it back out and give the text back, so nothing looks sent that wasn't
       pending.current = pending.current.filter((m) => m !== msg);
       setRoom((cur) => cur && { ...cur, messages: cur.messages.filter((m) => m !== msg) });
-      setText(body);
-      setSendErr(r ? "Couldn't send that. Try again" : "No connection. Try again");
+      setText((cur) => cur || body);
+      setSendErr(typeof d?.error === "string" && d.error.length < 120 ? d.error : r ? "Couldn't send that. Try again" : "No connection. Try again");
       haptic("warning");
       return;
     }
@@ -113,19 +117,27 @@ export default function VibeRoom() {
 
   if (!room && missing) {
     return (
-      <div className="theme-day flex h-dvh flex-col items-center justify-center bg-bg px-6 text-center">
-        <p className="font-display text-xl font-semibold text-ink">This room has closed</p>
-        <p className="mt-1 max-w-[28ch] text-[14px] text-ink-soft">Rooms end when everyone leaves. There are others live right now.</p>
+      <main className="theme-day flex h-dvh flex-col items-center justify-center bg-bg px-6 text-center">
+        <h1 className="font-display text-xl font-semibold text-ink">This room has closed</h1>
+        <p className="mt-1 max-w-[28ch] text-[14px] text-ink-soft">A room closes once nobody has been active in it for a while. Others may be open right now.</p>
         <Link href="/meet/nearby?tab=rooms" className="press mt-5 rounded-full bg-mint px-5 py-2.5 text-[14px] font-semibold text-white">
           See live rooms
         </Link>
-      </div>
+      </main>
+    );
+  }
+
+  if (!room && loadFailed) {
+    return (
+      <main className="theme-day flex h-dvh flex-col items-center justify-center bg-bg px-6">
+        <RetryCard title="Couldn't load this room" className="w-full max-w-[360px]" onRetry={() => { setLoadFailed(false); load(); }} />
+      </main>
     );
   }
 
   if (!room) {
     return (
-      <div role="status" aria-label="Loading" className="theme-day flex h-dvh flex-col bg-bg">
+      <main role="status" aria-label="Loading" className="theme-day flex h-dvh flex-col bg-bg">
         <div className="bg-mint px-4 pb-12 pt-[max(0.75rem,env(safe-area-inset-top))]">
           <Skeleton className="size-10 rounded-full bg-white/20" />
           <Skeleton className="mt-5 h-8 w-3/5 bg-white/20" />
@@ -136,7 +148,7 @@ export default function VibeRoom() {
           <Skeleton className="ml-auto h-10 w-1/2 rounded-2xl" />
           <Skeleton className="h-14 w-2/3 rounded-2xl" />
         </div>
-      </div>
+      </main>
     );
   }
 
@@ -144,33 +156,33 @@ export default function VibeRoom() {
   const faces = [...(inRoom && myPhoto ? [myPhoto] : []), ...(room.faces ?? [])];
 
   return (
-    <div className="theme-day flex h-dvh flex-col bg-bg text-ink">
+    <main className="theme-day flex h-dvh flex-col bg-bg text-ink">
       <header className="relative shrink-0 overflow-hidden bg-mint px-4 pb-12 pt-[max(0.75rem,env(safe-area-inset-top))] text-white">
         <span aria-hidden className="pointer-events-none absolute inset-0 bg-[radial-gradient(90%_120%_at_100%_0%,rgba(5,60,32,0.35),transparent_60%)]" />
         <div className="relative flex items-center justify-between">
           <button
             onClick={() => router.push("/meet/nearby?tab=rooms")}
-            className="press grid size-10 place-items-center rounded-full bg-white/15 backdrop-blur"
+            className="press grid size-10 place-items-center rounded-full bg-black/25 backdrop-blur"
             aria-label="Back to Nearby"
           >
             <ArrowLeft size={20} />
           </button>
-          <span className="inline-flex items-center gap-2 rounded-full bg-white/15 px-3 py-1.5 text-[13px] font-semibold backdrop-blur">
+          <span className="inline-flex items-center gap-2 rounded-full bg-black/25 px-3 py-1.5 text-[13px] font-semibold backdrop-blur">
             <LiveDot className="bg-white" />
             <span>
-              <Tick n={room.live} /> here
+              <Tick n={room.live} /> active
             </span>
           </span>
         </div>
         <h1 className="relative mt-5 font-display text-[30px] font-semibold leading-[1.05] text-balance">{room.title}</h1>
-        <p className="relative mt-1 truncate text-[14px] text-white/80">
+        <p className="relative mt-1 truncate text-[14px] text-white">
           {room.topic}
           {room.neighborhood ? ` · ${room.neighborhood}` : ""}
         </p>
         {faces.length > 0 && (
           <div className="relative mt-4 flex items-center gap-2.5">
             <Avatars photos={faces} max={6} size={30} ring="ring-mint" />
-            <p className="text-[13px] text-white/85">
+            <p className="text-[13px] text-white">
               {inRoom ? (
                 <>
                   You and <Tick n={others} className="font-semibold text-white" /> {others === 1 ? "other" : "others"}
@@ -264,7 +276,7 @@ export default function VibeRoom() {
               onKeyDown={(e) => e.key === "Enter" && send()}
               placeholder={inRoom ? "Say something to the room" : "Say hi to join the room"}
               aria-label="Message"
-              className="h-10 min-w-0 flex-1 bg-transparent text-[15px] text-ink outline-none placeholder:text-ink-faint"
+              className="h-10 min-w-0 flex-1 bg-transparent text-[16px] text-ink outline-none placeholder:text-ink-faint"
             />
             <button
               onClick={send}
@@ -277,6 +289,6 @@ export default function VibeRoom() {
           </div>
         </div>
       </div>
-    </div>
+    </main>
   );
 }

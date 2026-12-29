@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { createPortal } from "react-dom";
 import { EyeOff, Info, MoreHorizontal } from "lucide-react";
 import type { FeedAd } from "./SponsoredCard";
 import { haptic } from "@/lib/haptics";
+import { useDialog } from "./useDialog";
 
 /** Counts the click (the business pays per click), then opens where the ad points. */
 export async function openAd(ad: FeedAd, push: (href: string) => void) {
@@ -35,12 +36,7 @@ export function adLabel(ad: FeedAd) {
  */
 export function AdMenu({ ad, onHide, tone = "light", className = "" }: { ad: FeedAd; onHide: () => void; tone?: "light" | "dark"; className?: string }) {
   const [open, setOpen] = useState(false);
-  useEffect(() => {
-    if (!open) return;
-    const esc = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
-    document.addEventListener("keydown", esc);
-    return () => document.removeEventListener("keydown", esc);
-  }, [open]);
+  const box = useDialog<HTMLDivElement>(() => setOpen(false), open);
   const why = ad.reason && ad.reason !== "Sponsored" ? `You're seeing it because: ${ad.reason.replace(/^./, (c) => c.toLowerCase())}.` : "It's shown to everyone on Spot.";
 
   return (
@@ -63,6 +59,7 @@ export function AdMenu({ ad, onHide, tone = "light", className = "" }: { ad: Fee
           <div className="fixed inset-0 z-[80]" onClick={() => setOpen(false)}>
             <div className="absolute inset-0 bg-black/35" aria-hidden />
             <div
+              ref={box}
               role="dialog"
               aria-modal="true"
               aria-label="About this ad"

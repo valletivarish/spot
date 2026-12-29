@@ -19,6 +19,6 @@ export type Post = {
 };
 export type StoryPost = { id: string; text: string; moment: string | null; image: string | null; ago: string };
 export type Story = Person & { mine: boolean; posts: StoryPost[] };
-export type Comment = { id: string; text: string; createdAt: string; author: Person };
+export type Comment = { id: string; text: string; createdAt: string; author: Person; canDelete?: boolean };
 
 export const first = (name: string) => name.split(" ")[0];

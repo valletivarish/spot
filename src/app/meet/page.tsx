@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { greeting } from "@/lib/cities";
 import Link from "next/link";
 import { AnimatePresence } from "framer-motion";
@@ -10,6 +10,7 @@ import { StoriesRow } from "@/components/feed/Stories";
 import { Composer } from "@/components/feed/Composer";
 import type { Post, Story } from "@/components/feed/types";
 import { CardSkeleton } from "@/components/Skeleton";
+import { useProfile } from "./profile";
 import { LocationPill } from "@/components/LocationPill";
 import type { FeedAd } from "@/components/SponsoredCard";
 import { AdCarousel } from "@/components/AdCarousel";
@@ -20,6 +21,8 @@ import { Skeleton } from "@/components/Skeleton";
 import { Tick, Avatars, WhenChip, SectionHeader } from "@/components/ui";
 import { whenLabel } from "@/lib/when";
 import { haptic } from "@/lib/haptics";
+import { RetryCard } from "@/components/RetryCard";
+import { Oops, errorOf, useOops } from "./plans/oops";
 
 
 
@@ -47,21 +50,40 @@ export default function Home() {
   const [myId, setMyId] = useState("");
   const [next, setNext] = useState<string | null>(null);
   const [stories, setStories] = useState<Story[]>([]);
-  const [me, setMe] = useState<{ photo: string; name: string; city: string; isPrivate?: boolean } | null>(null);
   const [pref, setPref] = useState<FeedPref>({ from: "everyone", fields: [] });
   const [composing, setComposing] = useState(false);
   const [commentsFor, setCommentsFor] = useState<Post | null>(null);
   const loadingMore = useRef(false);
   const sentinel = useRef<HTMLDivElement>(null);
   const [plans, setPlans] = useState<Plan[] | null>(null);
+  const [plansFailed, setPlansFailed] = useState(false);
+  const [gone, setGone] = useState<"gone" | "failed" | null>(null); // a linked post that isn't in the feed
+  const [msg, oops] = useOops();
   const [now] = useState(() => Date.now()); // page-load time; the hero keeps its own ticking clock
 
 
-  useEffect(() => {
-    fetch("/api/me/profile").then((r) => r.json()).then((d) => d?.photo && setMe({ photo: d.photo, name: d.name ?? "", city: d.city ?? "", isPrivate: d.privacy === "private" })).catch(() => {});
-    fetch("/api/meet/plans").then((r) => r.json()).then((d) => setPlans(d.plans ?? [])).catch(() => setPlans([]));
-    fetch("/api/ads/feed").then((r) => r.json()).then((d) => setAds(d.ads ?? [])).catch(() => setAds([]));
+  const loadPlans = useCallback(() => {
+    fetch("/api/meet/plans")
+      .then((r) => (r.ok ? r.json() : Promise.reject(r.status)))
+      .then((d) => {
+        setPlans(d.plans ?? []);
+        setPlansFailed(false);
+      })
+      .catch(() => {
+        setPlansFailed(true);
+        setPlans((cur) => cur ?? []);
+      });
   }, []);
+  useEffect(() => {
+    loadPlans();
+    fetch("/api/ads/feed").then((r) => r.json()).then((d) => setAds(d.ads ?? [])).catch(() => setAds([]));
+  }, [loadPlans]);
+
+  const { profile } = useProfile();
+  const me = useMemo(
+    () => (profile?.photo ? { photo: profile.photo, name: profile.name ?? "", city: profile.city ?? "", isPrivate: profile.privacy === "private" } : null),
+    [profile],
+  );
 
   const latest = useRef(0); // quick taps on the feed choice: only the last answer counts
   const loadFeed = useCallback((want?: FeedPref) => {
@@ -89,12 +111,27 @@ export default function Home() {
     if (!feed || linked.current) return;
     linked.current = true;
     const q = new URLSearchParams(location.search);
-    const p = feed.find((x) => x.id === q.get("post"));
-    if (!p) return;
-    requestAnimationFrame(() => {
-      document.getElementById(`post-${p.id}`)?.scrollIntoView({ block: "start" });
-      if (q.get("c") === "1") setCommentsFor(p);
-    });
+    const id = q.get("post");
+    if (!id) return;
+    const show = (p: Post) =>
+      requestAnimationFrame(() => {
+        document.getElementById(`post-${p.id}`)?.scrollIntoView({ block: "start" });
+        if (q.get("c") === "1") setCommentsFor(p);
+      });
+    const inFeed = feed.find((x) => x.id === id);
+    if (inFeed) {
+      show(inFeed);
+      return;
+    }
+    // not on the first page of the feed: fetch it and put it on top
+    fetch(`/api/meet/posts/${encodeURIComponent(id)}`)
+      .then((r) => (r.ok ? r.json() : Promise.reject(r.status)))
+      .then((d) => {
+        if (!d?.post) return setGone("gone");
+        setFeed((cur) => [d.post as Post, ...(cur ?? []).filter((x) => x.id !== d.post.id)]);
+        show(d.post as Post);
+      })
+      .catch((st) => setGone(st === 404 ? "gone" : "failed"));
   }, [feed]);
   useEffect(() => {
     loadFeed();
@@ -128,7 +165,26 @@ export default function Home() {
     const ok = await fetch("/api/meet/like", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ postId: p.id, liked: want }) })
       .then((r) => r.ok)
       .catch(() => false);
-    if (!ok) patch(p.id, (x) => (x.likedByMe === want ? { ...x, likedByMe: !want, likeCount: x.likeCount + (want ? -1 : 1) } : x));
+    if (!ok) {
+      patch(p.id, (x) => (x.likedByMe === want ? { ...x, likedByMe: !want, likeCount: x.likeCount + (want ? -1 : 1) } : x));
+      oops("Couldn't save that like. Try again.");
+    }
+  }
+  // delete a post or story: gone at once, back with a message if the server says no
+  async function remove(p: { id: string }) {
+    const at = feed?.findIndex((x) => x.id === p.id) ?? -1;
+    const was = at >= 0 ? feed![at] : null;
+    const storiesBefore = stories;
+    const strip = (x: { id: string }) => x.id !== p.id;
+    setFeed((cur) => cur?.filter(strip) ?? cur);
+    setStories((cur) => cur.map((s) => ({ ...s, posts: s.posts.filter(strip) })).filter((s) => s.posts.length > 0));
+    setCommentsFor((c) => (c?.id === p.id ? null : c));
+    haptic("tick");
+    const r = await fetch(`/api/meet/posts/${encodeURIComponent(p.id)}`, { method: "DELETE" }).catch(() => null);
+    if (r?.ok || r?.status === 404) return;
+    if (was) setFeed((cur) => (cur && !cur.some((x) => x.id === p.id) ? [...cur.slice(0, at), was, ...cur.slice(at)] : cur));
+    setStories(storiesBefore);
+    oops(r ? await errorOf(r, "Couldn't delete that. Try again.") : "Couldn't delete that. Try again.");
   }
   async function vote(p: Post, option: number) {
     if (!p.poll || p.poll.myVote !== null) return;
@@ -136,6 +192,7 @@ export default function Home() {
     const r = await fetch("/api/meet/poll/vote", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ postId: p.id, option }) })
       .then((x) => x.json())
       .catch(() => null);
+    if (!r?.counts) oops(typeof r?.error === "string" && r.error.length < 80 ? r.error : "Couldn't save your vote. Try again.");
     if (r?.counts) patch(p.id, (x) => ({ ...x, poll: x.poll && { ...x.poll, counts: r.counts, total: r.total, myVote: r.myVote } }));
   }
 
@@ -147,8 +204,8 @@ export default function Home() {
     <section className="mt-7">
       <SectionHeader title={tonight.some((p) => !p.imIn) ? "Or join something tonight" : "Or join a plan"} href="/meet/plans?tab=explore" />
       <div className="no-bar flex snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto px-4 pb-1">
-        {rail.map((p) => (
-          <PlanCard key={p.id} plan={p} />
+        {rail.map((p, i) => (
+          <PlanCard key={p.id} plan={p} first={i === 0} />
         ))}
       </div>
     </section>
@@ -161,6 +218,8 @@ export default function Home() {
 
   return (
     <div className="pt-2">
+      <h1 className="sr-only">Home</h1>
+      <Oops msg={msg} />
       {/* A hello in your city's own words */}
       <div className="flex min-h-11 items-center justify-between gap-3 px-4">
         {me ? <p className="rise min-w-0 font-display text-[24px] font-semibold leading-tight text-ink">{greeting(me.city, me.name)}</p> : <Skeleton className="h-6 w-40" />}
@@ -176,7 +235,8 @@ export default function Home() {
         </div>
       )}
       {plansRail}
-      {plans !== null && open.length === 0 && (
+      {plansFailed && <RetryCard title="Couldn't load plans" onRetry={() => { setPlansFailed(false); setPlans(null); loadPlans(); }} className="mx-4 mt-5" />}
+      {plans !== null && !plansFailed && open.length === 0 && (
         <div className="mx-4 mt-5 rounded-[28px] bg-mint-soft p-5">
           <p className="font-display text-[21px] font-semibold leading-tight text-ink">No plans near you yet</p>
           <p className="mt-1 text-[14px] text-ink-soft">Start one. It takes a minute, and people nearby will see it.</p>
@@ -187,7 +247,7 @@ export default function Home() {
       {/* Then the people around you: friends' stories and the feed */}
       <h2 className="mt-9 px-4 font-display text-[21px] font-semibold text-ink">What people are up to</h2>
       <div className="mt-3">
-        <StoriesRow stories={stories} me={me} onCompose={() => setComposing(true)} />
+        <StoriesRow stories={stories} me={me} onCompose={() => setComposing(true)} onDelete={(id) => remove({ id })} />
       </div>
       <button
         onClick={() => {
@@ -215,14 +275,13 @@ export default function Home() {
           </div>
         ) : (
           <>
+            {gone && (
+              <p role="status" className="mx-4 rounded-2xl bg-surface-2 px-4 py-3 text-[14px] text-ink-soft">
+                {gone === "gone" ? "This post is gone." : "Couldn't load that post. Open the link again to retry."}
+              </p>
+            )}
             {feedFailed && (
-              <div role="alert" className="rise mx-4 rounded-3xl bg-surface px-6 py-8 text-center" style={{ boxShadow: "var(--shadow-card)" }}>
-                <p className="font-display text-lg font-semibold text-ink">Couldn&apos;t load the feed</p>
-                <p className="mt-1 text-[13px] text-ink-soft">Check your connection and try again.</p>
-                <button onClick={() => loadFeed()} className="press mt-4 inline-flex h-11 items-center rounded-full bg-mint px-5 text-[14px] font-semibold text-white">
-                  Try again
-                </button>
-              </div>
+              <RetryCard title="Couldn't load the feed" onRetry={() => loadFeed()} />
             )}
             {feed.length === 0 && !feedFailed && (
               <div className="rise mx-4 rounded-3xl border border-dashed border-line-strong bg-surface px-6 py-10 text-center">
@@ -232,7 +291,7 @@ export default function Home() {
             )}
             {feed.map((p, i) => (
               <div key={p.id} className="space-y-8">
-                <PostCard post={p} onLike={like} onComments={setCommentsFor} onVote={vote} />
+                <PostCard post={p} mine={p.author.id === myId} onDelete={remove} onLike={like} onComments={setCommentsFor} onVote={vote} />
                 {i === 0 && <PlanPerk />}
                 {i === 3 && sponsored}
               </div>
@@ -267,6 +326,7 @@ export default function Home() {
             mine={commentsFor.author.id === myId}
             onClose={() => setCommentsFor(null)}
             onAdded={(id) => patch(id, (x) => ({ ...x, commentCount: x.commentCount + 1 }))}
+            onRemoved={(id) => patch(id, (x) => ({ ...x, commentCount: Math.max(0, x.commentCount - 1) }))}
           />
         )}
       </AnimatePresence>
@@ -369,7 +429,7 @@ function UpNext({ plan }: { plan: Plan }) {
   return (
     <article className="rise relative isolate overflow-hidden rounded-[28px] bg-hero p-5 text-white" style={{ boxShadow: "var(--shadow-pop)" }}>
       {/* the plan's own photo, dimmed into the dusk of the block */}
-      <img src={plan.cover} alt="" className="absolute inset-y-0 right-0 -z-10 h-full w-3/4 object-cover opacity-40" />
+      <img src={plan.cover} alt="" fetchPriority="high" className="absolute inset-y-0 right-0 -z-10 h-full w-3/4 object-cover opacity-40" />
       <div className="absolute inset-0 -z-10 bg-gradient-to-r from-hero via-hero/90 to-hero/40" />
       <div className="absolute inset-x-0 bottom-0 -z-10 h-1/2 bg-gradient-to-t from-hero to-transparent" />
 
@@ -378,7 +438,7 @@ function UpNext({ plan }: { plan: Plan }) {
         {live ? (
           <WhenChip start={plan.startAt} durationMins={plan.durationMins} />
         ) : (
-          <span className="text-[13px] font-semibold text-mint">
+          <span className="text-[13px] font-semibold text-[#3ddc91]">
             {/* the countdown already says "in 2h", so name the clock time instead */}
             {w.tone === "soon" ? new Date(start).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" }).toLowerCase() : w.label}
           </span>
@@ -417,11 +477,11 @@ function UpNext({ plan }: { plan: Plan }) {
 }
 
 
-function PlanCard({ plan: p }: { plan: Plan }) {
+function PlanCard({ plan: p, first = false }: { plan: Plan; first?: boolean }) {
   return (
     <Link href={`/meet/plans/${p.id}`} className="press group w-[78%] shrink-0 snap-start">
       <div className="relative aspect-[16/10] overflow-hidden rounded-[28px] bg-surface-2">
-        <img src={p.cover.replace("w=1200", "w=800")} alt="" className="size-full object-cover" />
+        <img src={p.cover.replace("w=1200", "w=800")} alt="" {...(first ? { fetchPriority: "high" as const } : { loading: "lazy" as const })} decoding="async" className="size-full object-cover" />
         <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/10 to-transparent" />
         <WhenChip start={p.startAt} durationMins={p.durationMins} className="absolute left-3 top-3" />
         <div className="absolute inset-x-3 bottom-3 flex items-center gap-2 text-[13px] font-semibold text-white">
@@ -435,7 +495,7 @@ function PlanCard({ plan: p }: { plan: Plan }) {
         {p.spotsLeft === 0 ? (
           " · Full"
         ) : p.spotsLeft <= 2 ? (
-          <span className="font-semibold text-[#b45309]"> · {p.spotsLeft} {p.spotsLeft === 1 ? "spot" : "spots"} left</span>
+          <span className="font-semibold text-[#9a4506]"> · {p.spotsLeft} {p.spotsLeft === 1 ? "spot" : "spots"} left</span>
         ) : (
           ` · ${p.spotsLeft} spots left`
         )}

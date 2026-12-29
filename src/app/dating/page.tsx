@@ -15,11 +15,12 @@ import {
 } from "framer-motion";
 import { Heart, X, BadgeCheck, MapPin, RotateCcw, RefreshCw, Sparkles, ChevronUp, Star, SlidersHorizontal, MessageCircle } from "lucide-react";
 import type { FeedAd } from "@/components/SponsoredCard";
-import { adLabel } from "@/components/AdMeta";
+import { adLabel, openAd } from "@/components/AdMeta";
 import { Skeleton } from "@/components/Skeleton";
 import { LikeBurst } from "@/components/LikeBurst";
 import { Reaction, type ReactionKind } from "@/components/Reaction";
 import { DatingFilters, type Filters } from "@/components/DatingFilters";
+import { useDialog } from "@/components/useDialog";
 import { haptic } from "@/lib/haptics";
 import { sfx } from "@/lib/sound";
 import { YOUR_TURN_LIMIT } from "@/lib/dating";
@@ -98,14 +99,11 @@ function ProfileSheet({ card, onClose, onPass, onLike, likePaused }: { card: Car
   const controls = useDragControls();
   const reduce = useReducedMotion();
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
+  const box = useDialog(onClose);
 
   return (
     <motion.div
+      ref={box}
       role="dialog"
       aria-modal="true"
       aria-label={`${card.name}'s profile`}
@@ -150,7 +148,7 @@ function ProfileSheet({ card, onClose, onPass, onLike, likePaused }: { card: Car
             </h2>
             <div className="mt-3 flex flex-wrap gap-1.5">
               <Glass><MapPin size={12} /> {card.neighborhood}</Glass>
-              {card.distanceKm != null && <Glass><span className="tnum">{card.distanceKm} km</span></Glass>}
+              {card.distanceKm != null && <Glass><span className="tnum">{card.distanceKm < 2 ? "Under 2 km" : `${card.distanceKm} km`}</span></Glass>}
             </div>
           </div>
         </div>
@@ -292,29 +290,29 @@ function CardFace({ card, onCta, onInfo, bare }: { card: Card; onCta?: (ad: Feed
       {/* the card behind already carries its name and info, so nothing pops in when it reaches the top */}
       {!bare && <div className="absolute inset-x-0 bottom-0 p-5">
         <div className="flex items-end gap-2.5">
-          <h2 className="font-display text-[48px] font-normal leading-[0.9] text-white">{card.name.split(" ")[0]}</h2>
+          <h2 className="min-w-0 truncate font-display text-[clamp(32px,12vw,48px)] font-normal -mb-[0.22em] pb-[0.22em] leading-[0.95] text-white">{card.name.split(" ")[0]}</h2>
           <span className="tnum font-display text-[34px] font-normal leading-[0.9] text-white/80">{card.age}</span>
           {card.verified && <Verified size={22} />}
         </div>
         <div className="mt-3 flex flex-wrap gap-1.5">
           <Glass><MapPin size={12} /> {card.neighborhood}</Glass>
-          {card.distanceKm != null && <Glass><span className="tnum">{card.distanceKm} km</span></Glass>}
+          {card.distanceKm != null && <Glass><span className="tnum">{card.distanceKm < 2 ? "Under 2 km" : `${card.distanceKm} km`}</span></Glass>}
         </div>
         {(card.details?.jobTitle || card.details?.profession) && (
-          <p className="mt-2.5 flex items-center gap-1.5 text-[14px] font-medium text-white/90">
+          <p className="mt-2.5 flex items-center gap-1.5 text-[14px] font-medium text-white/90 [@media(max-height:620px)]:hidden">
             <Briefcase size={14} className="shrink-0" /> <span className="truncate">{card.details.jobTitle || professionLabel(card.details.profession)}</span>
             {intentOf(card.details.intent) && <span className="shrink-0 text-white/60">· {intentOf(card.details.intent)!.label}</span>}
           </p>
         )}
         {card.common?.[0] && (
-          <p className="mt-2.5 inline-flex max-w-full items-center gap-1.5 rounded-full bg-rose/90 px-3 py-1.5 text-[12.5px] font-semibold text-white">
+          <p className="mt-2.5 inline-flex max-w-full items-center gap-1.5 rounded-full bg-rose/90 [@media(max-height:620px)]:hidden px-3 py-1.5 text-[12.5px] font-semibold text-white">
             <Sparkles size={13} className="shrink-0" /> <span className="truncate">{card.common[0]}</span>
             {card.common.length > 1 && <span className="shrink-0 text-white/75">+{card.common.length - 1}</span>}
           </p>
         )}
-        {card.bio && <p className="mt-3 line-clamp-2 max-w-[34ch] text-[14px] leading-snug text-white/80">{card.bio}</p>}
+        {card.bio && <p className="mt-3 line-clamp-2 [@media(max-height:620px)]:hidden max-w-[34ch] text-[14px] leading-snug text-white/80">{card.bio}</p>}
         {card.interests.length > 0 && (
-          <div className="mt-3 flex flex-wrap gap-1.5">
+          <div className="mt-3 flex flex-wrap gap-1.5 [@media(max-height:700px)]:hidden">
             {card.interests.map((t) => (
               <span key={t} className="rounded-full border border-white/15 px-2.5 py-1 text-[12px] font-medium text-white/85">
                 {t}
@@ -417,12 +415,15 @@ export default function DatingDiscover() {
   const [filters, setFilters] = useState<Filters | null>(null);
   const [myCity, setMyCity] = useState("");
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const [filterErr, setFilterErr] = useState("");
   const [checking, setChecking] = useState(false);
   const [noneNew, setNoneNew] = useState(false);
+  // the first load failed: say so and offer a retry, instead of claiming everyone was seen
+  const [loadErr, setLoadErr] = useState(false);
   // likes of mine still waiting on an answer: decides what the empty deck says
   const [likesOut, setLikesOut] = useState(0);
   // a short line under the buttons when someone taps Like while likes are paused
-  const [pausedHint, setPausedHint] = useState(false);
+  const [pausedHint, setPausedHint] = useState(""); // the line under the buttons: paused likes, or a swipe that did not go through
   const hintTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const router = useRouter();
   const reduce = useReducedMotion();
@@ -431,6 +432,8 @@ export default function DatingDiscover() {
   const exits = useRef<Exit[]>([]);
   const gone = useRef<Card[]>([]);
   const rewinding = useRef<Exit | null>(null);
+  // always the latest render's i, rewind and hint, for a swipe request that fails after the card has moved on
+  const live = useRef({ i: 0, rewind: (_skipServer?: boolean) => {}, hint: (_t: string) => {} });
   const busy = useRef(false);
   // the request each card's swipe sent, so a rewind can wait for it before undoing it
   const sent = useRef(new Map<string, Promise<unknown>>());
@@ -438,13 +441,22 @@ export default function DatingDiscover() {
   const stampOn = useMotionValue(0);
 
   async function openMatchChat(targetId: string) {
-    const r = await fetch("/api/chat/start", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ targetId, kind: "dating" }),
-    });
-    const d = await r.json();
-    if (d.convoId) router.push(`/chat/${d.convoId}`);
+    try {
+      const r = await fetch("/api/chat/start", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ targetId, kind: "dating" }),
+      });
+      const d = await r.json().catch(() => ({}));
+      if (d.convoId) router.push(`/chat/${d.convoId}`);
+      else {
+        setMatch(null); // the overlay would cover the message
+        live.current.hint(d.error || "Couldn't open the chat. Try again from Matches.");
+      }
+    } catch {
+      setMatch(null);
+      live.current.hint("Couldn't open the chat. Check your connection and try again.");
+    }
   }
 
   const x = useMotionValue(0);
@@ -463,9 +475,12 @@ export default function DatingDiscover() {
   });
   function showPausedHint() {
     haptic("warning");
-    setPausedHint(true);
+    showHint("Likes are paused until you reply.");
+  }
+  function showHint(text: string) {
+    setPausedHint(text);
     clearTimeout(hintTimer.current);
-    hintTimer.current = setTimeout(() => setPausedHint(false), 3000);
+    hintTimer.current = setTimeout(() => setPausedHint(""), 4000);
   }
   useEffect(() => () => clearTimeout(hintTimer.current), []);
   const rotate = useTransform(() => (reduce ? 0 : (x.get() / 240) * 14 * grab.get()));
@@ -495,13 +510,16 @@ export default function DatingDiscover() {
 
   useEffect(() => {
     fetch("/api/dating/discover")
-      .then((r) => r.json())
+      .then((r) => (r.ok ? r.json() : Promise.reject(r.status)))
       .then((d) => {
         setCards(d.cards ?? []);
         setYourTurn(d.yourTurn ?? 0);
         setLikesOut(d.likesOut ?? 0);
       })
-      .catch(() => setCards([]));
+      .catch(() => {
+        setCards([]);
+        setLoadErr(true);
+      });
     fetch("/api/me/profile")
       .then((r) => r.json())
       .then((d) => {
@@ -571,6 +589,15 @@ export default function DatingDiscover() {
   const commit = useCallback(
     (card: Card, action: Exit) => {
       if (card.ad) return; // sponsored card: swiping just dismisses it
+      // a swipe the server never took: bring the card back (if it is still the last one) and say why
+      const fail = async (why: string) => {
+        await new Promise((r) => setTimeout(r, 60));
+        for (let n = 0; n < 20 && busy.current; n++) await new Promise((r) => setTimeout(r, 100));
+        const l = live.current;
+        const last = !busy.current && gone.current[l.i - 1] === card;
+        if (last) l.rewind(true);
+        l.hint(last ? why : `${card.name.split(" ")[0]}: ${why}`);
+      };
       const req = (async () => {
         try {
           const r = await fetch("/api/dating/discover", {
@@ -578,14 +605,20 @@ export default function DatingDiscover() {
             headers: { "content-type": "application/json" },
             body: JSON.stringify({ targetId: card.id, action: action === "pass" ? "pass" : "like", super: action === "super" }),
           });
-          const data = await r.json();
-          if (r.status === 409) setYourTurn(data.yourTurn ?? YOUR_TURN_LIMIT);
+          const data = await r.json().catch(() => ({}));
+          if (r.status === 409 && data.yourTurn != null) setYourTurn(data.yourTurn);
+          if (!r.ok) {
+            fail(r.status === 409 ? "Likes are paused until you reply." : typeof data.error === "string" && data.error ? data.error : `That ${action === "pass" ? "pass" : "like"} didn't go through.`);
+            return;
+          }
           if (r.ok && action !== "pass" && !data.matched) setLikesOut((n) => n + 1);
           if (data.matched && data.match) {
             haptic("success", "match");
             setMatch({ id: data.match.id, name: data.match.name, photo: data.match.photo, idea: data.match.idea, ideaBecause: data.match.ideaBecause });
           }
-        } catch {}
+        } catch {
+          fail("You're offline, so that swipe didn't go through.");
+        }
       })();
       sent.current.set(card.id, req);
     },
@@ -663,12 +696,12 @@ export default function DatingDiscover() {
     [x, y, grab, i, reduce, commit, likePaused]
   );
 
-  function rewind() {
+  function rewind(skipServer = false) {
     if (i === 0 || busy.current) return;
     haptic("tap", "open");
     // undo it on the server too, once the swipe's own request has landed
     const back = gone.current[i - 1];
-    if (back && !back.ad) {
+    if (back && !back.ad && !skipServer) {
       const prev = sent.current.get(back.id) ?? Promise.resolve();
       sent.current.delete(back.id);
       const wasLike = exits.current[i - 1] !== "pass";
@@ -694,6 +727,8 @@ export default function DatingDiscover() {
     setI((v) => v - 1);
   }
 
+  live.current = { i, rewind, hint: showHint };
+
   function tapLike(card: Card, kind: "like" | "super") {
     if (busy.current) return;
     if (likePaused) return showPausedHint();
@@ -715,16 +750,13 @@ export default function DatingDiscover() {
     return out;
   }, [cards, ad]);
 
-  const openAd = useCallback(
+  const opening = useRef(false);
+  const onAdCta = useCallback(
     async (a: FeedAd) => {
-      let href = a.ctaHref || "/";
-      try {
-        const r = await fetch(`/api/ads/${a.id}/click`, { method: "POST" });
-        const d = await r.json();
-        href = d.ctaHref || href;
-      } catch {}
-      if (/^https?:\/\//.test(href)) window.open(href, "_blank");
-      else router.push(href);
+      if (opening.current) return;
+      opening.current = true;
+      await openAd(a, router.push);
+      opening.current = false;
     },
     [router]
   );
@@ -761,7 +793,7 @@ export default function DatingDiscover() {
 
   return (
     // fills the screen above the tab bar; the card takes what is left, so the buttons always fit
-    <div className="flex h-[calc(100dvh-9rem-env(safe-area-inset-bottom)-env(safe-area-inset-top))] min-h-[30rem] flex-col px-4 pt-2">
+    <div className="flex h-[calc(100dvh-9rem-env(safe-area-inset-bottom)-env(safe-area-inset-top))] min-h-[26rem] flex-col px-4 pt-2">
       <header className="flex shrink-0 items-end justify-between pb-3">
         <div>
           <h1 className="font-display text-[30px] font-semibold leading-none text-ink">Discover</h1>
@@ -791,7 +823,7 @@ export default function DatingDiscover() {
           <Sparkles size={16} className="shrink-0 text-rose" />
           <span className="min-w-0 flex-1">
             <span className="block text-[14px] font-semibold leading-snug text-ink">{noPhoto ? "Add your photo to be seen" : "Finish your card"}</span>
-            <span className="block text-[12px] text-ink-soft">{noPhoto ? "Nobody sees your card until it has a photo of you." : "Add your work and one prompt. Cards with both get more replies."}</span>
+            <span className="block text-[12px] text-ink-soft [@media(max-height:700px)]:hidden">{noPhoto ? "Nobody sees your card until it has a photo of you." : "Add your work and one prompt. Cards with both get more replies."}</span>
           </span>
           <span className="shrink-0 text-[13px] font-semibold text-rose">Add</span>
         </button>
@@ -812,6 +844,11 @@ export default function DatingDiscover() {
           </button>
         </div>
       )}
+      {filterErr && (
+        <p role="alert" className="mb-3 shrink-0 rounded-[18px] border border-line bg-surface px-4 py-2.5 text-[13px] text-ink-soft">
+          {filterErr}
+        </p>
+      )}
       <AnimatePresence>
         {filtersOpen && filters && (
           <DatingFilters
@@ -820,12 +857,23 @@ export default function DatingDiscover() {
             onClose={() => setFiltersOpen(false)}
             onApply={async (f) => {
               setFiltersOpen(false);
+              const old = filters;
               setFilters(f);
+              setFilterErr("");
               const { more, ...basics } = f;
-              await Promise.all([
-                fetch("/api/me/profile", { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify(basics) }).catch(() => {}),
-                fetch("/api/dating/profile", { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ filters: more }) }).catch(() => {}),
-              ]);
+              const send = (url: string, body: unknown) =>
+                fetch(url, { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }).then((r) => r.ok, () => false);
+              const oks = await Promise.all([send("/api/me/profile", basics), send("/api/dating/profile", { filters: more })]);
+              if (oks.includes(false)) {
+                // one of the two saves failed: put the old filters back (the deck still matches them) and say so
+                setFilters(old);
+                setFilterErr("Couldn't save your filters. They're back to how they were.");
+                if (oks.includes(true) && old) {
+                  const { more: om, ...ob } = old;
+                  await Promise.all([send("/api/me/profile", ob), send("/api/dating/profile", { filters: om })]);
+                }
+                return;
+              }
               const d = await fetch("/api/dating/discover").then((r) => r.json()).catch(() => ({}));
               exits.current = [];
               setI(0);
@@ -837,7 +885,34 @@ export default function DatingDiscover() {
 
       <div className="relative mx-auto min-h-0 w-full max-w-[400px] flex-1 [max-height:620px]">
         {reaction && <Reaction key={reaction.k} kind={reaction.kind} />}
-        {done ? (
+        {done && loadErr ? (
+          <div className="pop-in absolute inset-0 grid place-items-center rounded-[32px] border border-line bg-surface text-center">
+            <div className="px-8">
+              <span className="mx-auto grid size-14 place-items-center rounded-full bg-rose-soft text-rose">
+                <RefreshCw size={26} />
+              </span>
+              <h2 className="mt-4 font-display text-xl font-semibold text-ink">Couldn&apos;t load people</h2>
+              <p className="mt-1.5 text-sm text-ink-soft">Check your connection and try again.</p>
+              <button
+                disabled={checking}
+                onClick={async () => {
+                  setChecking(true);
+                  const d = await fetch("/api/dating/discover").then((r) => (r.ok ? r.json() : null)).catch(() => null);
+                  setChecking(false);
+                  if (!d) return haptic("warning");
+                  setLoadErr(false);
+                  setI(0);
+                  setCards(d.cards ?? []);
+                  setYourTurn(d.yourTurn ?? 0);
+                  setLikesOut(d.likesOut ?? 0);
+                }}
+                className="press mt-5 inline-flex h-11 items-center gap-2 rounded-full bg-ink px-5 text-sm font-semibold text-bg"
+              >
+                <RefreshCw size={15} className={checking ? "animate-spin" : ""} /> {checking ? "Trying" : "Try again"}
+              </button>
+            </div>
+          </div>
+        ) : done ? (
           <div className="pop-in absolute inset-0 grid place-items-center rounded-[32px] border border-line bg-surface text-center">
             <div className="px-8">
               <span className="mx-auto grid size-14 place-items-center rounded-full bg-rose-soft text-rose">
@@ -851,7 +926,7 @@ export default function DatingDiscover() {
               </p>
               <div className="mt-5 flex flex-wrap items-center justify-center gap-2">
                 {i > 0 && (
-                  <button onClick={rewind} className="press inline-flex items-center gap-2 rounded-full border border-line-strong px-4 py-2.5 text-sm font-semibold text-ember">
+                  <button onClick={() => rewind()} className="press inline-flex items-center gap-2 rounded-full border border-line-strong px-4 py-2.5 text-sm font-semibold text-ember">
                     <RotateCcw size={15} /> Undo
                   </button>
                 )}
@@ -937,7 +1012,7 @@ export default function DatingDiscover() {
                 animate={{ scale: 1 }}
                 transition={{ type: "spring", stiffness: 400, damping: 32 }}
               >
-                <CardFace card={top} onCta={openAd} onInfo={() => setDetailOpen(true)} />
+                <CardFace card={top} onCta={onAdCta} onInfo={() => setDetailOpen(true)} />
               </motion.div>
               {!top.ad && (
                 <>
@@ -980,12 +1055,12 @@ export default function DatingDiscover() {
                 className="pointer-events-none absolute inset-x-0 -top-9 z-30 mx-auto w-max max-w-full rounded-full bg-ink px-3.5 py-2 text-center text-[12.5px] font-semibold text-bg"
                 style={{ boxShadow: "var(--shadow-pop)" }}
               >
-                Likes are paused until you reply.
+                {pausedHint}
               </motion.p>
             )}
           </AnimatePresence>
           <motion.button
-            onClick={rewind}
+            onClick={() => rewind()}
             disabled={i === 0}
             whileTap={i === 0 ? undefined : { scale: 0.86, rotate: -40 }}
             transition={BTN_SPRING}

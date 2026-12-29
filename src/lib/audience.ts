@@ -73,15 +73,25 @@ export function storiesFor(v: Viewer, now = Date.now()): Document {
   return { $and: [postsFor(v, now), { authorId: { $in: both([v.ties.me, ...v.close]) }, createdAt: { $gte: since(now) } }] };
 }
 
-/** Plans this person may see: hosting, going, or it reaches them. A private account's plans reach friends, followers and the plan's group. Saturday Tables are only for people seated at them. */
-export function plansFor(v: Viewer): Document {
+/** Not called off by its host. A cancelled plan stays in the database for the people who were going. */
+export const NOT_CANCELLED: Document = { status: { $ne: "cancelled" } };
+
+/**
+ * Plans this person may see: hosting, going, or it reaches them. A private account's plans reach friends, followers and the plan's group. Saturday Tables are only for people seated at them.
+ * Cancelled plans are left out, unless `withCancelled` (the one plan page says "cancelled" instead of "not found").
+ */
+export function plansFor(v: Viewer, withCancelled = false): Document {
   return {
     $and: [
+      ...(withCancelled ? [] : [NOT_CANCELLED]),
       { organizerId: { $nin: both(v.ties.hidden) } },
       { $or: [{ organizerId: { $in: both([v.ties.me]) } }, { rsvps: { $elemMatch: { userId: { $in: both([v.ties.me]) }, status: "in" } } }, { $and: [{ tableId: { $exists: false } }, { $or: [{ organizerId: { $nin: shutTo(v) } }, { groupId: { $in: v.groupIds } }] }, ...reaches(v, "organizerId")] }] },
     ],
   };
 }
 
+/** Recaps this person may see: their own, and others' unless blocked or a private account they aren't connected to. */
+export const recapsFor = (v: Viewer): Document => ({ $or: [{ authorId: { $in: both([v.ties.me]) } }, { authorId: { $nin: [...both(v.ties.hidden), ...shutTo(v)] } }] });
+
 /** For places with no viewer, like a shared link or Dating: only what's open to everyone. */
-export const OPEN_TO_ALL: Document = { "audience.who": OPEN, "audience.kinds.0": { $exists: false }, "audience.fields.0": { $exists: false }, storyOnly: { $ne: true }, tableId: { $exists: false } };
+export const OPEN_TO_ALL: Document = { "audience.who": OPEN, "audience.kinds.0": { $exists: false }, "audience.fields.0": { $exists: false }, storyOnly: { $ne: true }, tableId: { $exists: false }, ...NOT_CANCELLED };

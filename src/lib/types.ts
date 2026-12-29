@@ -130,6 +130,7 @@ export interface Activity {
   rsvps: Rsvp[];
   coverSeed: string;
   status: "active" | "cancelled" | "completed";
+  approx?: boolean; // the point is only the area, so check-in can't measure from it
   // monetization (flagged): paid entry via real money only, never coins
   priceCents?: number;
   sponsoredBy?: Id; // business id (flagged)
@@ -671,7 +672,7 @@ export interface InfluencerDeal {
 export interface WalletTransaction {
   _id?: Id;
   businessId: Id;
-  kind: "topup" | "debit_walkin" | "refund";
+  kind: "topup" | "debit_walkin" | "refund" | "credit_founder";
   amountCents: number; // +topup, -debit
   redemptionId?: Id;
   campaignId?: Id;
@@ -779,4 +780,11 @@ export interface User {
   datingJoinedAt?: Date;
   datingPledgedAt?: Date;
   datingOff?: boolean;
+}
+
+// sign out everywhere, and when the gender last changed
+export interface User {
+  sessionVersion?: number; // bumped by "log out everywhere": older cookies stop working
+  genderChangedAt?: Date;
+  cityRank?: { city: string; rank: number }; // founding place, saved once
 }

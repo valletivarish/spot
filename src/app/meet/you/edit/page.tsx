@@ -61,7 +61,7 @@ export default function EditProfile() {
   }
 
   const field =
-    "w-full rounded-2xl border border-line-strong bg-bg-2 px-4 py-3 text-[15px] text-ink outline-none transition-[border-color,box-shadow] duration-200 placeholder:text-ink-faint focus:border-mint focus:ring-4 focus:ring-mint/15";
+    "w-full rounded-2xl border border-line-strong bg-bg-2 px-4 py-3 text-[16px] text-ink outline-none transition-[border-color,box-shadow] duration-200 placeholder:text-ink-faint focus:border-mint focus:ring-4 focus:ring-mint/15";
 
   return (
     <div className="px-4 pb-10 pt-3">
