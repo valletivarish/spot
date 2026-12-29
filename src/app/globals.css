@@ -229,6 +229,17 @@ h1, h2, h3, .font-display {
   100% { opacity: 0; }
 }
 
+/* the chooser's city: buildings grow out of the street both ways, then the windows come on */
+@keyframes city-rise { from { transform: scaleY(0); } }
+.city-rise { animation: city-rise 0.7s cubic-bezier(0.23, 1, 0.32, 1) backwards; transform-origin: 0 0; }
+@keyframes city-window { from { opacity: 0; } }
+.city-window { animation: city-window 0.4s ease-out backwards; }
+@keyframes city-kite { from { transform: rotate(-5deg); } to { transform: rotate(5deg); } }
+.city-kite { animation: city-kite 3.2s ease-in-out infinite alternate; transform-origin: 66px 108px; }
+/* one small bob, to show the city can be pulled */
+@keyframes city-nudge { 0%, 100% { transform: none; } 30% { transform: translateY(-9px); } 70% { transform: translateY(9px); } }
+.city-nudge { animation: city-nudge 0.9s ease-in-out 1.3s; }
+
 /* hide scrollbars on horizontal rails */
 .no-bar::-webkit-scrollbar { display: none; }
 .no-bar { -ms-overflow-style: none; scrollbar-width: none; }
