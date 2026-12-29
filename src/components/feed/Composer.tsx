@@ -5,6 +5,7 @@ import { motion } from "framer-motion";
 import { ImagePlus, X } from "lucide-react";
 import { fileToResizedDataUrl } from "@/lib/img";
 import { haptic } from "@/lib/haptics";
+import { useDialog } from "@/components/useDialog";
 import { AudiencePicker } from "@/components/AudiencePicker";
 import { ANYONE, type Audience } from "@/lib/audienceText";
 import { MOMENTS, type MomentId } from "@/lib/moments";
@@ -18,6 +19,7 @@ export function Composer({ me, onClose, onPosted }: { me: { photo: string; name:
   const [audience, setAudience] = useState<Audience>(me?.isPrivate ? { ...ANYONE, who: "followers" } : ANYONE);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
+  const box = useDialog(onClose);
   const file = useRef<HTMLInputElement>(null);
   const can = (!!text.trim() || !!image) && !busy;
 
@@ -56,7 +58,9 @@ export function Composer({ me, onClose, onPosted }: { me: { photo: string; name:
     <>
       <motion.div className="fixed inset-0 z-50 bg-ink/30" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onClose} />
       <motion.div
+        ref={box}
         role="dialog"
+        aria-modal="true"
         aria-label="Share your day"
         className="fixed inset-x-0 bottom-0 z-50 mx-auto max-h-[90dvh] max-w-[440px] overflow-y-auto rounded-t-[28px] bg-surface px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-2.5"
         style={{ boxShadow: "var(--shadow-pop)" }}
@@ -93,7 +97,6 @@ export function Composer({ me, onClose, onPosted }: { me: { photo: string; name:
         <div className="mt-4 flex gap-3">
           {me && <img src={me.photo} alt="" className="size-9 shrink-0 rounded-full object-cover" />}
           <textarea
-            autoFocus
             value={text}
             onChange={(e) => setText(e.target.value)}
             maxLength={600}

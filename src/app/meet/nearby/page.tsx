@@ -1,6 +1,6 @@
 "use client";
 
-import { use, useEffect, useState } from "react";
+import { use, useCallback, useEffect, useState } from "react";
 import { cityByName } from "@/lib/cities";
 import { landmarksFor } from "@/lib/geo";
 import Link from "next/link";
@@ -16,6 +16,7 @@ import { haptic } from "@/lib/haptics";
 import { FriendButton, friendAction } from "@/components/FriendButton";
 import type { FriendStatus } from "@/lib/friends";
 import { Oops, errorOf, useOops } from "../plans/oops";
+import { RetryCard } from "@/components/RetryCard";
 
 type Room = BaseRoom;
 type Person = { id: string; name: string; samePlan: string | null; neighborhood: string; sameArea: boolean; newHere?: boolean; shared: string[]; photo: string; friend: FriendStatus; mutual: number };
@@ -36,32 +37,48 @@ export default function Nearby({ searchParams }: { searchParams: Promise<{ tab?:
   const [city, setCity] = useState("");
   // friends who aren't in the People list (it only shows the closest matches)
   const [offList, setOffList] = useState(0);
+  const [peopleFailed, setPeopleFailed] = useState(false);
+  const [roomsFailed, setRoomsFailed] = useState(false);
   const reduce = useReducedMotion();
 
-  useEffect(() => {
+  const loadPeople = useCallback(() => {
     fetch("/api/meet/people")
-      .then((r) => r.json())
+      .then((r) => (r.ok ? r.json() : Promise.reject(r.status)))
       .then((d) => {
+        setPeopleFailed(false);
         setPeople(d.people ?? []);
         const listed = ((d.people ?? []) as Person[]).filter((p) => p.friend === "friends").length;
         setOffList(Math.max(0, (d.friendCount ?? 0) - listed));
         setArea(d.you?.neighborhood ?? "");
         setCity(d.you?.city ?? "");
       })
-      .catch(() => setPeople([]));
+      .catch(() => {
+        setPeopleFailed(true);
+        setPeople((cur) => cur ?? []);
+      });
   }, []);
+  useEffect(() => loadPeople(), [loadPeople]);
 
+  const loadRooms = useCallback(
+    () =>
+      fetch("/api/meet/vibes")
+        .then((r) => (r.ok ? r.json() : Promise.reject(r.status)))
+        .then((d) => {
+          setRooms(d.vibes ?? []);
+          setRoomsFailed(false);
+        })
+        .catch(() => {
+          setRoomsFailed(true);
+          setRooms((r) => r ?? []);
+        }),
+    [],
+  );
   // Rooms are live, so their counts refresh while the screen is visible.
   useEffect(() => {
-    const load = () =>
-      fetch("/api/meet/vibes")
-        .then((r) => r.json())
-        .then((d) => setRooms(d.vibes ?? []))
-        .catch(() => setRooms((r) => r ?? []));
-    load();
-    const t = setInterval(() => !document.hidden && load(), POLL_MS);
+    loadRooms();
+    const t = setInterval(() => !document.hidden && loadRooms(), POLL_MS);
     return () => clearInterval(t);
-  }, []);
+  }, [loadRooms]);
 
   function pick(t: Tab) {
     if (t !== tab) haptic("tick");
@@ -72,6 +89,9 @@ export default function Nearby({ searchParams }: { searchParams: Promise<{ tab?:
   // A card links to one room, so it shows that room's own count: the same number the room shows inside.
   const groups = groupRooms(rooms ?? []).map((g) => ({ ...g, live: rooms?.find((r) => r.id === g.id)?.live ?? g.live }));
   const inRooms = groups.reduce((n, r) => n + r.live, 0);
+  // a city with no rooms: People is the whole screen (a failed load is not "none")
+  const noRooms = rooms !== null && !roomsFailed && groups.length === 0;
+  const shown: Tab = noRooms ? "people" : tab;
 
   return (
     <div className="px-4 pt-3">
@@ -85,7 +105,7 @@ export default function Nearby({ searchParams }: { searchParams: Promise<{ tab?:
               {area && " · "}
               {inRooms > 0 ? (
                 <>
-                  <Tick n={inRooms} /> people in live rooms
+                  <Tick n={inRooms} /> active in rooms
                 </>
               ) : (
                 "Quiet right now"
@@ -100,11 +120,13 @@ export default function Nearby({ searchParams }: { searchParams: Promise<{ tab?:
       <div role="tablist" aria-label="Nearby" className="mt-5 flex rounded-full bg-surface-2 p-1">
         {(
           [
-            ["rooms", "Live rooms", rooms ? groups.length : undefined],
+            ["rooms", "Rooms", rooms ? groups.length : undefined],
             ["people", "People", people?.length],
           ] as const
-        ).map(([key, label, count]) => {
-          const active = tab === key;
+        )
+          .filter(([key]) => !(noRooms && key === "rooms"))
+          .map(([key, label, count]) => {
+          const active = shown === key;
           return (
             <button
               key={key}
@@ -132,7 +154,7 @@ export default function Nearby({ searchParams }: { searchParams: Promise<{ tab?:
 
       <AnimatePresence mode="wait" initial={false}>
         <motion.div
-          key={tab}
+          key={shown}
           role="tabpanel"
           initial={{ opacity: 0, y: reduce ? 0 : 8 }}
           animate={{ opacity: 1, y: 0 }}
@@ -140,14 +162,14 @@ export default function Nearby({ searchParams }: { searchParams: Promise<{ tab?:
           transition={{ duration: 0.2, ease: EASE }}
           className="mt-5"
         >
-          {tab === "rooms" ? (
+          {shown === "rooms" ? (
             <>
-              <Rooms rooms={rooms ? groups : null} />
+              <Rooms rooms={rooms ? groups : null} failed={roomsFailed && !groups.length} onRetry={() => { setRoomsFailed(false); setRooms(null); loadRooms(); }} />
               {/* the 3D tour needs a skyline we know; other cities get it when they launch */}
               {cityByName(city) && <SpotlightEntry city={city} />}
             </>
           ) : (
-            <People people={people} setPeople={setPeople} offList={offList} />
+            <People people={people} setPeople={setPeople} offList={offList} failed={peopleFailed} onRetry={() => { setPeopleFailed(false); setPeople(null); loadPeople(); }} />
           )}
         </motion.div>
       </AnimatePresence>
@@ -155,7 +177,8 @@ export default function Nearby({ searchParams }: { searchParams: Promise<{ tab?:
   );
 }
 
-function Rooms({ rooms }: { rooms: RoomGroup[] | null }) {
+function Rooms({ rooms, failed, onRetry }: { rooms: RoomGroup[] | null; failed: boolean; onRetry: () => void }) {
+  if (failed) return <RetryCard title="Couldn't load rooms" className="" onRetry={onRetry} />;
   if (!rooms)
     return (
       <div role="status" aria-label="Loading">
@@ -204,19 +227,19 @@ function FeaturedRoom({ room }: { room: RoomGroup }) {
       <span aria-hidden className="pointer-events-none absolute inset-0 bg-[radial-gradient(120%_90%_at_100%_100%,rgba(5,60,32,0.45),transparent_60%)]" />
       <div className="relative">
         <div className="flex items-center justify-between">
-          <span className="inline-flex items-center gap-2 rounded-full bg-white/18 px-2.5 py-1 text-[12px] font-semibold backdrop-blur">
-            <LiveDot className="bg-white" />
-            Busiest right now
+          <span className="inline-flex items-center gap-2 rounded-full bg-black/25 px-2.5 py-1 text-[12px] font-semibold backdrop-blur">
+            {room.live > 0 && <LiveDot className="bg-white" />}
+            {room.live > 0 ? "Busiest right now" : "Good place to start"}
           </span>
-          <span className="min-w-0 truncate text-[13px] text-white/80">{placesLabel(room.places)}</span>
+          <span className="min-w-0 truncate text-[13px] text-white">{placesLabel(room.places)}</span>
         </div>
         <h2 className="mt-5 max-w-[16ch] font-display text-[28px] font-semibold leading-[1.05] text-balance">{room.title}</h2>
-        {room.topic && <p className="mt-1.5 line-clamp-1 text-[14px] text-white/80">{room.topic}</p>}
+        {room.topic && <p className="mt-1.5 line-clamp-1 text-[14px] text-white">{room.topic}</p>}
         <div className="mt-5 flex items-end justify-between gap-3">
           <div className="flex items-center gap-2.5">
             {room.faces?.length ? <Avatars photos={room.faces} max={4} size={34} ring="ring-mint" /> : null}
-            <span className="text-[15px] text-white/85">
-              <Tick n={room.live} className="font-semibold text-white" /> here
+            <span className="text-[15px] text-white">
+              {room.live > 0 ? <><Tick n={room.live} className="font-semibold text-white" /> active</> : "Quiet, say hi first"}
             </span>
           </div>
           <span className="inline-flex h-10 items-center gap-1.5 rounded-full bg-white px-4 text-[14px] font-semibold text-mint-deep">
@@ -236,7 +259,7 @@ function RoomTile({ room }: { room: RoomGroup }) {
         {live ? <LiveDot className="bg-mint-deep" /> : <span className="size-2 rounded-full bg-mint-deep/30" />}
         {live ? (
           <span>
-            <Tick n={room.live} /> here
+            <Tick n={room.live} /> active
           </span>
         ) : (
           "Quiet"
@@ -263,7 +286,11 @@ function People({
   people,
   setPeople,
   offList,
+  failed,
+  onRetry,
 }: {
+  failed: boolean;
+  onRetry: () => void;
   people: Person[] | null;
   setPeople: React.Dispatch<React.SetStateAction<Person[] | null>>;
   offList: number;
@@ -311,6 +338,7 @@ function People({
         ))}
       </div>
     );
+  if (failed && !people.length) return <RetryCard title="Couldn't load people" className="" onRetry={onRetry} />;
   if (!people.length) return <Empty icon={<Users size={22} />} text="Nobody new around you yet" action="Browse plans" href="/meet/plans" />;
 
   // Requests waiting on you sit on top until you answer them.
@@ -330,7 +358,7 @@ function People({
           </div>
           <ul className="space-y-2">
             {asks.map((p) => (
-              <li key={p.id} className="flex items-center gap-3 rounded-3xl bg-surface p-2.5 pr-2.5">
+              <li key={p.id} className="@container flex items-center gap-3 rounded-3xl bg-surface p-2.5 pr-2.5">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={p.photo} alt="" loading="lazy" className="size-11 shrink-0 rounded-full object-cover" />
                 <div className="min-w-0 flex-1">
@@ -344,14 +372,14 @@ function People({
                 >
                   <X size={17} />
                 </button>
-                <FriendButton targetId={p.id} name={p.name} status={p.friend} onChange={(s) => setStatus(p.id, s)} onError={oops} />
+                <FriendButton targetId={p.id} name={p.name} status={p.friend} onChange={(s) => setStatus(p.id, s)} onError={oops} labelClassName="hidden @[21rem]:inline" />
               </li>
             ))}
           </ul>
         </section>
       )}
 
-      <Link href="/meet/you/friends" className="press mb-3 flex items-center justify-between px-1 text-[13px] font-semibold text-mint-deep">
+      <Link href="/meet/you/friends" className="press mb-3 flex min-h-10 items-center justify-between px-1 text-[13px] font-semibold text-mint-deep">
         <span>
           {friendCount > 0 ? `${friendCount} ${friendCount === 1 ? "friend" : "friends"}` : "Add people you've met at plans"}
         </span>
@@ -364,7 +392,7 @@ function People({
         {rest.map((p) => {
           const why = common(p);
           return (
-            <li key={p.id} className="flex items-center gap-3 rounded-3xl bg-surface p-3 pr-3" style={{ boxShadow: "var(--shadow-card)" }}>
+            <li key={p.id} className="@container flex items-center gap-3 rounded-3xl bg-surface p-3 pr-3" style={{ boxShadow: "var(--shadow-card)" }}>
               <Link href={`/meet/people/${p.id}`} className="flex min-w-0 flex-1 items-center gap-3">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={p.photo} alt="" loading="lazy" className="size-12 shrink-0 rounded-full object-cover" />
@@ -383,7 +411,7 @@ function People({
               >
                 {opening === p.id ? <Loader2 size={16} className="animate-spin" /> : p.friend === "friends" ? <MessageCircle size={17} /> : <HiIcon />}
               </button>
-              <FriendButton targetId={p.id} name={p.name} status={p.friend} onChange={(s) => setStatus(p.id, s)} onError={oops} />
+              <FriendButton targetId={p.id} name={p.name} status={p.friend} onChange={(s) => setStatus(p.id, s)} onError={oops} labelClassName="hidden @[21rem]:inline" />
             </li>
           );
         })}
@@ -410,7 +438,7 @@ function SpotlightEntry({ city }: { city: string }) {
   return (
     <Link href="/meet/spotlight" className="press relative mt-6 block h-[148px] overflow-hidden rounded-[28px] bg-hero text-white">
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={coverFor("city", "spotlight", 900)} alt="" className="absolute inset-0 size-full object-cover opacity-70" />
+      <img loading="lazy" decoding="async" src={coverFor("city", "spotlight", 900)} alt="" className="absolute inset-0 size-full object-cover opacity-70" />
       <div className="absolute inset-0 bg-gradient-to-r from-hero via-hero/70 to-transparent" />
       <div className="relative flex h-full flex-col justify-between p-5">
         <span className="text-[13px] text-white/70">City spotlight</span>

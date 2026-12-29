@@ -4,15 +4,14 @@ import { ObjectId } from "mongodb";
 import { getDb } from "@/lib/db";
 import { getCurrentUser } from "@/lib/session";
 import { DEFAULT_CATEGORIES } from "@/lib/config";
+import { pretty } from "@/lib/categoryLabel";
 import { coverFor } from "@/lib/covers";
 import { photoOf } from "@/lib/photos";
 import { friendMap, friendsOf, mutualCount } from "@/lib/friends";
 import { categoriesFor, escapeRegex } from "@/lib/search";
 
 const CATS = DEFAULT_CATEGORIES as { id: string; label: string }[];
-const LABEL: Record<string, string> = Object.fromEntries(CATS.map((c) => [c.id, c.label]));
 const area = (s: unknown) => (typeof s === "string" && s !== "Nearby" ? s : "");
-const pretty = (id: string) => LABEL[id] ?? id.replace(/-/g, " ").replace(/\b\w/g, (m) => m.toUpperCase());
 
 /**
  * One box for the whole app: plans coming up, weekly groups, and people, matched on
@@ -69,7 +68,7 @@ export async function GET(req: Request) {
       return {
         id: String(a._id),
         title: a.title as string,
-        category: pretty(a.category as string),
+        category: pretty(a.category),
         startAt: new Date(a.startAt as string | Date).toISOString(),
         durationMins: Number(a.durationMins) || 90,
         venueName: (a.venueName as string) ?? "",
@@ -84,7 +83,7 @@ export async function GET(req: Request) {
       return {
         id: String(g._id),
         name: g.name as string,
-        category: pretty(g.category as string),
+        category: pretty(g.category),
         neighborhood: area(g.neighborhood),
         memberCount: members.length,
         joined: members.some((m) => String(m.userId) === myId),

@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { ObjectId } from "mongodb";
 import { getDb } from "@/lib/db";
 import { getCurrentUser } from "@/lib/session";
+import { cleanId } from "@/lib/ids";
+import { allow, tooMany } from "@/lib/rateLimit";
 import { hiddenFor } from "@/lib/dating";
 import { asIds, followId, followStatus, follows } from "@/lib/follows";
 import { notify } from "@/lib/notify";
@@ -36,15 +38,17 @@ export async function GET() {
 export async function POST(req: Request) {
   const me = await getCurrentUser();
   if (!me?._id) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
-  const { targetId, action } = await req.json().catch(() => ({}));
+  const { targetId: raw, action } = (await req.json().catch(() => null)) ?? {};
+  const targetId = cleanId(raw);
   const id = String(me._id);
-  if (typeof targetId !== "string" || !ObjectId.isValid(targetId) || targetId === id) return NextResponse.json({ error: "Couldn't find that person" }, { status: 400 });
+  if (!targetId || targetId === id) return NextResponse.json({ error: "Couldn't find that person" }, { status: 400 });
   const d = await getDb();
   const mine = followId(id, targetId);
   const theirs = followId(targetId, id);
 
   if (action === "follow") {
     if ((await hiddenFor(d, me)).has(targetId)) return NextResponse.json({ error: "You can't follow this person" }, { status: 403 });
+    if (!(await allow(d, `follow:${id}`, 200, 86400))) return tooMany("You've followed a lot of people today. Try again tomorrow.");
     const them = await d.collection("users").findOne({ _id: new ObjectId(targetId) }, { projection: { privacy: 1 } });
     if (!them) return NextResponse.json({ error: "Couldn't find that person" }, { status: 404 });
     // not chosen yet counts as private, the safer way round

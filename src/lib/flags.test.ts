@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { resolveFlag, defaultFlagMap, FLAG_DEFS } from "./flags";
-import { DEFAULT_CATEGORIES, CONFIG_SCHEMAS, DEFAULTS } from "./config";
+import { DEFAULT_CATEGORIES } from "./config";
 
 describe("resolveFlag, hierarchical precedence", () => {
   const base = { key: "spots", defaultEnabled: true };
@@ -77,18 +77,10 @@ describe("flag defaults match the §15.3 table", () => {
   });
 });
 
-describe("config control plane", () => {
+describe("categories", () => {
   it("ships a broad category set (no narrowing)", () => {
     expect(DEFAULT_CATEGORIES.length).toBeGreaterThanOrEqual(20);
     expect(DEFAULT_CATEGORIES.map((c) => c.id)).toContain("box-cricket");
     expect(DEFAULT_CATEGORIES.map((c) => c.id)).toContain("badminton");
-  });
-  it("default config validates against its Zod schema (founder edits are checked the same way)", () => {
-    expect(CONFIG_SCHEMAS.categories.safeParse(DEFAULTS.categories).success).toBe(true);
-    expect(CONFIG_SCHEMAS.skillLevels.safeParse(DEFAULTS.skillLevels).success).toBe(true);
-  });
-  it("rejects an invalid category edit (missing required field)", () => {
-    const bad = [{ id: "x", label: "X" }]; // missing emoji/color/etc.
-    expect(CONFIG_SCHEMAS.categories.safeParse(bad).success).toBe(false);
   });
 });

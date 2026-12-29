@@ -97,19 +97,21 @@ export default function AdvertisePage() {
       haptic("success");
       setS((cur) => (cur ? { ...cur, status: "pending", business: { name, reason: "" } } : cur));
       setStep(-1);
+    } catch {
+      setErr("Couldn't send. Check your connection and try again");
     } finally {
       setBusy(false);
     }
   }
 
-  const field = "w-full rounded-2xl border border-line-strong bg-surface px-4 py-3 text-[15px] text-ink outline-none placeholder:text-ink-faint focus:border-mint";
-  const chip = (on: boolean) => `press rounded-full border px-3.5 py-2 text-[13.5px] font-semibold transition-colors ${on ? "border-mint bg-mint text-white" : "border-line-strong bg-surface text-ink-soft"}`;
+  const field = "w-full rounded-2xl border border-line-strong bg-surface px-4 py-3 text-[16px] text-ink outline-none placeholder:text-ink-faint focus:border-mint";
+  const chip = (on: boolean) => `press min-h-10 rounded-full border px-3.5 py-2 text-[13.5px] font-semibold transition-colors ${on ? "border-mint bg-mint text-[#07130d]" : "border-line-strong bg-surface text-ink-soft"}`;
   const label = "mb-2 mt-5 block px-1 text-[13px] font-semibold text-ink-faint";
 
   if (!s) return <div role="status" aria-label="Loading" className="grid h-dvh place-items-center"><Loader2 className="animate-spin text-ink-faint" /></div>;
 
   return (
-    <div className="mx-auto min-h-dvh max-w-[480px] px-5 pb-16 pt-[max(1.25rem,env(safe-area-inset-top))]">
+    <main className="mx-auto min-h-dvh max-w-[480px] px-5 pb-16 pt-[max(1.25rem,env(safe-area-inset-top))]">
       <button onClick={() => (step > -1 ? setStep(step - 1) : router.back())} aria-label="Back" className="press mb-4 grid size-10 place-items-center rounded-full bg-surface text-ink-soft" style={{ boxShadow: "var(--shadow-card)" }}>
         <ArrowLeft size={18} />
       </button>
@@ -133,7 +135,7 @@ export default function AdvertisePage() {
                     const on = reach === r.id;
                     return (
                       <button key={r.id} type="button" role="radio" aria-checked={on} onClick={() => setReach(r.id)} className={`press flex w-full gap-3 rounded-3xl border p-4 text-left ${on ? "border-mint bg-mint-soft" : "border-line-strong bg-surface"}`}>
-                        <span className={`grid size-10 shrink-0 place-items-center rounded-full ${on ? "bg-mint text-white" : "bg-surface-2 text-ink-soft"}`}><Icon size={18} /></span>
+                        <span className={`grid size-10 shrink-0 place-items-center rounded-full ${on ? "bg-mint text-[#07130d]" : "bg-surface-2 text-ink-soft"}`}><Icon size={18} /></span>
                         <span className="min-w-0">
                           <span className="block text-[15.5px] font-semibold text-ink">{r.title}</span>
                           <span className="block text-[13px] text-ink-soft">{r.line}</span>
@@ -160,7 +162,7 @@ export default function AdvertisePage() {
                       {s.areas.map((a) => <button key={a} type="button" aria-pressed={area === a} onClick={() => setArea(a)} className={`${chip(area === a)} shrink-0`}>{a}</button>)}
                     </div>
                   ) : (
-                    <input value={area} onChange={(e) => setArea(e.target.value)} placeholder="Area" className={field} />
+                    <input value={area} onChange={(e) => setArea(e.target.value)} aria-label="Area" placeholder="Area" className={field} />
                   )}
                   <label className={label} htmlFor="baddr">Full address</label>
                   <textarea id="baddr" value={address} onChange={(e) => setAddress(e.target.value)} maxLength={200} rows={2} placeholder="Shop no., street, landmark" className={`${field} resize-none`} />
@@ -191,7 +193,7 @@ export default function AdvertisePage() {
                 <div className="mt-4 space-y-2.5">
                   {RULES.map((r, i) => (
                     <button key={r} type="button" role="checkbox" aria-checked={ticks[i]} onClick={() => setTicks((t) => t.map((v, j) => (j === i ? !v : v)))} className={`press flex w-full items-start gap-3 rounded-2xl border p-4 text-left ${ticks[i] ? "border-mint bg-mint-soft" : "border-line-strong bg-surface"}`}>
-                      <span className={`mt-0.5 grid size-5 shrink-0 place-items-center rounded-md border ${ticks[i] ? "border-mint bg-mint text-white" : "border-line-strong"}`}>{ticks[i] && <Check size={13} strokeWidth={3} />}</span>
+                      <span className={`mt-0.5 grid size-5 shrink-0 place-items-center rounded-md border ${ticks[i] ? "border-mint bg-mint text-[#07130d]" : "border-line-strong"}`}>{ticks[i] && <Check size={13} strokeWidth={3} />}</span>
                       <span className="text-[14px] leading-snug text-ink">{r}</span>
                     </button>
                   ))}
@@ -228,13 +230,13 @@ export default function AdvertisePage() {
               if (step < 4) setStep(step + 1);
               else send();
             }}
-            className={`press mt-6 flex h-14 w-full items-center justify-center gap-2 rounded-full text-[16px] font-semibold ${stepProblem || (step === 4 && waitLeft > 0) ? "bg-surface-2 text-ink-faint" : "bg-ink text-bg"}`}
+            className={`press mt-6 flex h-[52px] w-full items-center justify-center gap-2 rounded-full text-[16px] font-semibold ${stepProblem || (step === 4 && waitLeft > 0) ? "bg-surface-2 text-ink-faint" : "bg-ink text-bg"}`}
           >
             {busy ? <Loader2 size={18} className="animate-spin" /> : step < 4 ? "Continue" : waitLeft > 0 ? `Check the details · ${waitLeft}s` : "Send for review"}
           </button>
         </>
       )}
-    </div>
+    </main>
   );
 }
 
@@ -280,11 +282,11 @@ function Intro({ s, onBegin }: { s: State; onBegin: () => void }) {
       <div className="mt-8">
         {s.status === "signed-out" ? (
           <>
-            <Link href="/welcome" className="press flex h-14 w-full items-center justify-center rounded-full bg-ink text-[16px] font-semibold text-bg">Sign in to apply</Link>
+            <Link href="/welcome" className="press flex h-[52px] w-full items-center justify-center rounded-full bg-ink text-[16px] font-semibold text-bg">Sign in to apply</Link>
             <p className="mt-2 text-center text-[12.5px] text-ink-faint">Applications need a Spot account with a verified phone.</p>
           </>
         ) : s.status === "approved" ? (
-          <Link href="/business/ads" className="press flex h-14 w-full items-center justify-center rounded-full bg-ink text-[16px] font-semibold text-bg">Go to {s.business?.name ?? "your"} ads</Link>
+          <Link href="/business/ads" className="press flex h-[52px] w-full items-center justify-center rounded-full bg-ink text-[16px] font-semibold text-bg">Go to {s.business?.name ?? "your"} ads</Link>
         ) : s.status === "pending" ? (
           <div role="status" className="flex gap-3 rounded-3xl bg-mint-soft p-4">
             <Clock size={20} className="mt-0.5 shrink-0 text-mint-deep" />
@@ -295,7 +297,7 @@ function Intro({ s, onBegin }: { s: State; onBegin: () => void }) {
         ) : (
           <>
             {s.status === "rejected" && <p className="mb-3 rounded-3xl bg-rose-soft p-4 text-[13.5px] text-ink">We couldn&apos;t approve {s.business?.name}{s.business?.reason ? `: ${s.business.reason}` : ""}. You can apply once more.</p>}
-            <button onClick={onBegin} className="press flex h-14 w-full items-center justify-center rounded-full bg-ink text-[16px] font-semibold text-bg">Apply to advertise</button>
+            <button onClick={onBegin} className="press flex h-[52px] w-full items-center justify-center rounded-full bg-ink text-[16px] font-semibold text-bg">Apply to advertise</button>
             <p className="mt-2 text-center text-[12.5px] text-ink-faint">Takes about 3 minutes. No payment until you&apos;re approved.</p>
           </>
         )}

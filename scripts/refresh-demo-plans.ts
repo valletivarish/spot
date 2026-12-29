@@ -13,13 +13,15 @@ import { getDb } from "../src/lib/db";
 import { fillDemoPeople } from "../src/lib/demoPeople";
 import { signUpDemo } from "../src/lib/tableDemo";
 import { isDemoPhone, rollForward } from "../src/lib/rollForward";
+import { isDemoSeed } from "../src/lib/photos";
 
 async function main() {
   const dry = process.argv.includes("--dry-run");
   const d = await getDb();
   const now = new Date();
-  const users = await d.collection("users").find({}, { projection: { phone: 1 } }).toArray();
-  const demo = new Set(users.filter((u) => isDemoPhone(u.phone)).map((u) => String(u._id)));
+  const users = await d.collection("users").find({}, { projection: { phone: 1, avatarSeed: 1 } }).toArray();
+  // the number range alone could be a real person's: they must have a demo name seed too
+  const demo = new Set(users.filter((u) => isDemoPhone(u.phone) && isDemoSeed(u.avatarSeed)).map((u) => String(u._id)));
   const withMemories = new Set((await d.collection("recaps").distinct("activityId")).map(String));
 
   const past = await d.collection("activities").find({ status: "active", startAt: { $lt: now } }).toArray();

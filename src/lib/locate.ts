@@ -29,12 +29,15 @@ export function locateMe(): Promise<Located> {
             headers: { "content-type": "application/json" },
             body: JSON.stringify({ lat, lng, city, neighborhood }),
           });
-          if (!r.ok) throw new Error();
+          if (!r.ok) {
+            const e = await r.json().catch(() => ({}));
+            throw new Error(typeof e?.error === "string" && e.error.length < 120 ? e.error : "Couldn't save your location. Try again.");
+          }
           // the server names launch cities from the coordinates ("Bangalore" comes back as Bengaluru)
           const saved = await r.json().catch(() => ({}));
           resolve({ lat, lng, neighborhood: saved.neighborhood || neighborhood, city: saved.city || city });
-        } catch {
-          reject(new Error("Couldn't save your location. Try again."));
+        } catch (e) {
+          reject(e instanceof Error && e.message ? e : new Error("Couldn't save your location. Try again."));
         }
       },
       (e) => reject(new Error(e.code === e.PERMISSION_DENIED ? "Location is blocked. Allow it in your browser settings." : "Couldn't find you. Try again.")),

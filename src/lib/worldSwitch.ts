@@ -150,7 +150,7 @@ const HEART =
 
 // fetch the faces early, so they are decoded before anyone taps
 if (typeof window !== "undefined") {
-  const load = () => [...CROWD, ...PAIR].forEach((id) => { new Image().src = `/img/people/${id}.jpg`; });
+  const load = () => [...CROWD, ...PAIR].forEach((id) => { new Image().src = `/img/people/${id}-s.webp`; });
   if ("requestIdleCallback" in window) requestIdleCallback(load);
   else setTimeout(load, 1500);
 }
@@ -193,7 +193,7 @@ function people(stage: HTMLElement, kind: "pair" | "crowd"): HTMLElement[] {
     stage.append(outer);
     return { outer, inner };
   };
-  const face = (id: string) => make(`background:url(/img/people/${id}.jpg) center 30%/cover`, S, 2);
+  const face = (id: string) => make(`background:url(/img/people/${id}-s.webp) center 30%/cover`, S, 2);
   const angle = (k: number) => -Math.PI / 2 + (k / 8) * Math.PI * 2;
   // a swirl: angle and radius change together, sampled so the effect's easing shapes the whole path
   const swirl = (a0: number, a1: number, r0: number, r1: number, s0: number, s1: number) =>

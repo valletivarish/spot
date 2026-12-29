@@ -23,7 +23,8 @@ describe("rollForward", () => {
 
 it("isDemoPhone matches only seed numbers", () => {
   expect(isDemoPhone("9000000001")).toBe(true);
-  expect(isDemoPhone("9010000012")).toBe(true);
+  expect(isDemoPhone("9001000012")).toBe(true);
+  expect(isDemoPhone("9012345678")).toBe(false);
   expect(isDemoPhone("8123456789")).toBe(false);
   expect(isDemoPhone("900000001")).toBe(false);
   expect(isDemoPhone(undefined)).toBe(false);

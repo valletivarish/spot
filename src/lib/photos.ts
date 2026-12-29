@@ -11,13 +11,13 @@ const PINNED: Record<string, readonly string[]> = {
   female: ["priya-sharma0", "sneha-nair0", "ananya-iyer0", "divya-menon0", "meera-krishnan0", "pooja-hegde0", "nisha-pillai0", "kavya-desai0", "riya-kapoor0", "shreya-bose1", "tanvi-shah1", "lakshmi-raghavan1", "ishita-roy1", "aishwarya-rao1", "sakshi-agarwal1", "neha-saxena1", "aparna-kamath1", "sruthi-menon1"],
 };
 
-function portraitFor(seed: string, gender?: string): string {
+function portraitFor(seed: string, gender?: string, small = false): string {
   const h = hashString(seed);
   const g = gender === "female" || gender === "male" ? gender : h % 2 === 0 ? "female" : "male";
   const list = g === "female" ? FEMALE_FACES : MALE_FACES;
   const pinned = PINNED[g].indexOf(seed);
   const id = list[(pinned >= 0 ? pinned : h) % list.length]; // ponytail: 8 female faces for 18 pinned women, so some repeat
-  return `/img/people/${id}.jpg`;
+  return `/img/people/${id}${small ? "-s" : ""}.webp`;
 }
 
 // Real sign-ups get a seed like "u9848012345mbx2k" (see auth/verify); demo people have name seeds.
@@ -28,6 +28,8 @@ export const FACE_FIELDS = { name: 1, photoId: 1, avatarSeed: 1, gender: 1 } as 
 type Face = { _id?: unknown; name?: unknown; photoId?: unknown; avatarSeed?: unknown; gender?: unknown; datingPhotoIds?: unknown } | null | undefined;
 
 export const photoUrl = (id: unknown) => `/api/photos/${String(id)}`;
+/** The 320px version, for round faces and rows. */
+export const smallPhotoUrl = (id: unknown) => `${photoUrl(id)}?s=1`;
 
 const TONES = ["#0a8b4b", "#b4552d", "#2f6f8f", "#8a4b7d", "#8a6a12", "#4d5bb0"];
 /** Initials on a plain colour, as an image URL, for people who haven't added a photo. */
@@ -40,8 +42,8 @@ export function initialsPhoto(name: unknown): string {
 
 /** Someone's face on Friends: their own photo, a stock portrait for demo people, else initials. Never a made-up face for a real person. */
 export function photoOf(u: Face): string {
-  if (u?.photoId) return photoUrl(u.photoId);
-  if (isDemoSeed(u?.avatarSeed)) return portraitFor(u.avatarSeed, u.gender as string | undefined);
+  if (u?.photoId) return smallPhotoUrl(u.photoId);
+  if (isDemoSeed(u?.avatarSeed)) return portraitFor(u.avatarSeed, u.gender as string | undefined, true);
   return initialsPhoto(u?.name);
 }
 

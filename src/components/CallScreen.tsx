@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { motion } from "framer-motion";
 import { Mic, MicOff, Phone, PhoneOff, ShieldCheck, Video, VideoOff } from "lucide-react";
 import { haptic } from "@/lib/haptics";
+import { useDialog } from "./useDialog";
 import type { Signal } from "@/lib/calls";
 
 export type CallSignal = { type: Signal; data: unknown; video: boolean; from: string };
@@ -11,6 +12,7 @@ export type CallStart = { dir: "out" | "in"; video: boolean };
 
 const ICE: RTCConfiguration = { iceServers: [{ urls: ["stun:stun.l.google.com:19302", "stun:stun1.l.google.com:19302"] }] };
 const RING_FOR_MS = 35000;
+const CONNECT_MS = 20000; // how long "connecting" may take before the call is given up
 const DROP_AFTER_MS = 8000; // how long a "disconnected" call may try to recover
 const RE_RING_MS = 5000; // keep ringing, so someone who opens the chat a moment later still sees it
 
@@ -53,6 +55,8 @@ export function CallScreen({
     phaseRef.current = p;
     setPhaseState(p);
   };
+  // Escape must never hang up a call: focus is held inside, but only the End button ends it
+  const box = useDialog(() => {});
   const localEl = useRef<HTMLVideoElement>(null);
   const remoteEl = useRef<HTMLVideoElement>(null);
 
@@ -128,8 +132,18 @@ export function CallScreen({
     const s = await media(withVideo);
     if (!s) return;
     peer(s);
-    send("accept", null, { video: withVideo });
+    const r = await send("accept", null, { video: withVideo });
+    // the server did not take the answer: nobody is on the other end, so let go of the camera and mic
+    if (!r?.ok) finish("Couldn't answer the call. Try again from the chat.");
   }
+
+  // "connecting" must not hang for ever (a handshake that never completes keeps the camera and mic on)
+  useEffect(() => {
+    if (phase !== "connecting") return;
+    const t = setTimeout(() => phaseRef.current === "connecting" && finish("Couldn't connect. Try calling again."), CONNECT_MS);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [phase]);
 
   // incoming: stop ringing after a while, in case the caller's hang-up never arrived
   useEffect(() => {
@@ -235,7 +249,9 @@ export function CallScreen({
 
   return (
     <motion.div
+      ref={box}
       role="dialog"
+      aria-modal="true"
       aria-label={`Call with ${first}`}
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}

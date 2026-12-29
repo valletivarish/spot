@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { ArrowLeft, BadgeCheck, Gift, Loader2, MapPin, Navigation } from "lucide-react";
 import { Skeleton } from "@/components/Skeleton";
 import { haptic } from "@/lib/haptics";
+import { RetryCard } from "@/components/RetryCard";
 import type { Perk } from "@/lib/perks";
 
 /** A sponsor's perk: what it is, where, and your code to show at the counter. */
@@ -15,26 +16,32 @@ export default function PerkPage() {
   const [code, setCode] = useState<string | null>(null);
   const [gone, setGone] = useState("");
   const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const [err, setErr] = useState("");
 
-  useEffect(() => {
+  const load = useCallback(() => {
     fetch(`/api/meet/perks/${id}`)
       .then(async (r) => {
-        const d = await r.json();
-        if (!r.ok) return setGone(d.error ?? "This perk has ended");
+        const d = await r.json().catch(() => ({}));
+        if (r.status === 404) return setGone(d.error ?? "This perk has ended");
+        if (!r.ok) return setFailed(true);
         setPerk(d.perk);
         setCode(d.code);
       })
-      .catch(() => setGone("No connection. Try again"));
+      .catch(() => setFailed(true));
   }, [id]);
+  useEffect(() => load(), [load]);
 
   async function getCode() {
+    if (busy) return;
     setBusy(true);
+    setErr("");
     const r = await fetch(`/api/meet/perks/${id}`, { method: "POST" }).catch(() => null);
     const d = await r?.json().catch(() => null);
     setBusy(false);
     if (!r?.ok) {
       haptic("warning");
-      return setGone(d?.error ?? "Couldn't get a code. Try again");
+      return setErr(d?.error ?? "Couldn't get a code. Try again");
     }
     haptic("success");
     setCode(d.code);
@@ -56,7 +63,7 @@ export default function PerkPage() {
       <div className="relative h-[38vh] min-h-[260px] overflow-hidden bg-surface-2">
         {perk && (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={perk.photo} alt="" className="absolute inset-0 size-full object-cover" />
+          <img loading="lazy" decoding="async" src={perk.photo} alt="" className="absolute inset-0 size-full object-cover" />
         )}
         <div className="absolute inset-x-0 bottom-0 h-2/3 bg-gradient-to-t from-bg via-bg/70 to-transparent" />
         <button onClick={() => router.back()} aria-label="Back" className="press absolute left-4 top-3 grid size-10 place-items-center rounded-full bg-black/25 text-white backdrop-blur-md">
@@ -67,7 +74,8 @@ export default function PerkPage() {
         <span className="inline-flex items-center gap-1 rounded-full bg-[#fff1c7] px-2.5 py-1 text-[12px] font-semibold text-[#7a4a00]">
           <Gift size={13} /> Partner perk · Sponsored
         </span>
-        {!perk && !gone && !code && (
+        {failed && !perk && !code && <RetryCard title="Couldn't load this perk" className="mt-4" onRetry={() => { setFailed(false); load(); }} />}
+        {!perk && !gone && !code && !failed && (
           <div role="status" aria-label="Loading perk" className="mt-3 space-y-2">
             <Skeleton className="h-8 w-3/4" />
             <Skeleton className="h-4 w-1/2" />
@@ -96,6 +104,7 @@ export default function PerkPage() {
                 {busy ? <Loader2 size={18} className="animate-spin" /> : <Gift size={18} />} Get my code
               </button>
             )}
+            {err && <p role="alert" className="mt-2 text-center text-[13px] font-semibold text-rose">{err}</p>}
             {maps && (
               <a href={maps} target="_blank" rel="noopener noreferrer" className="press mt-3 flex h-12 w-full items-center justify-center gap-2 rounded-2xl border border-line bg-surface text-[15px] font-semibold text-ink">
                 <Navigation size={16} /> Directions

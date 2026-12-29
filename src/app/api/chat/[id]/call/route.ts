@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { ObjectId } from "mongodb";
 import { getDb } from "@/lib/db";
 import { getCurrentUser } from "@/lib/session";
+import { cleanId } from "@/lib/ids";
 import { convoKey, publish } from "@/lib/liveBus";
 import { convoFor, typedCounts } from "@/lib/chatAccess";
 import { callState, fmtCall, isSignal, MAX_CALL_SECS } from "@/lib/calls";
@@ -18,7 +19,7 @@ const ALWAYS = new Set(["end", "decline", "busy"]);
 export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const me = await getCurrentUser();
   if (!me?._id) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
-  const { id } = await params;
+  const id = cleanId((await params).id) ?? "";
   const d = await getDb();
   const ctx = await convoFor(d, me, id);
   if ("status" in ctx) return NextResponse.json({ error: "not allowed" }, { status: ctx.status });
@@ -42,8 +43,28 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     if (!callState(mine, theirs, Boolean(convo.closed)).unlocked) return NextResponse.json({ error: "Calls aren't unlocked in this chat yet" }, { status: 409 });
   }
 
-  // a new ring clears any call left over from a page that closed mid-call
-  if (b.type === "ring") await d.collection("convos").updateOne({ _id }, { $unset: { callLive: "" }, $set: { callRing: { from: myId, at: new Date() } } });
+  // a call nobody picked up leaves "Missed call" in the thread, once per ring: whoever clears the ring (findOneAndUpdate) is the one who logs it
+  const missed = async (ring: { from?: string; video?: boolean } | undefined) => {
+    if (!ring?.from) return;
+    const now = new Date();
+    const text = "Missed call";
+    await d.collection("messages").insertOne({ convoId: id, fromId: ring.from, text, call: { secs: 0, video: ring.video !== false, missed: true }, createdAt: now });
+    await d.collection("convos").updateOne({ _id }, { $set: { lastMessageAt: now, lastText: text, lastFrom: ring.from } });
+    publish(convoKey(id));
+  };
+
+  // a new ring clears any call left over from a page that closed mid-call (and a ring nobody answered is a missed call)
+  if (b.type === "ring") {
+    const before = await d.collection("convos").findOneAndUpdate({ _id }, { $unset: { callLive: "" }, $set: { callRing: { from: myId, at: new Date(), video } } });
+    const old = before?.callRing as { from?: string; at?: Date; video?: boolean } | undefined;
+    if (old && Date.now() - new Date(old.at ?? 0).getTime() > 20_000) await missed(old);
+  }
+  // the caller hangs up before an answer, or the other person declines or is busy: the ring ends unanswered
+  if (b.type === "end" || b.type === "decline" || b.type === "busy") {
+    const ringer = b.type === "end" ? myId : otherId;
+    const gone = await d.collection("convos").findOneAndUpdate({ _id, "callRing.from": ringer }, { $unset: { callRing: "" } });
+    await missed(gone?.callRing as { from?: string; video?: boolean } | undefined);
+  }
   // the person being called picks up: the call starts now, but only if the other person rang in the last minute
   if (b.type === "accept") {
     const r = await d.collection("convos").updateOne(

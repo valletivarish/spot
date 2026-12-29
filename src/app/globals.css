@@ -18,6 +18,7 @@
   --color-line-strong: var(--line-strong);
 
   --color-rose: var(--rose);
+  --text-color-rose: var(--rose-ink); /* rose words and icons; fills keep --rose, which white text can sit on */
   --color-rose-deep: var(--rose-deep);
   --color-rose-soft: var(--rose-soft);
   --color-ember: var(--ember);
@@ -46,12 +47,13 @@
   --sk-hi: #3d302d;
   --ink: #f8f1ea;
   --ink-soft: #c3b6ac;
-  --ink-faint: #8d7f76;
+  --ink-faint: #9a8c83;
   --line: rgba(255, 244, 235, 0.08);
   --line-strong: rgba(255, 244, 235, 0.16);
 
   /* dating - ember & rose */
-  --rose: #e8345d;
+  --rose: #dc2a54;
+  --rose-ink: #f2557a;
   --rose-deep: #d81f4c;
   --rose-soft: rgba(232, 52, 93, 0.16);
   --ember: #ffb27a;
@@ -84,10 +86,11 @@
   --sk-hi: #f7faf7;
   --ink: #13201a;
   --ink-soft: #54635b;
-  --ink-faint: #616e67;
+  --ink-faint: #56635c;
   --line: rgba(18, 40, 28, 0.09);
   --line-strong: rgba(18, 40, 28, 0.17);
 
+  --rose-ink: #c81e48;
   --mint: #0a8447;
   --mint-deep: #076b39;
   --mint-soft: #d6f3e3;
@@ -121,13 +124,34 @@ body {
   overscroll-behavior-y: none;
 }
 
+/* past phone width the app is a sheet on a desk: the desk takes the world's colour, and the sheet gets an edge */
+@media (min-width: 520px) {
+  body:has(.theme-day) {
+    background: #dbe5de;
+  }
+  .grain {
+    box-shadow: 0 0 0 1px var(--line), 0 40px 90px -30px rgba(0, 0, 0, 0.55);
+  }
+  .grain:has(.theme-day) {
+    box-shadow: 0 0 0 1px rgba(18, 40, 28, 0.07), 0 40px 90px -40px rgba(18, 40, 28, 0.35);
+  }
+}
+
 ::selection {
   background: var(--rose);
   color: #fff;
 }
 
-/* Keyboard-focus ring for interactive controls only. Text fields show focus via
-   their own border, so they are excluded to avoid a stray box around inputs. */
+/* Keyboard-focus ring. Browsers count a tapped text field as focus-visible too, so
+   fields get a quieter ring that sits on their own edge. */
+input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"]):focus-visible,
+textarea:focus-visible,
+select:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--focus) 55%, transparent);
+  outline-offset: -1px;
+}
+input:is([type="checkbox"], [type="radio"], [type="range"]):focus-visible,
+[role="slider"]:focus-visible,
 a:focus-visible,
 button:focus-visible,
 [role="button"]:focus-visible,

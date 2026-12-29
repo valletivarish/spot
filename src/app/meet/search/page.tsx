@@ -1,5 +1,6 @@
 "use client";
 
+import { smallCover } from "@/lib/covers";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
@@ -58,6 +59,7 @@ export default function SearchPage() {
 
   return (
     <div className="px-4 pt-1">
+      <h1 className="sr-only">Search</h1>
       <form
         role="search"
         onSubmit={(e) => {
@@ -81,7 +83,7 @@ export default function SearchPage() {
             onChange={(e) => setQ(e.target.value)}
             placeholder="Plans, groups, people, places"
             aria-label="Search Spot"
-            className="min-w-0 flex-1 bg-transparent text-[15px] text-ink outline-none placeholder:text-ink-faint [&::-webkit-search-cancel-button]:hidden"
+            className="min-w-0 flex-1 bg-transparent text-[16px] text-ink outline-none placeholder:text-ink-faint [&::-webkit-search-cancel-button]:hidden"
           />
           {q && (
             <button type="button" onClick={() => (setQ(""), box.current?.focus())} aria-label="Clear" className="press -mr-1 grid size-7 place-items-center rounded-full bg-surface-2 text-ink-soft">
@@ -152,7 +154,7 @@ export default function SearchPage() {
               {shown.plans.map((p) => (
                 <Link key={p.id} href={`/meet/plans/${p.id}`} className="press flex items-center gap-3 rounded-2xl bg-surface p-2.5" style={{ boxShadow: "var(--shadow-card)" }}>
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={p.cover} alt="" className="size-14 shrink-0 rounded-xl object-cover" />
+                  <img loading="lazy" decoding="async" src={smallCover(p.cover)} alt="" className="size-14 shrink-0 rounded-xl object-cover" />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-[15px] font-semibold text-ink">{p.title}</span>
                     <span className="block truncate text-[12.5px] text-ink-soft">{[p.venueName || p.neighborhood, p.going ? `${p.going} going` : ""].filter(Boolean).join(" · ")}</span>
@@ -170,7 +172,7 @@ export default function SearchPage() {
               {shown.groups.map((g) => (
                 <Link key={g.id} href={`/meet/groups/${g.id}`} className="press flex items-center gap-3 rounded-2xl bg-surface p-2.5" style={{ boxShadow: "var(--shadow-card)" }}>
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={g.cover} alt="" className="size-14 shrink-0 rounded-xl object-cover" />
+                  <img loading="lazy" decoding="async" src={smallCover(g.cover)} alt="" className="size-14 shrink-0 rounded-xl object-cover" />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-[15px] font-semibold text-ink">{g.name}</span>
                     <span className="flex items-center gap-1 text-[12.5px] text-ink-soft">
@@ -212,7 +214,7 @@ function PersonRow({ p, onError }: { p: Person; onError: (m: string) => void }) 
   return (
     <div className="flex items-center gap-3 rounded-2xl bg-surface p-2.5" style={{ boxShadow: "var(--shadow-card)" }}>
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={p.photo} alt="" className="size-12 shrink-0 rounded-full object-cover" />
+      <img loading="lazy" decoding="async" src={p.photo} alt="" className="size-12 shrink-0 rounded-full object-cover" />
       <span className="min-w-0 flex-1">
         <span className="block truncate text-[15px] font-semibold text-ink">{p.name}</span>
         {sub && <span className="block truncate text-[12.5px] text-ink-soft">{sub}</span>}

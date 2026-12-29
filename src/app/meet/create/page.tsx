@@ -1,5 +1,6 @@
 "use client";
 
+import { useProfile } from "../profile";
 import { Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
@@ -46,31 +47,22 @@ function CreatePlan() {
   const [minAt] = useState(() => toLocalInput(new Date()));
   const [venueName, setVenue] = useState("");
   const [area, setArea] = useState(""); // the picked venue's neighbourhood
-  const [myArea, setMyArea] = useState("");
   const [coords, setCoords] = useState<{ lat: number; lng: number } | null>(
     null,
   );
   const [capacity, setCapacity] = useState(8);
   const [skillLevel, setSkill] = useState("all-levels");
   const [womenOnly, setWomen] = useState(false);
-  const [audience, setAudience] = useState<Audience>(ANYONE);
-  const [isPrivate, setIsPrivate] = useState(false);
+  const [picked, setAudience] = useState<Audience | null>(null);
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
   const [err, setErr] = useState("");
 
-  useEffect(() => {
-    fetch("/api/me/profile")
-      .then((r) => r.json())
-      .then((d) => {
-        setMyArea(d?.neighborhood && d.neighborhood !== "Nearby" ? d.neighborhood : (d?.city ?? ""));
-        // a private account's plan reaches friends and followers, or the whole group when it's a group's
-        if (d?.privacy !== "private" || groupId) return;
-        setIsPrivate(true);
-        setAudience((a) => (a.who === "everyone" ? { ...a, who: "followers" } : a));
-      })
-      .catch(() => {});
-  }, [groupId]);
+  const d = useProfile().profile;
+  const myArea = d ? (d.neighborhood && d.neighborhood !== "Nearby" ? d.neighborhood : (d.city ?? "")) : "";
+  // a private account's plan reaches friends and followers, or the whole group when it's a group's
+  const isPrivate = d?.privacy === "private" && !groupId;
+  const audience = picked ?? (isPrivate ? { ...ANYONE, who: "followers" as const } : ANYONE);
 
   const past = Boolean(startAt) && startAt < minAt; // same format, so string order is time order
   const valid = title.trim() && startAt && !past;
@@ -125,7 +117,7 @@ function CreatePlan() {
   }
 
   const field =
-    "w-full rounded-2xl border border-line-strong bg-bg-2 px-4 py-3 text-[15px] text-ink outline-none transition-[border-color,box-shadow] duration-200 placeholder:text-ink-faint focus:border-mint focus:ring-4 focus:ring-mint/15";
+    "w-full rounded-2xl border border-line-strong bg-bg-2 px-4 py-3 text-[16px] text-ink outline-none transition-[border-color,box-shadow] duration-200 placeholder:text-ink-faint focus:border-mint focus:ring-4 focus:ring-mint/15";
 
   return (
     <div className="px-4 pt-3 pb-8">
@@ -180,8 +172,9 @@ function CreatePlan() {
       </div>
 
       <div className="stagger mt-6 space-y-5">
-        <Field label="What is the plan">
+        <Field label="What is the plan" htmlFor="plan-title">
           <input
+            id="plan-title"
             value={title}
             onChange={(e) => setTitle(e.target.value)}
             placeholder="Sunday box cricket"
@@ -226,7 +219,7 @@ function CreatePlan() {
                     />
                   )}
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={coverFor(c.id, c.id, 96)} alt="" className="relative size-7 rounded-full object-cover" />
+                  <img loading="lazy" decoding="async" src={coverFor(c.id, c.id, 96)} alt="" className="relative size-7 rounded-full object-cover" />
                   <span className="relative">{c.label}</span>
                 </button>
               );
@@ -234,8 +227,9 @@ function CreatePlan() {
           </div>
         </Field>
 
-        <Field label="When">
+        <Field label="When" htmlFor="plan-when">
           <input
+            id="plan-when"
             type="datetime-local"
             value={startAt}
             min={minAt}
@@ -245,8 +239,9 @@ function CreatePlan() {
           />
         </Field>
 
-        <Field label="Where" className="relative z-20">
+        <Field label="Where" htmlFor="plan-where" className="relative z-20">
           <VenueInput
+            id="plan-where"
             large
             value={venueName}
             onChange={(v) => {
@@ -264,7 +259,7 @@ function CreatePlan() {
         </Field>
 
         <div className="flex gap-3">
-          <Field label="Spots" className="flex-1">
+          <Field label="Spots" htmlFor="plan-spots" className="flex-1">
             <div className="flex items-center rounded-2xl border border-line-strong bg-bg-2 p-1 transition-[border-color,box-shadow] duration-200 focus-within:border-mint focus-within:ring-4 focus-within:ring-mint/15">
               <button
                 type="button"
@@ -278,6 +273,7 @@ function CreatePlan() {
                 <Minus size={16} />
               </button>
               <input
+                id="plan-spots"
                 type="number"
                 inputMode="numeric"
                 min={2}
@@ -285,7 +281,7 @@ function CreatePlan() {
                 value={capacity}
                 onChange={(e) => setCapacity(Number(e.target.value))}
                 onBlur={() => setCapacity(clampCap(capacity))}
-                className="tnum w-full min-w-0 bg-transparent text-center text-[15px] font-semibold text-ink outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none"
+                className="tnum w-full min-w-0 bg-transparent text-center text-[16px] font-semibold text-ink outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none"
               />
               <button
                 type="button"
@@ -300,8 +296,9 @@ function CreatePlan() {
               </button>
             </div>
           </Field>
-          <Field label="Skill" className="flex-1">
+          <Field label="Skill" htmlFor="plan-skill" className="flex-1">
             <select
+              id="plan-skill"
               value={skillLevel}
               onChange={(e) => setSkill(e.target.value)}
               className={`${field} capitalize`}
@@ -446,18 +443,24 @@ function CreatePlan() {
 
 function Field({
   label,
+  htmlFor,
   className = "",
   children,
 }: {
   label: string;
+  htmlFor?: string;
   className?: string;
   children: React.ReactNode;
 }) {
   return (
     <div className={`group ${className}`}>
-      <label className="mb-1.5 block text-[13px] font-semibold text-ink-faint transition-colors duration-200 group-focus-within:text-mint-deep">
-        {label}
-      </label>
+      {htmlFor ? (
+        <label htmlFor={htmlFor} className="mb-1.5 block text-[13px] font-semibold text-ink-faint transition-colors duration-200 group-focus-within:text-mint-deep">
+          {label}
+        </label>
+      ) : (
+        <p className="mb-1.5 block text-[13px] font-semibold text-ink-faint transition-colors duration-200 group-focus-within:text-mint-deep">{label}</p>
+      )}
       {children}
     </div>
   );

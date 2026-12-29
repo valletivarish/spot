@@ -1,6 +1,7 @@
 import { ObjectId } from "mongodb";
 import { getDb } from "@/lib/db";
 import { getCurrentUser } from "@/lib/session";
+import { cleanId } from "@/lib/ids";
 import { roomKey, subscribe } from "@/lib/liveBus";
 
 /**
@@ -11,8 +12,8 @@ import { roomKey, subscribe } from "@/lib/liveBus";
 export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const me = await getCurrentUser();
   if (!me?._id) return new Response("unauthorized", { status: 401 });
-  const { id } = await params;
-  if (!ObjectId.isValid(id)) return new Response("bad id", { status: 400 });
+  const id = cleanId((await params).id);
+  if (!id) return new Response("bad id", { status: 400 });
   const d = await getDb();
   const plan = await d.collection("activities").findOne({ _id: new ObjectId(id) }, { projection: { organizerId: 1, rsvps: 1 } });
   const myId = String(me._id);

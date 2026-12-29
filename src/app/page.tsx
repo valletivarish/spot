@@ -14,7 +14,7 @@ const SIDES = [
     kicker: "Dating",
     title: "Meet someone",
     line: "One profile at a time. People near you, worth the evening.",
-    photo: "https://images.unsplash.com/photo-1516589178581-6cd7833ae3b2?auto=format&fit=crop&w=2160&q=80",
+    photo: "https://images.unsplash.com/photo-1516589178581-6cd7833ae3b2?auto=format&fit=crop&w=1000&q=80",
     Icon: Heart,
     accent: "rose",
   },
@@ -24,7 +24,7 @@ const SIDES = [
     kicker: "Friends",
     title: "Find your people",
     line: "Plans, groups and new faces around your neighborhood.",
-    photo: "https://images.unsplash.com/photo-1511632765486-a01980e01a18?auto=format&fit=crop&w=2160&q=80",
+    photo: "https://images.unsplash.com/photo-1511632765486-a01980e01a18?auto=format&fit=crop&w=1000&q=80",
     Icon: Users,
     accent: "mint",
   },
@@ -45,24 +45,29 @@ export default function Entry() {
   const reduce = useReducedMotion();
   const v = reduce ? { hidden: { opacity: 0 }, show: { opacity: 1, transition: { duration: 0.2 } } } : rise;
 
+  const [failed, setFailed] = useState(false);
+  const [tries, setTries] = useState(0);
+
   useEffect(() => {
     fetch("/api/me/profile")
       .then((r) => {
-        if (!r.ok) {
+        if (r.status === 401) {
           endStaleSession();
           return null;
         }
+        if (!r.ok) throw new Error();
         return r.json();
       })
       .then((d) => {
+        setFailed(false);
         // someone who quit onboarding half way finishes it first (no name or no city yet)
         if (d && (!String(d.name ?? "").trim() || !d.city)) return router.replace("/onboarding");
         // Spot is friends first: unless you chose Dating, there's only one side, so go straight there
         if (d && d.datingStatus !== "on") return router.replace("/meet");
         if (d?.city) setCity(d.city);
       })
-      .catch(() => {});
-  }, [router]);
+      .catch(() => setFailed(true));
+  }, [router, tries]);
 
   function choose(mode: "meet" | "dating", el: HTMLElement) {
     setChosen(mode);
@@ -117,6 +122,16 @@ export default function Entry() {
         Pick where you are tonight. You can switch any time.
       </motion.p>
 
+      {failed && (
+        <div role="alert" className="mt-5 rounded-3xl bg-surface px-5 py-4" style={{ boxShadow: "var(--shadow-card)" }}>
+          <p className="text-[14px] font-semibold text-ink">Couldn&apos;t load your profile</p>
+          <p className="mt-0.5 text-[13px] text-ink-soft">Check your connection. You can still pick a side.</p>
+          <button onClick={() => setTries((n) => n + 1)} className="press mt-3 inline-flex h-10 items-center rounded-full bg-mint px-4 text-[13.5px] font-semibold text-white">
+            Try again
+          </button>
+        </div>
+      )}
+
       <div className="mt-6 flex flex-1 flex-col gap-3.5">
         {SIDES.map((s, i) => {
           const isRose = s.accent === "rose";
@@ -140,6 +155,8 @@ export default function Entry() {
                 className="absolute inset-0 h-full w-full object-cover transition-transform duration-700 ease-[var(--ease-out)] group-hover:scale-[1.04] group-active:scale-105"
               />
               <div className="photo-scrim absolute inset-0" />
+              {/* the text sits on any photo: a strong bottom scrim keeps it at 4.5:1 or better */}
+              <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/60 via-45% to-transparent to-75%" />
               <div
                 className="absolute inset-0 mix-blend-soft-light opacity-40"
                 style={{ background: isRose ? "var(--rose)" : "var(--mint)" }}
@@ -151,14 +168,14 @@ export default function Entry() {
 
               <div className="relative flex h-full flex-col justify-end p-5">
                 <span
-                  className="inline-flex w-fit items-center gap-1.5 rounded-full px-3 py-1 text-[12px] font-semibold text-white backdrop-blur"
-                  style={{ background: isRose ? "rgba(255,71,111,0.85)" : "rgba(31,182,115,0.85)" }}
+                  className="inline-flex w-fit items-center gap-1.5 rounded-full px-3 py-1 text-[12px] font-semibold text-white"
+                  style={{ background: isRose ? "var(--rose)" : "#0a8447" }}
                 >
                   <s.Icon size={12} strokeWidth={2.5} />
                   {s.kicker}
                 </span>
-                <h2 className="mt-3 font-display text-[2rem] font-normal leading-none text-white [text-shadow:0_1px_14px_rgba(0,0,0,0.35)]">{s.title}</h2>
-                <p className="mt-2 max-w-[26ch] text-[13.5px] leading-snug text-white/85">{s.line}</p>
+                <h2 className="mt-3 font-display text-[2rem] font-normal leading-none text-white [text-shadow:0_1px_3px_rgba(0,0,0,0.6),0_2px_16px_rgba(0,0,0,0.5)]">{s.title}</h2>
+                <p className="mt-2 max-w-[26ch] text-[14px] leading-snug text-white [text-shadow:0_1px_3px_rgba(0,0,0,0.7),0_1px_10px_rgba(0,0,0,0.5)]">{s.line}</p>
 
                 <span className="absolute right-5 top-5 grid size-11 place-items-center rounded-full bg-black/25 text-white ring-1 ring-inset ring-white/25 backdrop-blur-md transition-[transform,background-color] duration-300 ease-[var(--ease-out)] group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:bg-white/25 group-active:bg-white/30">
                   <ArrowUpRight size={20} />

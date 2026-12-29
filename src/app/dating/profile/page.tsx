@@ -46,6 +46,12 @@ export default function DatingProfile() {
   const [details, setDetails] = useState<DatingDetails | null>(null);
   const [detailsSaved, setDetailsSaved] = useState(false);
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const savedDetails = useRef<DatingDetails | null>(null); // what the server has, to go back to when a save fails
+  const [err, setErr] = useState("");
+  // prompts can only be changed once the saved ones are here: adding one before that would replace them all
+  const [promptsState, setPromptsState] = useState<"loading" | "ok" | "failed">("loading");
+  const [tries, setTries] = useState(0);
+  const [savingDating, setSavingDating] = useState(false);
 
   // details save themselves a moment after the last change
   function changeDetails(d: DatingDetails) {
@@ -54,30 +60,51 @@ export default function DatingProfile() {
     if (saveTimer.current) clearTimeout(saveTimer.current);
     saveTimer.current = setTimeout(async () => {
       const r = await fetch("/api/dating/profile", { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ details: d }) }).catch(() => null);
-      if (r?.ok) setDetailsSaved(true);
+      if (r?.ok) {
+        savedDetails.current = d;
+        setDetailsSaved(true);
+        setErr("");
+      } else {
+        setDetails(savedDetails.current);
+        setErr("Couldn't save your details. They're back to how they were.");
+      }
     }, 700);
   }
 
   useEffect(() => {
     fetch("/api/dating/profile")
-      .then((r) => r.json())
+      .then((r) => {
+        if (!r.ok) throw new Error("profile");
+        return r.json();
+      })
       .then((d) => {
         setPrompts(d.prompts ?? []);
         setDetails(d.details ?? {});
+        savedDetails.current = d.details ?? {};
         setOpener(d.openingQuestion ?? "");
         setSavedOpener(d.openingQuestion ?? "");
+        setPromptsState("ok");
       })
-      .catch(() => {});
-  }, []);
+      .catch(() => setPromptsState("failed"));
+  }, [tries]);
 
-  async function saveDating(body: { prompts?: DatingPrompt[]; openingQuestion?: string }) {
+  // saves prompts or the opening question; on failure `undo` puts the old values back
+  async function saveDating(body: { prompts?: DatingPrompt[]; openingQuestion?: string }, undo: () => void) {
+    if (promptsState !== "ok" || savingDating) return;
+    setSavingDating(true);
+    setErr("");
     const r = await fetch("/api/dating/profile", {
       method: "PATCH",
       headers: { "content-type": "application/json" },
       body: JSON.stringify(body),
     }).catch(() => null);
     const d = await r?.json().catch(() => null);
-    if (!d || d.error) return;
+    setSavingDating(false);
+    if (!r?.ok || !d || d.error) {
+      undo();
+      setErr(d?.error || (r ? "Couldn't save that. It's back to how it was." : "You're offline, so that wasn't saved."));
+      return;
+    }
     haptic("success");
     setPrompts(d.prompts);
     setOpener(d.openingQuestion);
@@ -89,34 +116,56 @@ export default function DatingProfile() {
     const next = [...prompts];
     if (draft.idx < 0) next.push({ q: draft.q, a: draft.a });
     else next[draft.idx] = { q: draft.q, a: draft.a };
+    const was = prompts;
     setPrompts(next);
     setDraft(null);
-    saveDating({ prompts: next });
+    saveDating({ prompts: next }, () => setPrompts(was));
   }
 
   useEffect(() => {
     fetch("/api/me/profile")
-      .then((r) => r.json())
+      .then((r) => {
+        if (!r.ok) throw new Error("profile");
+        return r.json();
+      })
       .then((d) => {
         setP(d);
         setBio(d.bio ?? "");
       })
-      .catch(() => {});
-  }, []);
+      .catch(() => setPromptsState((s) => (s === "ok" ? s : "failed")));
+  }, [tries]);
 
+  // true when the server took it; otherwise shows why and the caller puts the old value back
   async function patch(body: Record<string, unknown>) {
     setSaving(true);
+    setErr("");
     try {
-      await fetch("/api/me/profile", {
+      const r = await fetch("/api/me/profile", {
         method: "PATCH",
         headers: { "content-type": "application/json" },
         body: JSON.stringify(body),
       });
+      if (r.ok) return true;
+      const d = await r.json().catch(() => null);
+      setErr(d?.error || "Couldn't save that. It's back to how it was.");
+    } catch {
+      setErr("You're offline, so that wasn't saved.");
     } finally {
       setSaving(false);
     }
+    return false;
   }
 
+  if (!p && promptsState === "failed")
+    return (
+      <div className="px-8 pt-24 text-center">
+        <h1 className="mb-2 font-display text-[34px] font-semibold leading-none text-ink">Your card</h1>
+        <p className="text-[15px] text-ink-soft">Couldn&apos;t load your profile. Check your connection and try again.</p>
+        <button onClick={() => { setPromptsState("loading"); setTries((n) => n + 1); }} className="press mt-5 h-11 rounded-full bg-rose px-6 text-[15px] font-semibold text-white">
+          Try again
+        </button>
+      </div>
+    );
   if (!p) {
     return (
       <div role="status" aria-label="Loading your profile">
@@ -142,7 +191,12 @@ export default function DatingProfile() {
   return (
     <div>
       <div className="px-4 pt-2">
-        <h1 className="pb-3 font-display text-[32px] font-semibold leading-none text-ink">Your card</h1>
+        <h1 className="pb-3 font-display text-[34px] font-semibold leading-none text-ink">Your card</h1>
+        {err && (
+          <p role="alert" className="mb-3 rounded-2xl border border-line bg-surface px-4 py-2.5 text-[13px] text-ink-soft">
+            {err}
+          </p>
+        )}
         <div className="relative h-[52dvh] w-full overflow-hidden rounded-[32px] bg-surface-2" style={{ boxShadow: "var(--shadow-card)" }}>
           <motion.img
             src={cardPhoto ?? p.datingPhoto}
@@ -181,9 +235,15 @@ export default function DatingProfile() {
             <button
               onClick={() => {
                 if (!editing) return setEditing(true);
-                patch({ bio });
+                const old = p.bio;
                 setEditing(false);
                 setP({ ...p, bio });
+                patch({ bio }).then((ok) => {
+                  if (!ok) {
+                    setP((cur) => cur && { ...cur, bio: old });
+                    setBio(old);
+                  }
+                });
               }}
               disabled={saving}
               className="press -my-2 -mr-3 flex h-10 items-center gap-1.5 rounded-full px-3 text-xs font-semibold text-rose disabled:opacity-60"
@@ -195,12 +255,13 @@ export default function DatingProfile() {
             <div className="pop-in mt-3">
               <textarea
                 autoFocus
+                aria-label="About you"
                 value={bio}
                 onChange={(e) => setBio(e.target.value)}
                 rows={3}
                 maxLength={280}
                 placeholder="Say something that starts a conversation."
-                className="w-full resize-none rounded-2xl border border-line-strong bg-bg-2 px-3.5 py-3 text-[15px] text-ink outline-none placeholder:text-ink-faint focus:border-rose"
+                className="w-full resize-none rounded-2xl border border-line-strong bg-bg-2 px-3.5 py-3 text-[16px] text-ink outline-none placeholder:text-ink-faint focus:border-rose"
               />
             </div>
           ) : (
@@ -222,18 +283,20 @@ export default function DatingProfile() {
                 <div key={pr.q} className="rounded-2xl border border-line bg-bg-2 p-4">
                   <div className="flex items-start gap-2">
                     <p className="flex-1 text-[13px] font-semibold text-ink-soft">{pr.q}</p>
-                    <button onClick={() => setDraft({ idx, q: pr.q, a: pr.a })} aria-label={`Edit ${pr.q}`} className="press -m-1.5 grid size-8 place-items-center rounded-full text-rose">
+                    <button disabled={promptsState !== "ok"} onClick={() => setDraft({ idx, q: pr.q, a: pr.a })} aria-label={`Edit ${pr.q}`} className="press -m-1.5 grid size-8 place-items-center rounded-full text-rose">
                       <Pencil size={14} />
                     </button>
                     <button
                       onClick={() => {
                         haptic("tap");
                         const next = prompts.filter((_, k) => k !== idx);
+                        const was = prompts;
                         setPrompts(next);
-                        saveDating({ prompts: next });
+                        saveDating({ prompts: next }, () => setPrompts(was));
                       }}
                       aria-label={`Remove ${pr.q}`}
-                      className="press -m-1.5 grid size-8 place-items-center rounded-full text-ink-faint"
+                      disabled={promptsState !== "ok" || savingDating}
+                      className="press -m-1.5 grid size-8 place-items-center rounded-full text-ink-faint disabled:opacity-40"
                     >
                       <X size={15} />
                     </button>
@@ -289,7 +352,7 @@ export default function DatingProfile() {
                     maxLength={80}
                     aria-label="Your question"
                     placeholder="Your question, like: The song I'd play on a road trip"
-                    className="w-full rounded-xl border border-line-strong bg-bg px-3 py-2.5 text-[13px] font-semibold text-ink-soft outline-none placeholder:font-normal placeholder:text-ink-faint focus:border-rose"
+                    className="w-full rounded-xl border border-line-strong bg-bg px-3 py-2.5 text-[16px] font-semibold text-ink-soft outline-none placeholder:font-normal placeholder:text-ink-faint focus:border-rose"
                   />
                 ) : (
                   <p className="text-[13px] font-semibold text-ink-soft">{draft.q}</p>
@@ -302,10 +365,10 @@ export default function DatingProfile() {
                   maxLength={120}
                   aria-label={draft.q || "Your answer"}
                   placeholder="Be specific. Small real details beat big general ones."
-                  className="mt-2 w-full resize-none rounded-xl border border-line-strong bg-bg px-3 py-2.5 text-[15px] text-ink outline-none placeholder:text-ink-faint focus:border-rose"
+                  className="mt-2 w-full resize-none rounded-xl border border-line-strong bg-bg px-3 py-2.5 text-[16px] text-ink outline-none placeholder:text-ink-faint focus:border-rose"
                 />
                 <div className="mt-2 flex items-center gap-2">
-                  <button onClick={commitDraft} disabled={!draft.a.trim() || draft.q.trim().length < 3} className="press inline-flex items-center gap-1.5 rounded-full bg-rose px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">
+                  <button onClick={commitDraft} disabled={!draft.a.trim() || draft.q.trim().length < 3 || savingDating} className="press inline-flex items-center gap-1.5 rounded-full bg-rose px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">
                     <Check size={15} /> Save
                   </button>
                   <button onClick={() => setDraft(null)} className="press rounded-full px-3 py-2 text-sm font-semibold text-ink-soft">Cancel</button>
@@ -313,6 +376,13 @@ export default function DatingProfile() {
                 </div>
               </div>
             ) : (
+              promptsState === "failed" ? (
+                <button onClick={() => { setPromptsState("loading"); setTries((n) => n + 1); }} className="press flex w-full items-center justify-center gap-1.5 rounded-2xl border border-dashed border-line-strong py-3.5 text-sm font-semibold text-rose">
+                  Couldn&apos;t load your prompts. Try again
+                </button>
+              ) : promptsState === "loading" ? (
+                <Skeleton className="h-12 w-full rounded-2xl!" />
+              ) : (
               prompts.length < MAX_PROMPTS && (
                 <button
                   onClick={() => {
@@ -323,7 +393,7 @@ export default function DatingProfile() {
                 >
                   <Plus size={16} /> {prompts.length ? "Add another prompt" : "Add a prompt people can reply to"}
                 </button>
-              )
+              ))
             )}
           </div>
         </section>
@@ -347,10 +417,10 @@ export default function DatingProfile() {
             maxLength={140}
             aria-label="Opening question"
             placeholder="Settle this: biryani from Paradise or Bawarchi?"
-            className="mt-3 h-11 w-full rounded-full border border-line-strong bg-bg-2 px-4 text-[15px] text-ink outline-none placeholder:text-ink-faint focus:border-rose"
+            className="mt-3 h-11 w-full rounded-full border border-line-strong bg-bg-2 px-4 text-[16px] text-ink outline-none placeholder:text-ink-faint focus:border-rose"
           />
           {opener.trim() !== savedOpener && (
-            <button onClick={() => saveDating({ openingQuestion: opener })} className="press pop-in mt-2 inline-flex items-center gap-1.5 rounded-full bg-rose px-4 py-2 text-sm font-semibold text-white">
+            <button onClick={() => saveDating({ openingQuestion: opener }, () => setOpener(savedOpener))} disabled={savingDating || promptsState !== "ok"} className="press pop-in mt-2 inline-flex items-center gap-1.5 rounded-full bg-rose px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">
               <Check size={15} /> Save
             </button>
           )}
@@ -365,8 +435,10 @@ export default function DatingProfile() {
                 <button
                   key={s.key}
                   onClick={() => {
+                    const old = p.seeking;
+                    if (old === s.key) return;
                     setP({ ...p, seeking: s.key });
-                    patch({ seeking: s.key });
+                    patch({ seeking: s.key }).then((ok) => !ok && setP((cur) => cur && { ...cur, seeking: old }));
                   }}
                   aria-pressed={active}
                   className={`press relative flex-1 rounded-full border py-2.5 text-sm font-semibold transition-colors duration-200 ${

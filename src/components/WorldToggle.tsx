@@ -24,7 +24,7 @@ export function WorldToggle({ world, datingOff = false }: { world: "meet" | "dat
         role="tab"
         aria-selected={on}
         onClick={(e) => !on && switchWorld(key, e.currentTarget, router)}
-        className={`press flex h-8 items-center gap-1.5 rounded-full px-3 text-[13px] font-semibold transition-colors ${
+        className={`press flex h-8 items-center gap-1.5 rounded-full px-2.5 text-[13px] min-[360px]:px-3 font-semibold transition-colors ${
           on
             ? key === "meet"
               ? "bg-mint text-white"

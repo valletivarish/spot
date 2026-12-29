@@ -1,7 +1,8 @@
 "use client";
 
+import { smallCover } from "@/lib/covers";
 import Link from "next/link";
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useCallback, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { MessageCircle, Bell, Heart, MessageSquare, CalendarCheck, UserPlus, Hand, Sparkles } from "lucide-react";
@@ -9,6 +10,7 @@ import { Skeleton } from "@/components/Skeleton";
 import { groupByDay } from "@/lib/when";
 import type { Gate } from "@/lib/gate";
 import { haptic } from "@/lib/haptics";
+import { RetryCard } from "@/components/RetryCard";
 
 type Convo = {
   id: string;
@@ -79,24 +81,43 @@ function Inbox() {
   const [planChats, setPlanChats] = useState<PlanChat[]>([]);
   const [notes, setNotes] = useState<Note[] | null>(null);
   const [unread, setUnread] = useState(0);
+  const [convosFailed, setConvosFailed] = useState(false);
+  const [notesFailed, setNotesFailed] = useState(false);
+
+  const loadConvos = useCallback(() => {
+    fetch("/api/chat?kind=friends")
+      .then((r) => (r.ok ? r.json() : Promise.reject(r.status)))
+      .then((d) => {
+        setConvos(d.convos ?? []);
+        setConvosFailed(false);
+      })
+      .catch(() => {
+        setConvosFailed(true);
+        setConvos((c) => c ?? []);
+      });
+  }, []);
+  const loadNotes = useCallback(() => {
+    fetch("/api/me/notifications")
+      .then((r) => (r.ok ? r.json() : Promise.reject(r.status)))
+      .then((d) => {
+        setNotes(d.items ?? []);
+        setUnread(d.unread ?? 0);
+        setNotesFailed(false);
+      })
+      .catch(() => {
+        setNotesFailed(true);
+        setNotes((n) => n ?? []);
+      });
+  }, []);
 
   useEffect(() => {
-    fetch("/api/chat?kind=friends")
-      .then((r) => r.json())
-      .then((d) => setConvos(d.convos ?? []))
-      .catch(() => setConvos([]));
+    loadConvos();
+    loadNotes();
     fetch("/api/meet/plan-chats")
       .then((r) => (r.ok ? r.json() : { chats: [] }))
       .then((d) => setPlanChats(d.chats ?? []))
       .catch(() => {});
-    fetch("/api/me/notifications")
-      .then((r) => (r.ok ? r.json() : { items: [], unread: 0 }))
-      .then((d) => {
-        setNotes(d.items ?? []);
-        setUnread(d.unread ?? 0);
-      })
-      .catch(() => setNotes([]));
-  }, []);
+  }, [loadConvos, loadNotes]);
 
   // Opening Activity reads everything. Rows keep their tint for this visit so you can see what was new;
   // the header bell picks up the cleared count on the next navigation.
@@ -183,10 +204,10 @@ function Inbox() {
             <>
               <PlanChats chats={planChats} />
               <Requests asks={asks} />
-              {(!asks.length || !!chats?.length) && <Chats convos={chats} />}
+              {convosFailed && !convos?.length ? <RetryCard title="Couldn't load your chats" className="mx-4" onRetry={() => { setConvosFailed(false); setConvos(null); loadConvos(); }} /> : (!asks.length || !!chats?.length) && <Chats convos={chats} hasPlanChats={planChats.length > 0} />}
             </>
           ) : (
-            <Activity notes={notes} />
+            notesFailed && !notes?.length ? <RetryCard title="Couldn't load your activity" className="mx-4" onRetry={() => { setNotesFailed(false); setNotes(null); loadNotes(); }} /> : <Activity notes={notes} />
           )}
         </motion.div>
       </AnimatePresence>
@@ -230,6 +251,28 @@ type PlanChat = { id: string; title: string; startAt: string; cover: string; las
 /** Group chats for the plans you're going to, as a row of covers above your one-to-one chats. */
 function PlanChats({ chats }: { chats: PlanChat[] }) {
   if (!chats.length) return null;
+  const sub = (c: PlanChat) => (c.lastText ? `${c.lastMine ? "You: " : ""}${c.lastText}` : "No messages yet");
+  // one or two plan chats read like any other chat; a row of covers only earns its space with more
+  if (chats.length <= 2)
+    return (
+      <section aria-label="Plan chats" className="mb-2">
+        <h2 className="px-4 pb-1 text-[12px] font-semibold uppercase tracking-[0.08em] text-ink-faint">Plan chats</h2>
+        <ul>
+          {chats.map((c) => (
+            <li key={c.id}>
+              <Link href={`/plan-chat/${c.id}`} className="press flex items-center gap-3 px-4 transition-colors active:bg-surface-2">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img loading="lazy" decoding="async" src={smallCover(c.cover)} alt="" className="size-[52px] shrink-0 rounded-2xl object-cover" />
+                <span className="min-w-0 flex-1 border-b border-line py-3">
+                  <span className="block truncate text-[16px] font-medium text-ink">{c.title}</span>
+                  <span className="mt-0.5 block truncate text-[14px] text-ink-soft">{sub(c)}</span>
+                </span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </section>
+    );
   return (
     <section aria-label="Plan chats" className="mb-4">
       <h2 className="px-4 pb-2 text-[12px] font-semibold uppercase tracking-[0.08em] text-ink-faint">Plan chats</h2>
@@ -239,12 +282,12 @@ function PlanChats({ chats }: { chats: PlanChat[] }) {
             <Link href={`/plan-chat/${c.id}`} className="press block overflow-hidden rounded-3xl bg-surface" style={{ boxShadow: "var(--shadow-card)" }}>
               <span className="relative block h-16">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={c.cover} alt="" className="absolute inset-0 size-full object-cover" />
+                <img loading="lazy" decoding="async" src={c.cover} alt="" className="absolute inset-0 size-full object-cover" />
                 <span className="absolute inset-0 bg-gradient-to-t from-black/55 to-transparent" />
                 <span className="absolute bottom-1.5 left-2.5 right-2.5 truncate text-[13px] font-semibold text-white">{c.title}</span>
               </span>
               <span className="block truncate px-3 py-2 text-[12.5px] text-ink-soft">
-                {c.lastText ? `${c.lastMine ? "You: " : ""}${c.lastText}` : "No messages yet"}
+                {sub(c)}
               </span>
             </Link>
           </li>
@@ -267,7 +310,7 @@ function Requests({ asks }: { asks: Convo[] }) {
           <li key={c.id}>
             <Link href={`/chat/${c.id}`} className="press flex items-center gap-3 rounded-3xl bg-surface p-3">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={c.other.photo} alt="" className="size-11 shrink-0 rounded-full object-cover" />
+              <img loading="lazy" decoding="async" src={c.other.photo} alt="" className="size-11 shrink-0 rounded-full object-cover" />
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-[15px] font-semibold text-ink">{c.other.name}</span>
                 <span className="block truncate text-[13.5px] text-ink-soft">{c.lastText}</span>
@@ -281,8 +324,14 @@ function Requests({ asks }: { asks: Convo[] }) {
   );
 }
 
-function Chats({ convos }: { convos: Convo[] | null }) {
+function Chats({ convos, hasPlanChats }: { convos: Convo[] | null; hasPlanChats: boolean }) {
   if (!convos) return <RowsSkeleton />;
+  if (!convos.length && hasPlanChats)
+    return (
+      <p className="px-5 pt-3 text-[13px] text-ink-soft">
+        Chats with one person show up here. <Link href="/meet/nearby?tab=people" className="inline-flex min-h-8 items-center font-semibold text-mint-deep">Find people nearby</Link>
+      </p>
+    );
   if (!convos.length) return <Empty Icon={MessageCircle} line="Wave at someone nearby and your conversation lands here" action="Find people" href="/meet/people" />;
   return (
     <ul className="stagger">
@@ -293,7 +342,7 @@ function Chats({ convos }: { convos: Convo[] | null }) {
             <Link href={`/chat/${c.id}`} className="press flex items-center gap-3 px-4 transition-colors active:bg-surface-2">
               <span className="relative shrink-0">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={c.other.photo} alt="" className={`size-[52px] rounded-full object-cover ${hot ? "ring-2 ring-mint ring-offset-2 ring-offset-bg" : ""}`} />
+                <img loading="lazy" decoding="async" src={c.other.photo} alt="" className={`size-[52px] rounded-full object-cover ${hot ? "ring-2 ring-mint ring-offset-2 ring-offset-bg" : ""}`} />
               </span>
               <span className="min-w-0 flex-1 border-b border-line py-3">
                 <span className="flex items-baseline justify-between gap-3">
@@ -345,7 +394,7 @@ function NoteRow({ n }: { n: Note }) {
       <span className="relative shrink-0">
         {n.actor ? (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={n.actor.photo} alt="" className="size-12 rounded-full object-cover" />
+          <img loading="lazy" decoding="async" src={n.actor.photo} alt="" className="size-12 rounded-full object-cover" />
         ) : (
           <span className="grid size-12 place-items-center rounded-full bg-surface-2 text-ink-soft">
             <Bell size={18} />

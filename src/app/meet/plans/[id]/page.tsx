@@ -12,6 +12,9 @@ import { haptic } from "@/lib/haptics";
 import { planLink, shareText, whatsappHref } from "@/lib/share";
 import { plansCache } from "../cache";
 import { Oops, errorOf, useOops } from "../oops";
+import { RetryCard } from "@/components/RetryCard";
+import { ConfirmSheet } from "@/components/ConfirmSheet";
+import { useDialog } from "@/components/useDialog";
 
 type Person = { id: string; name: string; photo: string; friend?: boolean };
 type Detail = {
@@ -39,6 +42,7 @@ type Detail = {
   attendees: Person[];
   friendsGoing: string | null;
   joinBlock: "full" | "women" | "started" | "ended" | "clash" | null;
+  joinReason?: string | null;
   clash: { id: string; title: string; startAt: string; durationMins: number } | null;
   isHost: boolean;
   chatMode: "everyone" | "host" | "off";
@@ -77,19 +81,27 @@ export default function PlanDetail() {
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
   const reduce = useReducedMotion();
-  const [p, setP] = useState<Detail | null | "missing">(null);
+  const [p, setP] = useState<Detail | null | "missing" | "cancelled" | "failed">(null);
+  const [asking, setAsking] = useState(false);
+  const [whyNot, setWhyNot] = useState("");
   const [busy, setBusy] = useState(false);
   const [cheer, setCheer] = useState(0);
   const [shared, setShared] = useState(false);
   const [msg, oops] = useOops();
-  const left = useCountdown(p && p !== "missing" ? p.startAt : undefined);
+  const [nowMs] = useState(() => Date.now());
+  const left = useCountdown(p && typeof p !== "string" ? p.startAt : undefined);
 
+  // 404 is missing, 410 is cancelled; any other failure keeps what is on screen (or offers a retry)
   const load = useCallback(
     () =>
       fetch(`/api/meet/plans/${id}`)
-        .then((r) => r.json())
-        .then((d) => setP(d.error ? "missing" : d))
-        .catch(() => setP("missing")),
+        .then(async (r) => {
+          if (r.status === 410) return setP("cancelled");
+          if (r.status === 404) return setP("missing");
+          if (!r.ok) throw new Error();
+          setP(await r.json());
+        })
+        .catch(() => setP((cur) => (cur === null || cur === "failed" ? "failed" : cur))),
     [id],
   );
 
@@ -98,10 +110,17 @@ export default function PlanDetail() {
   }, [load]);
 
   async function toggle() {
-    if (!p || p === "missing") return;
+    if (!p || typeof p === "string" || busy) return;
     setBusy(true);
     const before = p;
     const next = !p.imIn;
+    if (next && p.joinBlock === "women") {
+      // can't join: ask the server for its reason and keep it on screen
+      const r = await fetch(`/api/meet/plans/${id}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "in" }) }).catch(() => null);
+      setWhyNot(r ? await errorOf(r, "You can't join this plan right now.", 220) : "Couldn't check. Try again.");
+      setBusy(false);
+      return;
+    }
     haptic(next ? "success" : "tick");
     if (next) setCheer((n) => n + 1);
     setP({
@@ -119,7 +138,7 @@ export default function PlanDetail() {
       });
       if (!r.ok) {
         setP(before);
-        oops(await errorOf(r, fail));
+        oops(await errorOf(r, fail, 200));
       }
       await load(); // pulls the real attendee list so your face slides into (or out of) the grid
     } catch {
@@ -133,7 +152,7 @@ export default function PlanDetail() {
   // Leaving the plan that clashes is a deliberate step; after it, this plan's button opens up.
   const [leaving, setLeaving] = useState(false);
   async function leaveClash() {
-    if (!p || p === "missing" || !p.clash) return;
+    if (!p || typeof p === "string" || !p.clash) return;
     haptic("tick");
     setLeaving(true);
     try {
@@ -152,9 +171,20 @@ export default function PlanDetail() {
     }
   }
 
+  async function cancelPlan() {
+    const r = await fetch(`/api/meet/plans/${id}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "cancel" }) }).catch(() => null);
+    if (!r) return "Couldn't cancel. Check your connection and try again.";
+    if (!r.ok && r.status !== 410) return errorOf(r, "Couldn't cancel the plan. Try again.", 160);
+    plansCache.plans = null;
+    haptic("success");
+    setAsking(false);
+    setP("cancelled");
+    return null;
+  }
+
   const [sharing, setSharing] = useState(false);
   function share() {
-    if (!p || p === "missing") return;
+    if (!p || typeof p === "string") return;
     haptic("tap");
     setSharing(true);
   }
@@ -184,7 +214,7 @@ export default function PlanDetail() {
         {seen ? (
           <div className="relative h-[45vh] min-h-[320px] overflow-hidden">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={seen.cover} alt="" className="absolute inset-0 size-full object-cover" />
+            <img src={seen.cover} alt="" fetchPriority="high" className="absolute inset-0 size-full object-cover" />
             <div className="absolute inset-x-0 top-0 h-28 bg-gradient-to-b from-black/45 to-transparent" />
             <div className="absolute inset-x-0 bottom-0 h-[62%] bg-gradient-to-t from-bg via-bg/75 to-transparent" />
             <div className="absolute inset-x-4 top-3">{back}</div>
@@ -205,7 +235,7 @@ export default function PlanDetail() {
     );
   }
 
-  if (p === "missing") {
+  if (typeof p === "string") {
     return (
       <div className="px-4 pt-3">
         <button
@@ -216,15 +246,21 @@ export default function PlanDetail() {
         >
           <ArrowLeft size={18} />
         </button>
-        <div className="pop-in mt-10 flex flex-col items-center px-6 text-center">
-          <span className="grid size-14 place-items-center rounded-2xl bg-surface-2 text-ink-soft">
-            <CalendarX size={26} />
-          </span>
-          <p className="mt-4 max-w-[28ch] text-[15px] text-ink-soft">This plan was cancelled or has already wrapped up.</p>
-          <Link href="/meet/plans" className="press mt-5 rounded-full bg-mint px-5 py-2.5 text-[14px] font-semibold text-white">
-            See other plans
-          </Link>
-        </div>
+        {p === "failed" ? (
+          <div className="mt-10">
+            <RetryCard title="Couldn't load this plan" className="mx-0" onRetry={() => { setP(null); load(); }} />
+          </div>
+        ) : (
+          <div className="pop-in mt-10 flex flex-col items-center px-6 text-center">
+            <span className="grid size-14 place-items-center rounded-2xl bg-surface-2 text-ink-soft">
+              <CalendarX size={26} />
+            </span>
+            <p className="mt-4 max-w-[28ch] text-[15px] text-ink-soft">{p === "cancelled" ? "This plan was cancelled." : "We couldn't find this plan. It may have been removed or isn't open to you."}</p>
+            <Link href="/meet/plans" className="press mt-5 rounded-full bg-mint px-5 py-2.5 text-[14px] font-semibold text-white">
+              See other plans
+            </Link>
+          </div>
+        )}
       </div>
     );
   }
@@ -313,6 +349,9 @@ export default function PlanDetail() {
             </div>
           </div>
         )}
+        {(whyNot || (blocked === "women" && p.joinReason)) && (
+          <p role="status" className="mt-4 rounded-3xl border border-rose/20 bg-rose-soft/60 p-4 text-[13.5px] leading-snug text-ink">{whyNot || p.joinReason}</p>
+        )}
         {p.shareable && (p.imIn || p.isHost) && blocked !== "ended" && (
           <button onClick={share} className="press mt-4 flex w-full items-center gap-3 rounded-3xl border border-line bg-surface p-4 text-left" style={{ boxShadow: "var(--shadow-card)" }}>
             <span className="grid size-10 shrink-0 place-items-center rounded-full bg-[#25d366] text-white">
@@ -347,7 +386,7 @@ export default function PlanDetail() {
           {p.host && (
             <div className="flex items-center gap-3 py-3.5">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={p.host.photo} alt="" className="size-10 shrink-0 rounded-full object-cover" />
+              <img src={p.host.photo} alt="" loading="lazy" decoding="async" className="size-10 shrink-0 rounded-full object-cover" />
               <div className="min-w-0">
                 <p className="truncate text-[15px] font-semibold text-ink">{p.host.name}</p>
                 <p className="text-[12.5px] text-ink-faint">Hosting this plan</p>
@@ -363,7 +402,7 @@ export default function PlanDetail() {
                 <p className="text-[15px] font-semibold text-ink">
                   <Tick n={p.going} /> going <span className="font-normal text-ink-faint">of {p.capacity}</span>
                 </p>
-                <p className={`text-[12.5px] ${p.spotsLeft <= 2 ? "font-semibold text-[#b45309]" : "text-ink-faint"}`}>
+                <p className={`text-[12.5px] ${p.spotsLeft <= 2 ? "font-semibold text-[#9a4506]" : "text-ink-faint"}`}>
                   {p.spotsLeft === 0 ? "No spots left" : (
                     <>
                       <Tick n={p.spotsLeft} /> {p.spotsLeft === 1 ? "spot" : "spots"} left
@@ -429,11 +468,13 @@ export default function PlanDetail() {
                     <img
                       src={a.photo}
                       alt=""
+                      loading="lazy"
+                      decoding="async"
                       className={`mx-auto size-16 rounded-full object-cover ${a.id === p.host?.id || a.friend ? "ring-2 ring-mint ring-offset-2 ring-offset-bg" : ""}`}
                     />
                     <p className={`mt-1.5 truncate text-[12px] font-medium ${a.friend ? "text-mint-deep" : "text-ink-soft"}`}>{a.name.split(" ")[0]}</p>
                     {(a.id === p.host?.id || a.friend) && (
-                      <p className="text-[10.5px] font-semibold text-ink-faint">{a.id === p.host?.id ? "Host" : "Friend"}</p>
+                      <p className="text-[11px] font-semibold text-ink-faint">{a.id === p.host?.id ? "Host" : "Friend"}</p>
                     )}
                   </motion.div>
                 ))}
@@ -465,14 +506,22 @@ export default function PlanDetail() {
                 </>
               )}
             </p>
-            <p className="truncate text-[12px] text-ink-faint">{start.toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short" })}, {clock(start)}</p>
+            <p className="text-[12px] text-ink-faint">{start.toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short" })}, {clock(start)}</p>
           </div>
+          {p.isHost && blocked !== "ended" && end.getTime() > nowMs ? (
+            <button
+              onClick={() => setAsking(true)}
+              className="press flex h-12 min-w-[116px] px-4 min-[360px]:min-w-[152px] min-[360px]:px-5 items-center justify-center rounded-full bg-rose-soft text-[15px] font-semibold text-rose"
+            >
+              Cancel plan
+            </button>
+          ) : (
           <motion.button
             onClick={toggle}
-            disabled={busy || full}
+            disabled={busy || (full && !(blocked === "women" && !p.joinReason && !whyNot))}
             aria-pressed={p.imIn}
             whileTap={reduce ? undefined : { scale: 0.97 }}
-            className={`relative flex h-12 min-w-[152px] items-center justify-center overflow-hidden rounded-full px-5 text-[15px] font-semibold transition-[background-color,color,box-shadow] duration-300 disabled:cursor-default ${
+            className={`relative flex h-12 min-w-[116px] px-4 min-[360px]:min-w-[152px] min-[360px]:px-5 items-center justify-center overflow-hidden rounded-full text-[15px] font-semibold transition-[background-color,color,box-shadow] duration-300 disabled:cursor-default ${
               p.imIn ? "bg-mint-soft text-mint-deep" : full ? "bg-surface-2 text-ink-faint" : "bg-mint text-white"
             }`}
             style={{ boxShadow: p.imIn || full ? "none" : "var(--shadow-mint)" }}
@@ -522,8 +571,21 @@ export default function PlanDetail() {
               </motion.span>
             </AnimatePresence>
           </motion.button>
+          )}
         </div>
       </div>
+      <AnimatePresence>
+        {asking && (
+          <ConfirmSheet
+            title="Cancel this plan?"
+            body={`Everyone going (${Math.max(0, p.going - (p.imIn ? 1 : 0))} besides you) is told it's off. This can't be undone.`}
+            confirm="Cancel plan"
+            keep="Keep plan"
+            onClose={() => setAsking(false)}
+            onConfirm={cancelPlan}
+          />
+        )}
+      </AnimatePresence>
       <AnimatePresence>
         {sharing && (
           <ShareSheet
@@ -541,6 +603,7 @@ export default function PlanDetail() {
 
 /** WhatsApp first (that's where plans get made in India), then copy, then the phone's own share sheet. */
 function ShareSheet({ p, when, copied, onCopy, onClose }: { p: Detail; when: string; copied: boolean; onCopy: (url: string) => void; onClose: () => void }) {
+  const box = useDialog(onClose);
   const url = planLink(window.location.origin, p.id);
   const text = shareText({ title: p.title, when, where: p.venue || p.neighborhood }, url);
   return (
@@ -548,7 +611,9 @@ function ShareSheet({ p, when, copied, onCopy, onClose }: { p: Detail; when: str
       <motion.button key="share-scrim" aria-label="Close" className="fixed inset-0 z-40 bg-black/35" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onClose} />
       <motion.div
         key="share-sheet"
+        ref={box}
         role="dialog"
+        aria-modal="true"
         aria-label="Share this plan"
         className="fixed inset-x-0 bottom-0 z-50 mx-auto max-w-[440px] rounded-t-[28px] bg-bg px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3"
         initial={{ y: "100%" }}
@@ -590,7 +655,7 @@ function ClashCard({ clash, leaving, onLeave }: { clash: NonNullable<Detail["cla
   return (
     <div role="alert" className="mt-4 rounded-3xl border border-[#f2c48d] bg-[#fff6ea] p-4">
       <div className="flex items-start gap-3">
-        <span className="grid size-10 shrink-0 place-items-center rounded-full bg-[#fde3c2] text-[#b45309]">
+        <span className="grid size-10 shrink-0 place-items-center rounded-full bg-[#fde3c2] text-[#9a4506]">
           <CalendarClock size={19} />
         </span>
         <div className="min-w-0 flex-1">
@@ -769,12 +834,12 @@ function Ticket({ p, start, end }: { p: Detail; start: Date; end: Date }) {
     <div className="relative mt-4 overflow-hidden rounded-3xl bg-hero text-white" style={{ boxShadow: "var(--shadow-pop)" }}>
       <div className="flex items-center gap-4 p-4">
         <div className="grid w-[62px] shrink-0 place-items-center rounded-2xl bg-white/10 py-2.5 text-center">
-          <span className="text-[11px] font-semibold text-mint">{start.toLocaleDateString("en-IN", { month: "short" })}</span>
+          <span className="text-[11px] font-semibold text-[#3ddc91]">{start.toLocaleDateString("en-IN", { month: "short" })}</span>
           <span className="tnum font-display text-[28px] font-semibold leading-none">{start.getDate()}</span>
           <span className="mt-0.5 text-[11px] text-white/60">{start.toLocaleDateString("en-IN", { weekday: "short" })}</span>
         </div>
         <div className="min-w-0">
-          <p className="text-[12px] font-semibold text-mint">Your spot is saved</p>
+          <p className="text-[12px] font-semibold text-[#3ddc91]">Your spot is saved</p>
           <p className="mt-0.5 font-display text-[24px] font-semibold leading-tight">You&apos;re in</p>
           <p className="tnum mt-0.5 truncate text-[13px] text-white/65">
             {clock(start)} to {clock(end)} · {p.going} going
@@ -788,7 +853,7 @@ function Ticket({ p, start, end }: { p: Detail; start: Date; end: Date }) {
         <span className="absolute inset-x-5 top-0 border-t border-dashed border-white/20" />
       </div>
       <div className="flex items-center gap-2 px-4 pb-4 pt-3.5 text-[13px] text-white/75">
-        <MapPin size={14} className="shrink-0 text-mint" />
+        <MapPin size={14} className="shrink-0 text-[#3ddc91]" />
         <span className="truncate">
           {p.venue || p.neighborhood}
           {p.venue ? `, ${p.neighborhood}` : ""}

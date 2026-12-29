@@ -1,6 +1,6 @@
 "use client";
 
-import { use, useEffect, useState } from "react";
+import { use, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, Ban, Flag, Lock, MapPin, MessageCircle, MoreHorizontal } from "lucide-react";
@@ -11,6 +11,7 @@ import type { FollowStatus } from "@/lib/follows";
 import type { FriendStatus } from "@/lib/friends";
 import { haptic } from "@/lib/haptics";
 import { Oops, useOops } from "../../plans/oops";
+import { RetryCard } from "@/components/RetryCard";
 
 type P = {
   id: string; self: boolean; name: string; photo: string; place: string; bio: string; age: number | null; private: boolean; work: string[]; interests: string[];
@@ -23,35 +24,49 @@ export default function PersonPage({ params }: { params: Promise<{ id: string }>
   const router = useRouter();
   const [p, setP] = useState<P | null>(null);
   const [gone, setGone] = useState("");
+  const [failed, setFailed] = useState(false);
+  const [working, setWorking] = useState(false); // message / block in flight
   const [menu, setMenu] = useState<"" | "open" | "block">("");
   const [msg, oops] = useOops();
 
-  useEffect(() => {
+  const load = useCallback(() => {
     fetch(`/api/meet/people/${id}`)
-      .then(async (r) => (r.ok ? setP(await r.json()) : setGone(r.status === 404 ? "This profile isn't available" : "Couldn't load this profile. Try again.")))
-      .catch(() => setGone("Couldn't load this profile. Check your connection."));
+      .then(async (r) => (r.ok ? setP(await r.json()) : r.status === 404 ? setGone("This profile isn't available") : setFailed(true)))
+      .catch(() => setFailed(true));
   }, [id]);
+  useEffect(() => load(), [load]);
 
   const post = (url: string, body: unknown) => fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }).catch(() => null);
   async function message() {
+    if (working) return;
     haptic("tap", "send");
+    setWorking(true);
     const d = await (await post("/api/chat/start", { targetId: id, kind: "friends" }))?.json().catch(() => null);
     if (d?.convoId) router.push(`/chat/${d.convoId}`);
-    else oops("Couldn't open the chat. Try again.");
+    else {
+      setWorking(false);
+      oops("Couldn't open the chat. Try again.");
+    }
   }
   async function report() {
     setMenu("");
     oops((await post("/api/safety/report", { targetId: id, reason: "fake profile" }))?.ok ? "Thanks. Our team will take a look." : "Couldn't send that. Try again.");
   }
   async function block() {
+    if (working) return;
+    setWorking(true);
     if ((await post("/api/safety/block", { targetId: id, action: "block" }))?.ok) router.back();
-    else oops("Couldn't block. Try again.");
+    else {
+      setWorking(false);
+      oops("Couldn't block. Try again.");
+    }
   }
 
   const back = (
     <button onClick={() => router.back()} aria-label="Back" className="press grid size-10 place-items-center rounded-full bg-surface text-ink-soft" style={{ boxShadow: "var(--shadow-card)" }}><ArrowLeft size={18} /></button>
   );
   if (gone) return <div className="px-4 pt-3">{back}<p role="alert" className="py-20 text-center text-[15px] text-ink-soft">{gone}</p></div>;
+  if (failed && !p) return <div className="px-4 pt-3">{back}<div className="mt-10"><RetryCard title="Couldn't load this profile" className="mx-0" onRetry={() => { setFailed(false); load(); }} /></div></div>;
   if (!p) return <div className="space-y-4 px-4 pt-3" role="status" aria-label="Loading profile">{back}<Skeleton className="mx-auto size-28 rounded-full!" /><Skeleton className="h-40 w-full rounded-3xl!" /></div>;
 
   const first = p.name.split(" ")[0];
@@ -75,7 +90,7 @@ export default function PersonPage({ params }: { params: Promise<{ id: string }>
 
       <header className="mt-1 text-center">
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={p.photo} alt={p.name} className="mx-auto size-28 rounded-full object-cover" style={{ boxShadow: "var(--shadow-pop)" }} />
+        <img loading="lazy" decoding="async" src={p.photo} alt={p.name} className="mx-auto size-28 rounded-full object-cover" style={{ boxShadow: "var(--shadow-pop)" }} />
         <h1 className="mt-3 font-display text-[30px] font-semibold leading-tight text-ink">{p.name}{p.age != null && <span className="tnum font-normal text-ink-soft">, {p.age}</span>}</h1>
         <p className="mt-1 flex items-center justify-center gap-1 text-[14px] text-ink-soft"><MapPin size={14} /> {p.place}</p>
         {p.private && (
@@ -97,7 +112,7 @@ export default function PersonPage({ params }: { params: Promise<{ id: string }>
         <div className="mt-5 flex items-center justify-center gap-2">
           <FollowButton id={p.id} name={first} status={p.follow} onChange={(follow) => setP({ ...p, follow, counts: { ...p.counts, followers: p.counts.followers + (follow === "following" ? 1 : 0) - (p.follow === "following" ? 1 : 0) } })} onError={oops} />
           <FriendButton targetId={p.id} name={first} status={p.friend} onChange={(friend) => setP({ ...p, friend })} onError={oops} />
-          <button onClick={message} aria-label={`Message ${first}`} className="press grid size-10 place-items-center rounded-full bg-surface-2 text-ink"><MessageCircle size={17} /></button>
+          <button onClick={message} disabled={working} aria-label={`Message ${first}`} className="press grid size-10 place-items-center rounded-full bg-surface-2 text-ink disabled:opacity-60"><MessageCircle size={17} /></button>
         </div>
       )}
 

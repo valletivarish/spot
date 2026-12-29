@@ -401,10 +401,15 @@ async function main() {
   await d.collection("users").createIndex({ phone: 1 }, { unique: true });
   await d.collection("users").createIndex({ username: 1 }, { unique: true });
   await d.collection("users").createIndex({ location: "2dsphere" });
+  await d.collection("users").createIndex({ city: 1 });
+  await d.collection("vibeMessages").createIndex({ vibeId: 1, createdAt: 1 });
+  await d.collection("datingLikes").createIndex({ fromId: 1, toId: 1 }, { unique: true });
+  await d.collection("datingLikes").createIndex({ toId: 1 });
   await d.collection("venues").createIndex({ location: "2dsphere" });
   await d.collection("activities").createIndex({ location: "2dsphere" });
   await d.collection("activities").createIndex({ startAt: 1 });
   await d.collection("groups").createIndex({ slug: 1 }, { unique: true });
+  await d.collection("groups").createIndex({ "members.userId": 1 });
   await d.collection("flags").createIndex({ key: 1 }, { unique: true });
   await d.collection("config").createIndex({ namespace: 1, version: -1 });
   await d.collection("friendships").createIndex({ members: 1 }); // multikey; a pair is one doc, matched by its sorted members array

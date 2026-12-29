@@ -2,17 +2,13 @@ import { NextResponse } from "next/server";
 import { ObjectId } from "mongodb";
 import { getDb } from "@/lib/db";
 import { getCurrentUser } from "@/lib/session";
-import { DEFAULT_CATEGORIES } from "@/lib/config";
+import { pretty } from "@/lib/categoryLabel";
 import { seekingOf, ageRangeOf } from "@/lib/utils";
 import { isDemoSeed, datingPhotoOf, datingPhotosOf, photoOf } from "@/lib/photos";
 import { datingAgeOf } from "@/lib/dating";
 import { placeName } from "@/lib/geo";
+import { allow, tooMany } from "@/lib/rateLimit";
 import { datingStatus } from "@/lib/datingAccess";
-
-const CAT: Record<string, string> = Object.fromEntries(
-  (DEFAULT_CATEGORIES as { id: string; label: string }[]).map((c) => [c.id, c.label])
-);
-const pretty = (id: string) => CAT[id] ?? id.replace(/-/g, " ").replace(/\b\w/g, (m) => m.toUpperCase());
 
 export async function GET() {
   const me = await getCurrentUser();
@@ -42,7 +38,7 @@ export async function GET() {
 export async function PATCH(req: Request) {
   const me = await getCurrentUser();
   if (!me?._id) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
-  const body = await req.json().catch(() => ({}));
+  const body = (await req.json().catch(() => null)) ?? {};
   const set: Record<string, unknown> = {};
   if (typeof body.bio === "string") set.datingBio = body.bio.slice(0, 280);
   if (["women", "men", "everyone"].includes(body.seeking)) set.seeking = body.seeking;
@@ -50,6 +46,7 @@ export async function PATCH(req: Request) {
   if (body.scope === "city" || body.scope === "anywhere") set.datingScope = body.scope;
   if (Object.keys(set).length === 0) return NextResponse.json({ error: "nothing to update" }, { status: 400 });
   const d = await getDb();
+  if (!(await allow(d, `dating-edit:${me._id}`, 300, 3600))) return tooMany("That's a lot of changes. Try again in an hour.");
   await d.collection("users").updateOne({ _id: new ObjectId(String(me._id)) }, { $set: set });
   return NextResponse.json({ ok: true });
 }

@@ -3,6 +3,7 @@ import { postsFor, viewerOf } from "@/lib/audience";
 import { ObjectId } from "mongodb";
 import { getDb } from "@/lib/db";
 import { getCurrentUser } from "@/lib/session";
+import { cleanId } from "@/lib/ids";
 import { notify } from "@/lib/notify";
 
 // Sets my like on a post. The client says what it wants ({liked: true|false}), so racing
@@ -10,8 +11,9 @@ import { notify } from "@/lib/notify";
 export async function POST(req: Request) {
   const me = await getCurrentUser();
   if (!me?._id) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
-  const { postId, liked: want } = await req.json().catch(() => ({}));
-  if (!postId || !ObjectId.isValid(postId)) return NextResponse.json({ error: "bad id" }, { status: 400 });
+  const { postId: raw, liked: want } = (await req.json().catch(() => null)) ?? {};
+  const postId = cleanId(raw);
+  if (!postId) return NextResponse.json({ error: "bad id" }, { status: 400 });
   const d = await getDb();
   const myId = String(me._id);
   const post = await d.collection("posts").findOne({ $and: [{ _id: new ObjectId(postId) }, postsFor(await viewerOf(d, me))] }, { projection: { authorId: 1, likes: 1 } });

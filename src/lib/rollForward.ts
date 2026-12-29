@@ -11,5 +11,8 @@ export function rollForward(start: Date, now: Date, leadMins = 30): Date {
   return new Date(start.getTime() + weeks * WEEK);
 }
 
-/** Seed accounts use 10-digit numbers starting 90 (see scripts/seed.ts); real sign-ups never get touched. */
-export const isDemoPhone = (phone: unknown) => typeof phone === "string" && /^90\d{8}$/.test(phone);
+/**
+ * The number range seed accounts use (see scripts/seed.ts). Real people can have these numbers too, so this
+ * alone never proves an account is a demo: check isDemoSeed(avatarSeed) with it.
+ */
+export const isDemoPhone = (phone: unknown) => typeof phone === "string" && /^900[01]000\d{3}$/.test(phone);

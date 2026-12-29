@@ -62,6 +62,20 @@ export function distanceKm(a: LatLng | null | undefined, b: LatLng | null | unde
   return Math.round(2 * R * Math.asin(Math.sqrt(s)) * 10) / 10;
 }
 
+const CELL = 0.018; // degrees of latitude, about 2 km
+/** The middle of the ~2 km square a point falls in. The squares never move, so asking again tells you nothing new. */
+const snap = ({ lat, lng }: LatLng): LatLng => {
+  const row = (Math.floor(lat / CELL) + 0.5) * CELL;
+  const w = CELL / Math.max(Math.cos((row * Math.PI) / 180), 0.01);
+  return { lat: row, lng: (Math.floor(lng / w) + 0.5) * w };
+};
+
+/** Distance between two people, coarse on purpose: whole km between squares, so nobody's home can be worked out. 1 means under 2 km. */
+export function roughKm(a: LatLng | null | undefined, b: LatLng | null | undefined): number | null {
+  const km = a && b ? distanceKm(snap(a), snap(b)) : null;
+  return km == null ? null : Math.max(1, Math.round(km));
+}
+
 /** The known neighbourhood whose centre is closest, if one is within maxKm. */
 export function nearestNeighborhood(p: LatLng | null | undefined, maxKm = 5): Neighborhood | undefined {
   let best: Neighborhood | undefined;

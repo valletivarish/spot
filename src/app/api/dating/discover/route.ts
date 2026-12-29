@@ -4,22 +4,19 @@ import { ObjectId } from "mongodb";
 import { getDb } from "@/lib/db";
 import { getCurrentUser } from "@/lib/session";
 import { notify } from "@/lib/notify";
-import { DEFAULT_CATEGORIES } from "@/lib/config";
-import { seekingOf, wants, ageRangeOf } from "@/lib/utils";
+import { pretty } from "@/lib/categoryLabel";
+import { seekingOf } from "@/lib/utils";
 import { datingPhotoOf, datingPhotosOf } from "@/lib/photos";
 import { coverFor, ACTIVITY_COVERS } from "@/lib/covers";
 import { YOUR_TURN_LIMIT, yourTurnFor, hiddenFor, datingAgeOf } from "@/lib/dating";
+import { canAnswer, canShow } from "@/lib/datingEligible";
+import { cleanId } from "@/lib/ids";
+import { allow, tooMany } from "@/lib/rateLimit";
 import { datingStatus } from "@/lib/datingAccess";
-import { distanceKm, latLngOf } from "@/lib/geo";
+import { latLngOf, roughKm } from "@/lib/geo";
 import { friendsOf, mutualCount } from "@/lib/friends";
-import { inCommon, passesFilters, cleanFilters, type DatingDetails } from "@/lib/datingProfile";
+import { inCommon, type DatingDetails } from "@/lib/datingProfile";
 import { firstDateIdea, fitScore, rankDeck } from "@/lib/datingRank";
-
-const CAT_LABEL: Record<string, string> = Object.fromEntries(
-  (DEFAULT_CATEGORIES as { id: string; label: string }[]).map((c) => [c.id, c.label])
-);
-const pretty = (id: string) =>
-  CAT_LABEL[id] ?? id.replace(/-/g, " ").replace(/\b\w/g, (m) => m.toUpperCase());
 
 export async function GET() {
   const me = await getCurrentUser();
@@ -35,10 +32,11 @@ export async function GET() {
   const closedSet = new Set((((me as { closedIds?: unknown[] }).closedIds) ?? []).map(String));
   // people I've already liked or matched with don't come round again
   const [myLikes, myMatches] = await Promise.all([
-    d.collection("datingLikes").find({ fromId: myId }, { projection: { toId: 1 } }).toArray(),
+    d.collection("datingLikes").find({ fromId: myId }, { projection: { toId: 1, void: 1 } }).toArray(),
     d.collection("datingMatches").find({ pair: myId }, { projection: { pair: 1 } }).toArray(),
   ]);
-  const doneSet = new Set([...myLikes.map((l) => String(l.toId)), ...myMatches.flatMap((m) => (m.pair as string[]).map(String))]);
+  // a void like went to someone the deck wouldn't show; if that changes, they can still come up
+  const doneSet = new Set([...myLikes.filter((l) => !l.void).map((l) => String(l.toId)), ...myMatches.flatMap((m) => (m.pair as string[]).map(String))]);
 
   // Everyone in the city is a candidate; dating is a lens over the same people graph.
   // Both sides have to want each other: I see people of the gender I seek, who seek mine.
@@ -46,41 +44,28 @@ export async function GET() {
   const genderFilter =
     seeking === "women" ? { gender: "female" } : seeking === "men" ? { gender: "male" } : {};
 
-  const [ageLo, ageHi] = ageRangeOf(me);
   const myCity = (me.city as string | undefined) ?? "";
   const cityOnly = me.datingScope === "city" && myCity;
 
-  const rawDocs = await d
-    .collection("users")
-    .find({
-      ...genderFilter,
-      ...(cityOnly ? { city: myCity } : {}),
-      datingJoinedAt: { $exists: true },
-      datingOff: { $ne: true },
-      // skip people already done with in the query itself, so the 200 cap never fills up with them
-      _id: { $nin: [myId, ...doneSet, ...hidden, ...closedSet].filter((x) => ObjectId.isValid(x)).map((x) => new ObjectId(x)) },
-      closedIds: { $ne: myId },
-    })
-    .limit(200)
-    .toArray();
+  const where = {
+    ...genderFilter,
+    datingJoinedAt: { $exists: true },
+    datingOff: { $ne: true },
+    // skip people already done with in the query itself, so the 200 cap never fills up with them
+    _id: { $nin: [myId, ...doneSet, ...hidden, ...closedSet].filter((x) => ObjectId.isValid(x)).map((x) => new ObjectId(x)) },
+    closedIds: { $ne: myId },
+  };
+  const CAP = 200;
+  const people = d.collection("users");
+  // my own city first (users.city is indexed), then other cities fill what's left, so a big city elsewhere can't push mine out of the cap
+  const here = myCity ? await people.find({ ...where, city: myCity }).limit(CAP).toArray() : [];
+  const rawDocs = cityOnly
+    ? here
+    : [...here, ...(here.length < CAP ? await people.find(myCity ? { ...where, city: { $ne: myCity } } : where).limit(CAP - here.length).toArray() : [])];
 
   const myLoc = latLngOf(me.location);
-  const filters = cleanFilters(me.datingFilters);
 
-  const eligibleAll = rawDocs.filter(
-    (u) =>
-      String(u._id) !== myId &&
-      !doneSet.has(String(u._id)) &&
-      !hidden.has(String(u._id)) &&
-      !closedSet.has(String(u._id)) &&
-      !((u.closedIds as string[]) ?? []).map(String).includes(myId) &&
-      // no name, or no real age (seed data aside), or under 18: not in Dating
-      typeof u.name === "string" && u.name.trim() !== "" &&
-      (datingAgeOf(u) ?? 0) >= 18 &&
-      // a card needs a real photo: no photo, no card, until they add one
-      datingPhotosOf(u).length > 0 &&
-      wants(u as { seeking?: string; gender?: string }, me)
-  );
+  const eligibleAll = rawDocs.filter((u) => !doneSet.has(String(u._id)) && canShow(me, u, hidden));
   // Recycle: once most people are passed, show them again instead of dead-ending.
   const fresh = eligibleAll.filter((u) => !passedSet.has(String(u._id)));
   const pool = fresh.length >= 6 ? fresh : eligibleAll;
@@ -88,8 +73,8 @@ export async function GET() {
   const cards = pool
     .map((u) => {
       const seed: string = u.avatarSeed ?? String(u._id);
-      const age = datingAgeOf(u)!; // eligibleAll guarantees a real (or seed) age of 18+
-      const dist = distanceKm(myLoc, latLngOf(u.location));
+      const age = datingAgeOf(u)!; // canShow guarantees a real (or seed) age of 18+
+      const dist = roughKm(myLoc, latLngOf(u.location));
       const interestIds: string[] = (u.interests ?? []).slice(0, 4);
       const interests: string[] = interestIds.map(pretty);
       const away = myCity && u.city && u.city !== myCity ? (u.city as string) : "";
@@ -113,8 +98,6 @@ export async function GET() {
         isNew: u.createdAt ? Date.now() - new Date(u.createdAt as string | Date).getTime() < 21 * 864e5 : false,
       };
     })
-    .filter((c) => c.age >= ageLo && c.age <= ageHi)
-    .filter((c) => passesFilters({ details: c.details, km: c.distanceKm }, filters))
     // my city first, nearest first; other cities after, so there is always more to explore
     .sort((a, b) => Number(Boolean(a.away)) - Number(Boolean(b.away)) || (a.distanceKm ?? 1e9) - (b.distanceKm ?? 1e9))
     .slice(0, 40);
@@ -123,7 +106,7 @@ export async function GET() {
   const shut = new Set(rawDocs.filter((u) => u.privacy === "private").map((u) => String(u._id)));
   const recent = await d
     .collection("posts")
-    .find({ ...OPEN_TO_ALL, authorId: { $in: cards.filter((c) => !shut.has(c.id)).map((c) => c.id) }, createdAt: { $gte: new Date(Date.now() - 30 * 864e5) } }, { projection: { image: 0 } })
+    .find({ ...OPEN_TO_ALL, authorId: { $in: cards.filter((c) => !shut.has(c.id)).map((c) => c.id) }, createdAt: { $gte: new Date(Date.now() - 30 * 864e5) } }, { projection: { authorId: 1, text: 1, photo: 1, createdAt: 1, neighborhood: 1, hasImage: { $gt: [{ $strLenCP: { $ifNull: ["$image", ""] } }, 0] } } })
     .sort({ createdAt: -1 })
     .limit(400)
     .toArray();
@@ -134,7 +117,7 @@ export async function GET() {
     d
       .collection("activities")
       .find(
-        { startAt: { $lt: new Date(), $gte: new Date(Date.now() - 90 * 864e5) }, rsvps: { $elemMatch: { userId: myId, status: "in" } }, "rsvps.userId": { $in: ids } },
+        { startAt: { $lt: new Date(), $gte: new Date(Date.now() - 90 * 864e5) }, status: { $ne: "cancelled" }, rsvps: { $elemMatch: { userId: myId, status: "in" } }, "rsvps.userId": { $in: ids } },
         { projection: { title: 1, rsvps: 1 } },
       )
       .sort({ startAt: -1 })
@@ -180,7 +163,8 @@ export async function GET() {
   const deck = rankDeck(deckAll, (c) => fit.get(c.id) ?? 0, Math.floor(Date.now() / 864e5) + myId.length);
 
   const matchedWith = new Set(myMatches.flatMap((m) => (m.pair as string[]).map(String)));
-  const likesOut = myLikes.filter((l) => !matchedWith.has(String(l.toId)) && !hidden.has(String(l.toId))).length;
+  // void ones count too: a number that didn't move would give away that the like went nowhere (a block deletes likes itself)
+  const likesOut = myLikes.filter((l) => !matchedWith.has(String(l.toId))).length;
   return NextResponse.json({ cards: deck, likesOut, yourTurn: await yourTurnFor(d, myId, hidden) });
 }
 
@@ -189,88 +173,79 @@ export async function POST(req: Request) {
   const me = await getCurrentUser();
   if (!me?._id) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   if (datingStatus(me) !== "on") return NextResponse.json({ error: "Join Dating first" }, { status: 403 });
-  const { targetId, action, super: isSuper } = await req.json().catch(() => ({}));
-  if (!targetId || !ObjectId.isValid(String(targetId)) || !["like", "pass", "undo"].includes(action)) {
+  const { targetId: raw, action, super: isSuper } = (await req.json().catch(() => null)) ?? {};
+  const targetId = cleanId(raw);
+  const myId = String(me._id);
+  if (!targetId || targetId === myId || !["like", "pass", "undo"].includes(action)) {
     return NextResponse.json({ error: "bad request" }, { status: 400 });
   }
   const d = await getDb();
-  const myId = String(me._id);
+  if (!(await allow(d, `dating-${action}:${myId}`, action === "like" ? 300 : 1500, 3600))) return tooMany("That's a lot for one hour. Take a break and come back later.");
 
   if (action === "undo") {
     // rewind: forget the pass, and the like too unless it already became a match
     await d.collection("users").updateOne(
       { _id: new ObjectId(myId) },
-      { $pull: { passedIds: { $in: [new ObjectId(String(targetId)), String(targetId)] } } } as never
+      { $pull: { passedIds: { $in: [new ObjectId(targetId), targetId] } } } as never
     );
-    const matched = await d.collection("datingMatches").findOne({ pair: [myId, String(targetId)].sort() });
-    if (!matched) await d.collection("datingLikes").deleteOne({ fromId: myId, toId: String(targetId) });
+    const matched = await d.collection("datingMatches").findOne({ pair: [myId, targetId].sort() });
+    if (!matched) await d.collection("datingLikes").deleteOne({ fromId: myId, toId: targetId });
     return NextResponse.json({ ok: true, undone: !matched });
-  }
-
-  const hidden = await hiddenFor(d, me);
-  if (hidden.has(String(targetId))) return NextResponse.json({ error: "not available" }, { status: 403 });
-  // you can only like someone who is in Dating themselves
-  if (action === "like") {
-    const them = await d.collection("users").findOne({ _id: new ObjectId(String(targetId)) }, { projection: { datingJoinedAt: 1, datingOff: 1 } });
-    if (!them || datingStatus(them as { datingJoinedAt?: unknown; datingOff?: unknown }) !== "on") return NextResponse.json({ error: "not available" }, { status: 403 });
   }
 
   if (action === "pass") {
     await d.collection("users").updateOne(
       { _id: new ObjectId(myId) },
-      { $addToSet: { passedIds: new ObjectId(String(targetId)) } }
+      { $addToSet: { passedIds: new ObjectId(targetId) } }
     );
     return NextResponse.json({ ok: true });
   }
 
+  const hidden = await hiddenFor(d, me);
   // likes pause while people are waiting on a reply from me; passing is always allowed
   const yourTurn = await yourTurnFor(d, myId, hidden);
   if (yourTurn >= YOUR_TURN_LIMIT) {
     return NextResponse.json({ error: "reply to your matches first", yourTurn }, { status: 409 });
   }
 
-  // like -> store, check reciprocity
-  await d.collection("datingLikes").updateOne(
-    { fromId: myId, toId: String(targetId) },
-    { $set: { fromId: myId, toId: String(targetId), super: isSuper === true, createdAt: new Date() } },
-    { upsert: true }
-  );
-  const reciprocal = await d
-    .collection("datingLikes")
-    .findOne({ fromId: String(targetId), toId: myId });
+  const likedMe = () => d.collection("datingLikes").findOne({ fromId: targetId, toId: myId, void: { $ne: true } });
+  const [them, likedFirst] = await Promise.all([d.collection("users").findOne({ _id: new ObjectId(targetId) }), likedMe()]);
+  // answering someone in "Liked you" works whatever either of you filters by now; anyone else has to be in my deck
+  const ok = !!them && (likedFirst ? canAnswer : canShow)(me, them, hidden);
 
-  let matched = false;
-  if (reciprocal) {
-    matched = true;
-    const pair = [myId, String(targetId)].sort();
-    const m = await d.collection("datingMatches").updateOne(
-      { pair },
-      { $set: { pair, createdAt: new Date() } },
+  // like -> store, check reciprocity. A like that can't land is kept as void: they never see it and it never
+  // matches, but every answer from here on looks the same, so nobody can test who is in Dating or who blocked them.
+  const save = () =>
+    d.collection("datingLikes").updateOne(
+      { fromId: myId, toId: targetId },
+      ok
+        ? { $set: { super: isSuper === true, createdAt: new Date() }, $unset: { void: "" } }
+        : { $setOnInsert: { void: true, createdAt: new Date() } },
       { upsert: true }
     );
-    if (m.upsertedCount) {
-      const them = await d.collection("users").findOne({ _id: new ObjectId(String(targetId)) }, { projection: { name: 1 } });
-      await notify(targetId, "match", `${me.name} matched with you`, "/dating/matches", me._id);
-      // the actor is the other person here, so this one is not filtered as "your own action"
-      await notify(myId, "match", `${them?.name ?? "Someone"} matched with you`, "/dating/matches", String(targetId));
-    }
+  // two taps at once can both try to insert; the unique pair lets one win and the other just updates
+  await save().catch((e) => (e?.code === 11000 ? save() : Promise.reject(e)));
+  // asked again after saving mine, so two likes at the same moment still match
+  const reciprocal = await likedMe();
+  if (!ok || !reciprocal) return NextResponse.json({ ok: true, matched: false, match: null });
+
+  const pair = [myId, targetId].sort();
+  const m = await d.collection("datingMatches").updateOne(
+    { pair },
+    { $set: { pair, createdAt: new Date() } },
+    { upsert: true }
+  );
+  if (m.upsertedCount) {
+    await notify(targetId, "match", `${me.name} matched with you`, "/dating/matches", me._id);
+    // the actor is the other person here, so this one is not filtered as "your own action"
+    await notify(myId, "match", `${them.name ?? "Someone"} matched with you`, "/dating/matches", targetId);
   }
 
-  const other = await d.collection("users").findOne({ _id: new ObjectId(String(targetId)) });
+  // an easy, public first date from what you both like
+  const f = firstDateIdea((me.interests as string[] | undefined) ?? [], (them.interests as string[] | undefined) ?? []);
   return NextResponse.json({
     ok: true,
-    matched,
-    match: matched && other
-      ? {
-          id: String(other._id),
-          name: other.name,
-          photo: datingPhotoOf(other),
-          // an easy, public first date from what you both like
-          ...(() => {
-            const f = firstDateIdea((me.interests as string[] | undefined) ?? [], (other.interests as string[] | undefined) ?? []);
-            return { idea: f.idea, ideaBecause: f.because ? pretty(f.because) : null };
-          })(),
-        }
-      : null,
+    matched: true,
+    match: { id: targetId, name: them.name, photo: datingPhotoOf(them), idea: f.idea, ideaBecause: f.because ? pretty(f.because) : null },
   });
 }

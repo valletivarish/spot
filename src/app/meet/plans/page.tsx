@@ -8,7 +8,13 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { CalendarDays, Check, ChevronRight, Compass, List, Loader2, LocateFixed, Map as MapIcon, MapPin, Plus, Sparkles, UsersRound } from "lucide-react";
 import { SponsoredPlan } from "@/components/SponsoredPlan";
-import { PlansMap } from "@/components/PlansMap";
+import dynamic from "next/dynamic";
+
+// maplibre is big: it loads only when the map view is opened
+const PlansMap = dynamic(() => import("@/components/PlansMap").then((m) => m.PlansMap), {
+  ssr: false,
+  loading: () => <div role="status" aria-label="Loading map" className="skeleton h-[62dvh] w-full rounded-[28px]" />,
+});
 import { Skeleton } from "@/components/Skeleton";
 import { Avatars, Tick, WhenChip } from "@/components/ui";
 import { dayBucket, groupByDay } from "@/lib/when";
@@ -17,6 +23,7 @@ import { haptic } from "@/lib/haptics";
 import { locateMe } from "@/lib/locate";
 import { plansCache, type Group, type Plan, type You } from "./cache";
 import { Oops, errorOf, useOops } from "./oops";
+import { RetryCard } from "@/components/RetryCard";
 
 // Plans answers three different questions, so each gets its own tab:
 //   Going   what's on my calendar (plans I said yes to, and my groups' next meetups)
@@ -71,11 +78,14 @@ function Plans() {
   );
   const [locating, setLocating] = useState(false);
   const [locErr, setLocErr] = useState("");
+  const [plansFailed, setPlansFailed] = useState(false);
+  const [groupsFailed, setGroupsFailed] = useState(false);
 
   const load = useCallback((r: 5 | 10) => {
     return fetch(`/api/meet/plans?radius=${r}`)
-      .then((res) => res.json())
+      .then((res) => (res.ok ? res.json() : Promise.reject(res.status)))
       .then((d) => {
+        setPlansFailed(false);
         plansCache.plans = d.plans ?? [];
         plansCache.weekCount = d.weekCount ?? null;
         plansCache.you = d.you ?? null;
@@ -83,7 +93,10 @@ function Plans() {
         setWeekCount(plansCache.weekCount);
         setYou(plansCache.you);
       })
-      .catch(() => setPlans((p) => p ?? []));
+      .catch(() => {
+        setPlansFailed(true);
+        setPlans((p) => p ?? []);
+      });
   }, []);
 
   useEffect(() => {
@@ -116,12 +129,19 @@ function Plans() {
   };
 
   // Groups load up front: Going needs your groups' next meetups, and switching tabs never shows an empty frame.
-  useEffect(() => {
+  const loadGroups = useCallback(() => {
     fetch("/api/meet/groups")
-      .then((r) => r.json())
-      .then((d) => setGroups(() => d.groups ?? []))
-      .catch(() => setGroups((g) => g ?? []));
+      .then((r) => (r.ok ? r.json() : Promise.reject(r.status)))
+      .then((d) => {
+        setGroups(() => d.groups ?? []);
+        setGroupsFailed(false);
+      })
+      .catch(() => {
+        setGroupsFailed(true);
+        setGroups((g) => g ?? []);
+      });
   }, [setGroups]);
+  useEffect(() => loadGroups(), [loadGroups]);
 
   const go = (k: TabKey, asMap = false) => {
     const q = k === "going" ? "" : k === "explore" && asMap ? "?tab=map" : `?tab=${k}`;
@@ -192,7 +212,11 @@ function Plans() {
           exit={{ opacity: 0, transition: { duration: 0.1 } }}
           transition={{ duration: 0.25, ease: EASE }}
         >
-          {tab === "groups" ? (
+          {tab === "groups" && groupsFailed && !groups?.length ? (
+            <RetryCard title="Couldn't load groups" className="mx-4 mt-5" onRetry={() => { setGroupsFailed(false); setGroups(() => null); loadGroups(); }} />
+          ) : tab !== "groups" && plansFailed && !plans?.length ? (
+            <RetryCard title="Couldn't load plans" className="mx-4 mt-5" onRetry={() => { setPlansFailed(false); setPlans(null); load(radius); }} />
+          ) : tab === "groups" ? (
             <GroupsList groups={groups} setGroups={setGroups} />
           ) : !plans ? (
             <PlansListSkeleton />
@@ -303,10 +327,10 @@ function NextUp({ item }: { item: AgendaItem }) {
   const going = isPlan ? item.plan.going : item.crew.next?.going ?? item.crew.memberCount;
   return (
     <Link href={href} className="press lift group mt-5 block">
-      <p className="mb-2 px-1 text-[12px] font-semibold uppercase tracking-[0.08em] text-mint-deep">Next up</p>
+      <h2 className="mb-2 px-1 text-[12px] font-semibold uppercase tracking-[0.08em] text-mint-deep">Next up</h2>
       <div className="relative flex overflow-hidden rounded-[28px] bg-hero text-white" style={{ boxShadow: "var(--shadow-pop)" }}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={cover} alt="" className="absolute inset-0 size-full object-cover opacity-45 transition-transform duration-500 [@media(hover:hover)]:group-hover:scale-[1.03]" />
+        <img src={cover} alt="" fetchPriority="high" className="absolute inset-0 size-full object-cover opacity-45 transition-transform duration-500 [@media(hover:hover)]:group-hover:scale-[1.03]" />
         <div className="absolute inset-0 bg-gradient-to-r from-hero via-hero/80 to-hero/30" />
         {/* date stub */}
         <div className="relative flex w-[84px] shrink-0 flex-col items-center justify-center border-r-2 border-dashed border-white/25 py-5">
@@ -582,7 +606,7 @@ function Upcoming({ plans }: { plans: Plan[] }) {
             <div className="stagger space-y-6 px-4 pt-2">
               {s.items.map((p) => (
                 <div key={p.id}>
-                  <PlanCard p={p} />
+                  <PlanCard p={p} first={si === 0 && p.id === firstId} />
                   {/* one quiet sponsored slot, after the first plan of the week */}
                   {si === 0 && p.id === firstId && !day && (
                     <div className="mt-6">
@@ -646,7 +670,7 @@ function RailPill({
   );
 }
 
-function PlanCard({ p }: { p: Plan }) {
+function PlanCard({ p, first = false }: { p: Plan; first?: boolean }) {
   const nearlyFull = p.capacity > 0 && p.spotsLeft > 0 && p.spotsLeft / p.capacity <= 0.25;
   const where = p.venue || p.neighborhood;
   return (
@@ -656,7 +680,8 @@ function PlanCard({ p }: { p: Plan }) {
         <img
           src={p.cover}
           alt=""
-          loading="lazy"
+          {...(first ? { fetchPriority: "high" as const } : { loading: "lazy" as const })}
+          decoding="async"
           className="absolute inset-0 size-full object-cover transition-transform duration-500 ease-out [@media(hover:hover)]:group-hover:scale-[1.03]"
         />
         <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/10 to-transparent" />
@@ -692,7 +717,7 @@ function PlanCard({ p }: { p: Plan }) {
             <span className="tnum shrink-0 text-ink-faint">· {p.km < 1 ? "<1" : p.km.toFixed(p.km < 10 ? 1 : 0)} km</span>
           )}
           <span className="shrink-0 text-ink-faint">·</span>
-          <span className={`tnum shrink-0 ${nearlyFull ? "font-semibold text-[#b45309]" : p.spotsLeft === 0 ? "text-ink-faint" : ""}`}>
+          <span className={`tnum shrink-0 ${nearlyFull ? "font-semibold text-[#9a4506]" : p.spotsLeft === 0 ? "text-ink-faint" : ""}`}>
             {p.spotsLeft === 0 ? "Full" : `${p.spotsLeft} ${p.spotsLeft === 1 ? "spot" : "spots"} left`}
           </span>
         </p>
@@ -725,13 +750,27 @@ function GroupsList({ groups, setGroups }: { groups: Group[] | null; setGroups: 
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ action: next ? "join" : "leave" }),
       });
-      if (r.ok) return;
+      if (r.ok) {
+        if (!next && (await r.json().catch(() => null))?.closed) {
+          setGroups((cur) => cur?.filter((x) => x.id !== g.id) ?? cur);
+          oops("That group closed because you were its last member.");
+        }
+        return;
+      }
       oops(await errorOf(r, fail));
     } catch {
       oops(fail);
     }
     flip(!next);
   }
+  // a group you just left from its own page closed behind you
+  const loaded = groups !== null;
+  useEffect(() => {
+    const note = loaded && sessionStorage.getItem("spot:groups-note");
+    if (!note) return;
+    sessionStorage.removeItem("spot:groups-note");
+    oops(note);
+  }, [loaded, oops]);
 
   if (!groups)
     return (
@@ -750,7 +789,10 @@ function GroupsList({ groups, setGroups }: { groups: Group[] | null; setGroups: 
 
   if (!groups.length)
     return (
-      <Empty Icon={UsersRound} text="No groups meet near you yet." action={{ href: "/meet/create", label: "Start a plan" }} />
+      <>
+        <Oops msg={msg} />
+        <Empty Icon={UsersRound} text="No groups meet near you yet." action={{ href: "/meet/create", label: "Start a plan" }} />
+      </>
     );
 
   const joined = groups.filter((g) => g.joined);

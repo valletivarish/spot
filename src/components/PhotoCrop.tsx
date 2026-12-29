@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Loader2 } from "lucide-react";
+import { useDialog } from "./useDialog";
 import { MAX_ZOOM, clampView, cropRect, shownSize, type Size, type View } from "@/lib/crop";
 
 const OUT = 1080; // long edge of the saved photo
@@ -17,6 +18,7 @@ export function PhotoCrop({ file, shape, onDone, onClose }: { file: File; shape:
   const [view, setView] = useState<View>({ zoom: 1, x: 0, y: 0 });
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
+  const box = useDialog(onClose);
   const fingers = useRef(new Map<number, { x: number; y: number }>());
 
   useEffect(() => {
@@ -31,11 +33,6 @@ export function PhotoCrop({ file, shape, onDone, onClose }: { file: File; shape:
     };
   }, [file]);
 
-  useEffect(() => {
-    const esc = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    document.addEventListener("keydown", esc);
-    return () => document.removeEventListener("keydown", esc);
-  }, [onClose]);
 
   const change = (f: (v: View) => View) => img && setView((v) => clampView(img, frame, f(v)));
   const gap = () => {
@@ -73,7 +70,7 @@ export function PhotoCrop({ file, shape, onDone, onClose }: { file: File; shape:
 
   const shown = img && shownSize(img, frame, view.zoom);
   return createPortal(
-    <div role="dialog" aria-modal="true" aria-label="Position your photo" className="fixed inset-0 z-[90] flex flex-col items-center justify-center bg-black px-6 text-white">
+    <div ref={box} role="dialog" aria-modal="true" aria-label="Position your photo" className="fixed inset-0 z-[90] flex flex-col items-center justify-center bg-black px-6 text-white">
       <p className="relative z-10 mb-5 text-[15px] font-semibold">Move and zoom</p>
       <div
         className="relative touch-none cursor-move select-none"
@@ -103,7 +100,7 @@ export function PhotoCrop({ file, shape, onDone, onClose }: { file: File; shape:
         step={0.01}
         value={view.zoom}
         onChange={(e) => change((v) => ({ ...v, zoom: Number(e.target.value) }))}
-        className="relative z-10 mt-7 w-64 accent-white"
+        className="relative z-10 mt-7 h-7 w-64 accent-white"
       />
       {err && <p role="alert" className="relative z-10 mt-3 text-center text-[13.5px] font-semibold text-[#ffb4c4]">{err}</p>}
       <div className="relative z-10 mt-6 flex w-full max-w-xs gap-3">

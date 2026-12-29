@@ -19,6 +19,8 @@ type Match = {
   matchedAt?: string;
   chat: { convoId: string; lastText: string; at: string | null; yourTurn: boolean } | null;
 };
+// a deleted account keeps its whole label; there is no first name to cut
+const first = (n: string) => (n === "Deleted account" ? n : n.split(" ")[0]);
 type Liker = { id: string; name: string; age: number | null; photo: string; super?: boolean };
 type DateRow = { convoId: string; name: string; photo: string; place: string; at: string; status: "accepted" | "pending" };
 
@@ -43,6 +45,7 @@ export default function Matches() {
   async function likeBack(l: Liker) {
     if (busyId) return;
     setBusyId(l.id);
+    setNote("");
     haptic("tap", "like");
     try {
       const r = await fetch("/api/dating/discover", {
@@ -50,37 +53,64 @@ export default function Matches() {
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ targetId: l.id, action: "like" }),
       });
-      const d = await r.json();
+      const d = await r.json().catch(() => ({}));
       if (r.status === 409) {
         haptic("warning");
-        setNote(`${d.yourTurn} people are waiting on a reply. Answer them, then come back for ${l.name.split(" ")[0]}.`);
+        setNote(`${d.yourTurn ?? "Too many"} people are waiting on a reply. Answer them, then come back for ${first(l.name)}.`);
+        return;
+      }
+      if (!r.ok) {
+        haptic("warning");
+        setNote(d.error || `Couldn't like ${first(l.name)} back. Try again.`);
         return;
       }
       if (d.matched) {
         haptic("success", "match");
         setMatch(d.match ?? { id: l.id, name: l.name, photo: l.photo });
-        setData((cur) => cur && { ...cur, likedMe: cur.likedMe.filter((x) => x.id !== l.id) });
+      } else {
+        // saved, but it is no match: they are no longer around to match with
+        setNote(`${first(l.name)} isn't available to match with any more.`);
       }
+      setData((cur) => cur && { ...cur, likedMe: cur.likedMe.filter((x) => x.id !== l.id) });
     } catch {
       haptic("warning");
+      setNote(`Couldn't like ${first(l.name)} back. Check your connection and try again.`);
     } finally {
       setBusyId("");
     }
   }
 
   async function openChat(targetId: string) {
-    const r = await fetch("/api/chat/start", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ targetId, kind: "dating" }),
-    });
-    const d = await r.json();
-    if (d.convoId) router.push(`/chat/${d.convoId}`);
+    if (busyId) return;
+    setBusyId(targetId);
+    setNote("");
+    try {
+      const r = await fetch("/api/chat/start", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ targetId, kind: "dating" }),
+      });
+      const d = await r.json().catch(() => ({}));
+      if (d.convoId) router.push(`/chat/${d.convoId}`);
+      else {
+        setMatch(null); // the match screen would cover the message
+        setNote(d.error || "Couldn't open the chat. Try again.");
+      }
+    } catch {
+      setMatch(null);
+      setNote("Couldn't open the chat. Check your connection and try again.");
+    }
+    setBusyId("");
   }
 
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [tries, setTries] = useState(0);
   useEffect(() => {
     fetch("/api/dating/matches")
-      .then((r) => r.json())
+      .then((r) => {
+        if (!r.ok) throw new Error("matches");
+        return r.json();
+      })
       .then((d) =>
         setData({
           matches: d.matches ?? [],
@@ -88,12 +118,12 @@ export default function Matches() {
           dates: d.dates ?? [],
         }),
       )
-      .catch(() => setData({ matches: [], likedMe: [] }));
+      .catch(() => setLoadFailed(true));
     fetch("/api/me/profile")
       .then((r) => r.json())
       .then((d) => setMyPhoto(d.photo ?? ""))
       .catch(() => {});
-  }, []);
+  }, [tries]);
 
   // "people waiting on a reply" links here with #chats: scroll there once the list exists
   const ready = Boolean(data);
@@ -103,6 +133,16 @@ export default function Matches() {
     }
   }, [ready]);
 
+  if (!data && loadFailed)
+    return (
+      <div className="px-8 pt-24 text-center">
+        <h1 className="mb-2 font-display text-[34px] font-semibold leading-none text-ink">Matches</h1>
+        <p className="text-[15px] text-ink-soft">Couldn&apos;t load your matches. Check your connection and try again.</p>
+        <button onClick={() => { setLoadFailed(false); setTries((n) => n + 1); }} className="press mt-5 h-11 rounded-full bg-rose px-6 text-[15px] font-semibold text-white">
+          Try again
+        </button>
+      </div>
+    );
   if (!data) {
     return (
       <div
@@ -138,13 +178,15 @@ export default function Matches() {
   return (
     <div className="px-4 pt-2">
       <header className="pb-5">
-        <h1 className="font-display text-[32px] font-semibold leading-none text-ink">Matches</h1>
+        <h1 className="font-display text-[34px] font-semibold leading-none text-ink">Matches</h1>
         <p className="mt-1.5 text-[13px] text-ink-faint">
           {data.matches.length > 0
             ? `${data.matches.length} ${data.matches.length === 1 ? "match" : "matches"}${fresh.length ? ` · ${fresh.length} new` : ""}`
             : "When you both like each other, they show up here"}
         </p>
       </header>
+
+      {note && data.likedMe.length === 0 && <p role="status" className="mb-4 text-[13px] text-ink-soft">{note}</p>}
 
       {/* dates both said yes to, and invites waiting on my answer: the most time-sensitive thing here */}
       {!!data.dates?.length && (
@@ -159,13 +201,13 @@ export default function Matches() {
               >
                 <img src={d.photo} alt="" className="size-12 shrink-0 rounded-full object-cover" />
                 <span className="min-w-0 flex-1">
-                  <span className={`flex items-center gap-1 text-[11.5px] font-semibold ${d.status === "accepted" ? "text-rose" : "text-ink-faint"}`}>
-                    <CalendarHeart size={12} /> {d.status === "accepted" ? `With ${d.name.split(" ")[0]}` : `${d.name.split(" ")[0]} asked you out`}
+                  <span className={`flex items-center gap-1 text-[12px] font-semibold ${d.status === "accepted" ? "text-rose" : "text-ink-faint"}`}>
+                    <CalendarHeart size={12} /> {d.status === "accepted" ? `With ${first(d.name)}` : `${first(d.name)} asked you out`}
                   </span>
                   <span className="block truncate text-[15px] font-semibold text-ink">{d.place}</span>
                   <span className="block text-[12.5px] text-ink-soft">{fmtWhen(d.at)}</span>
                 </span>
-                {d.status === "pending" && <span className="shrink-0 rounded-full bg-rose px-2.5 py-1 text-[11.5px] font-semibold text-white">Answer</span>}
+                {d.status === "pending" && <span className="shrink-0 rounded-full bg-rose px-2.5 py-1 text-[12px] font-semibold text-white">Answer</span>}
                 <ChevronRight size={18} className="shrink-0 text-ink-faint" />
               </Link>
             ))}
@@ -180,7 +222,7 @@ export default function Matches() {
             <h2 id="liked-you" className="font-display text-[22px] font-semibold text-ink">Liked you</h2>
             <span className="text-[12px] text-ink-faint">Tap to like back</span>
           </div>
-          <div className="no-bar -mx-4 flex snap-x gap-3 overflow-x-auto px-4 pb-1">
+          <div className="no-bar -mx-4 flex snap-x scroll-px-4 gap-3 overflow-x-auto px-4 pb-1">
             {data.likedMe.map((l) => (
               <button
                 key={l.id}
@@ -193,7 +235,7 @@ export default function Matches() {
                 <img src={l.photo} alt="" className="aspect-[3/4] w-full object-cover" />
                 <div className="absolute inset-0 bg-gradient-to-t from-[#0b0707]/90 via-transparent via-50% to-transparent" />
                 {l.super && (
-                  <span className="absolute left-2 top-2 flex items-center gap-1 rounded-full bg-ember px-2 py-1 text-[10.5px] font-semibold text-bg">
+                  <span className="absolute left-2 top-2 flex items-center gap-1 rounded-full bg-ember px-2 py-1 text-[12px] font-semibold text-bg">
                     <Star size={10} fill="currentColor" /> Super liked you
                   </span>
                 )}
@@ -201,7 +243,7 @@ export default function Matches() {
                   <Heart size={13} fill="currentColor" />
                 </span>
                 <p className="absolute inset-x-0 bottom-0 flex items-baseline gap-1 p-2.5 font-display text-[17px] leading-none text-white">
-                  <span className="truncate">{l.name.split(" ")[0]}</span>
+                  <span className="truncate">{first(l.name)}</span>
                   {l.age != null && <span className="tnum text-[14px] font-normal text-white/80">{l.age}</span>}
                 </p>
               </button>
@@ -213,7 +255,7 @@ export default function Matches() {
 
       {/* story strip: every match, newest first with a rose ring */}
       {data.matches.length > 0 && (
-        <div className="no-bar -mx-4 mb-6 flex snap-x gap-3 overflow-x-auto px-4 pb-1">
+        <div className="no-bar -mx-4 mb-6 flex snap-x scroll-px-4 gap-3 overflow-x-auto px-4 pb-1">
           {data.matches.map((m) => {
             const n = isNew(m);
             return (
@@ -221,7 +263,7 @@ export default function Matches() {
                 <span className={`rounded-full p-[2.5px] ${n ? "bg-gradient-to-br from-[#ff6a8b] via-rose to-ember" : "bg-white/10"}`}>
                   <img src={m.photo} alt="" className="size-[63px] rounded-full border-[3px] border-bg object-cover" />
                 </span>
-                <span className={`w-full truncate text-center text-[12px] font-medium ${n ? "text-ink" : "text-ink-soft"}`}>{m.name.split(" ")[0]}</span>
+                <span className={`w-full truncate text-center text-[12px] font-medium ${n ? "text-ink" : "text-ink-soft"}`}>{first(m.name)}</span>
               </button>
             );
           })}
@@ -254,11 +296,11 @@ export default function Matches() {
                   >
                     <img src={m.photo} alt="" className="size-12 shrink-0 rounded-full object-cover" />
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate text-[15px] font-semibold text-ink">{m.name.split(" ")[0]}</span>
+                      <span className="block truncate text-[15px] font-semibold text-ink">{first(m.name)}</span>
                       <span className={`block truncate text-[13px] ${m.chat!.yourTurn ? "font-medium text-ink" : "text-ink-soft"}`}>{m.chat!.lastText}</span>
                     </span>
                     {m.chat!.yourTurn && (
-                      <span className="flex shrink-0 items-center gap-1.5 text-[11.5px] font-semibold text-rose">
+                      <span className="flex shrink-0 items-center gap-1.5 text-[12px] font-semibold text-rose">
                         <span className="size-2 rounded-full bg-rose" aria-hidden /> Your turn
                       </span>
                     )}
@@ -284,7 +326,7 @@ export default function Matches() {
                     <img src={m.photo} alt="" className="h-full w-full object-cover" />
                     <div className="absolute inset-0 bg-gradient-to-t from-[#0b0707]/90 via-[#0b0707]/20 via-40% to-transparent" />
                     {n && (
-                      <span className="absolute left-2.5 top-2.5 flex items-center gap-1 rounded-full bg-rose px-2 py-1 text-[11px] font-semibold text-white">
+                      <span className="absolute left-2.5 top-2.5 flex items-center gap-1 rounded-full bg-rose px-2 py-1 text-[12px] font-semibold text-white">
                         <span className="size-1.5 rounded-full bg-white" /> New
                       </span>
                     )}
@@ -293,7 +335,7 @@ export default function Matches() {
                     </span>
                     <div className="absolute inset-x-0 bottom-0 p-3">
                       <p className="flex items-baseline gap-1.5 font-display text-[22px] leading-none text-white">
-                        <span className="truncate">{m.name.split(" ")[0]}</span>
+                        <span className="truncate">{first(m.name)}</span>
                         {m.age != null && <span className="tnum text-[17px] font-normal text-white/80">{m.age}</span>}
                       </p>
                       <p className="mt-1 truncate text-[12px] text-white/70">{m.neighborhood}</p>

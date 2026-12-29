@@ -40,7 +40,7 @@ function StatusChip({ status }: { status: string }) {
           animate={{ opacity: 1, scale: 1, y: 0 }}
           exit={{ opacity: 0, scale: 0.9, y: -4, transition: { duration: 0.12 } }}
           transition={{ type: "spring", duration: 0.35, bounce: 0.25 }}
-          className={`rounded-full px-2 py-0.5 text-[11px] font-semibold capitalize ${TONE[status] ?? "bg-surface-2 text-ink-soft"}`}
+          className={`rounded-full px-2 py-0.5 text-[12px] font-semibold capitalize ${TONE[status] ?? "bg-surface-2 text-ink-soft"}`}
         >
           {status}
         </motion.span>
@@ -65,8 +65,13 @@ export default function BusinessAds() {
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null);
 
+  const [loadFailed, setLoadFailed] = useState(false);
   const load = useCallback(() => {
-    fetch("/api/business/ads").then((r) => r.json()).then(setData).catch(() => setData({ hasBusiness: false }));
+    fetch("/api/business/ads")
+      .then((r) => (r.ok ? r.json() : Promise.reject(r.status)))
+      .then(setData)
+      // a failed load is not "no business": say so and offer a retry
+      .catch(() => setLoadFailed(true));
   }, []);
   useEffect(() => { load(); }, [load]);
 
@@ -98,9 +103,19 @@ export default function BusinessAds() {
     }
   }
 
+  if (!data && loadFailed)
+    return (
+      <main className="grid h-dvh place-items-center px-8 text-center text-ink-soft">
+        <div>
+          <h1 className="mb-2 font-display text-2xl font-semibold text-ink">Spot Ads</h1>
+          <p>Couldn&apos;t load your ads. Check your connection and try again.</p>
+          <button onClick={() => { setLoadFailed(false); load(); }} className="press mt-4 inline-flex h-11 items-center rounded-full bg-ink px-5 text-[14px] font-semibold text-bg">Try again</button>
+        </div>
+      </main>
+    );
   if (!data) {
     return (
-      <div role="status" aria-label="Loading" className="min-h-dvh px-4 pt-[max(1.25rem,env(safe-area-inset-top))]">
+      <main role="status" aria-label="Loading" className="min-h-dvh px-4 pt-[max(1.25rem,env(safe-area-inset-top))]">
         <div className="flex items-center gap-2">
           <Skeleton className="size-9 rounded-2xl" />
           <div className="space-y-1.5"><Skeleton className="h-6 w-40" /><Skeleton className="h-3 w-16" /></div>
@@ -109,23 +124,25 @@ export default function BusinessAds() {
         <Skeleton className="mt-4 h-[52px] w-full rounded-2xl" />
         <Skeleton className="mb-2 mt-6 h-3 w-20" />
         <div className="space-y-3"><CardSkeleton /><CardSkeleton /></div>
-      </div>
+      </main>
     );
   }
   if (!data.hasBusiness)
     return (
-      <div className="grid h-dvh place-items-center px-8 text-center text-ink-soft">
+      <main className="grid h-dvh place-items-center px-8 text-center text-ink-soft">
         <div>
-          <p>This account has no approved business yet.</p>
-          <a href="/advertise" className="press mt-4 inline-flex h-11 items-center rounded-full bg-ink px-5 text-[14px] font-semibold text-bg">Advertise on Spot</a>
+          <h1 className="font-display text-2xl font-semibold text-ink">Spot Ads</h1>
+          <p className="mt-2">This account has no approved business yet.</p>
+          <a href="/advertise" className="press mt-4 inline-flex h-12 items-center rounded-full bg-ink px-5 text-[14px] font-semibold text-bg">Advertise on Spot</a>
+          <a href="/meet" className="press mt-2 flex h-11 items-center justify-center text-[14px] font-semibold text-ink-soft">Back to Friends</a>
         </div>
-      </div>
+      </main>
     );
 
-  const field = "w-full rounded-2xl border border-line-strong bg-bg-2 px-4 py-3 text-[15px] text-ink outline-none placeholder:text-ink-faint focus:border-ember";
+  const field = "w-full rounded-2xl border border-line-strong bg-bg-2 px-4 py-3 text-[16px] text-ink outline-none placeholder:text-ink-faint focus:border-ember";
 
   return (
-    <div className="min-h-dvh px-4 pb-16 pt-[max(1.25rem,env(safe-area-inset-top))]">
+    <main className="min-h-dvh px-4 pb-16 pt-[max(1.25rem,env(safe-area-inset-top))]">
       <header className="rise flex items-center gap-2">
         <span className="grid size-9 place-items-center rounded-2xl bg-ember/20 text-ember"><Megaphone size={18} /></span>
         <div className="min-w-0">
@@ -142,7 +159,7 @@ export default function BusinessAds() {
             <p className="font-display text-xl font-semibold text-ink"><CountUp value={data.business!.walletBalanceCents} format={rupees} /></p>
           </div>
         </div>
-        <p className="max-w-[40%] text-right text-[11px] text-ink-faint">Diners never pay. You are charged per click.</p>
+        <p className="max-w-[40%] text-right text-[12px] text-ink-faint">Diners never pay. You are charged per click.</p>
       </div>
 
       {!open && (
@@ -174,7 +191,7 @@ export default function BusinessAds() {
                 <div className="mt-3 flex gap-2" role="radiogroup" aria-label="How far">
                   {RADIUS_CHOICES.map((k) => (
                     <button key={k} type="button" role="radio" aria-checked={radiusKm === k} onClick={() => setRadius(k)}
-                      className={`press flex-1 rounded-full border py-2 text-[13.5px] font-semibold ${radiusKm === k ? "border-mint bg-mint text-white" : "border-line-strong text-ink-soft"}`}>
+                      className={`press min-h-10 flex-1 rounded-full border py-2 text-[13.5px] font-semibold ${radiusKm === k ? "border-mint bg-mint text-[#07130d]" : "border-line-strong text-ink-soft"}`}>
                       Within {k} km
                     </button>
                   ))}
@@ -192,7 +209,7 @@ export default function BusinessAds() {
                     return (
                       <button key={c.id} type="button" aria-pressed={on}
                         onClick={() => setInterests((cur) => (on ? cur.filter((x) => x !== c.id) : cur.length < MAX_AD_INTERESTS ? [...cur, c.id] : cur))}
-                        className={`press rounded-full border px-3 py-1.5 text-[13px] font-semibold ${on ? "border-mint bg-mint text-white" : "border-line-strong text-ink-soft"}`}>
+                        className={`press min-h-10 rounded-full border px-3 py-1.5 text-[13px] font-semibold ${on ? "border-mint bg-mint text-[#07130d]" : "border-line-strong text-ink-soft"}`}>
                         {c.label}
                       </button>
                     );
@@ -204,7 +221,7 @@ export default function BusinessAds() {
               <div className="mt-3 flex gap-2" role="radiogroup" aria-label="Where">
                 {[{ v: false, l: `Only ${data.business!.city || "my city"}` }, { v: true, l: "All of India" }].map((o) => (
                   <button key={String(o.v)} type="button" role="radio" aria-checked={allIndia === o.v} onClick={() => setAllIndia(o.v)}
-                    className={`press flex-1 rounded-full border py-2 text-[13.5px] font-semibold ${allIndia === o.v ? "border-mint bg-mint text-white" : "border-line-strong text-ink-soft"}`}>
+                    className={`press min-h-10 flex-1 rounded-full border py-2 text-[13.5px] font-semibold ${allIndia === o.v ? "border-mint bg-mint text-[#07130d]" : "border-line-strong text-ink-soft"}`}>
                     {o.l}
                   </button>
                 ))}
@@ -220,9 +237,9 @@ export default function BusinessAds() {
             </label>
           </div>
           {problem && headline.trim() && <p role="alert" className="px-1 text-[12.5px] font-semibold text-rose">{problem}</p>}
-          {data.business!.walletBalanceCents < rate && <p className="px-1 text-[12.5px] text-ink-soft">Your wallet is empty, so the ad can&apos;t run until you top it up.</p>}
+          {data.business!.walletBalanceCents < rate && <p className="px-1 text-[12.5px] text-ink-soft">Your wallet is empty, so the ad can&apos;t run yet. Spot adds credit once payment is arranged with you, and someone from Spot calls the number on your application.</p>}
           <div className="flex gap-2">
-            <button onClick={create} disabled={busy || !!problem} className="press flex flex-1 items-center justify-center gap-1.5 rounded-2xl bg-ember py-3 font-semibold text-bg disabled:opacity-40">
+            <button onClick={create} disabled={busy || !!problem} className="press flex min-h-[52px] flex-1 items-center justify-center gap-1.5 rounded-2xl bg-ember py-3 font-semibold text-bg disabled:opacity-40">
               {busy && <Loader2 size={16} className="animate-spin" />} Submit for review
             </button>
             <button onClick={() => setOpen(false)} className="press rounded-2xl border border-line-strong px-4 font-semibold text-ink-soft">Cancel</button>
@@ -259,6 +276,6 @@ export default function BusinessAds() {
           ))
         )}
       </div>
-    </div>
+    </main>
   );
 }

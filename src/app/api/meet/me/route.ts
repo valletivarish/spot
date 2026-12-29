@@ -6,16 +6,11 @@ import { areasIn as sharedAreasIn } from "@/lib/areas";
 import { ObjectId } from "mongodb";
 import { getDb } from "@/lib/db";
 import { getCurrentUser } from "@/lib/session";
-import { DEFAULT_CATEGORIES } from "@/lib/config";
+import { CATEGORY_IDS, pretty } from "@/lib/categoryLabel";
 import { photoOf } from "@/lib/photos";
 import { datingStatus } from "@/lib/datingAccess";
 import { isNewcomer } from "@/lib/newcomer";
 import { areasOf, placeName } from "@/lib/geo";
-
-const CAT: Record<string, string> = Object.fromEntries(
-  (DEFAULT_CATEGORIES as { id: string; label: string }[]).map((c) => [c.id, c.label])
-);
-const pretty = (id: string) => CAT[id] ?? id.replace(/-/g, " ").replace(/\b\w/g, (m) => m.toUpperCase());
 
 export async function GET() {
   const me = await getCurrentUser();
@@ -30,8 +25,8 @@ export async function GET() {
     d.collection("friendships").countDocuments({ members: myId, status: "accepted" }),
     d.collection("friendships").countDocuments({ members: myId, status: "pending", requesterId: { $ne: myId } }),
     d.collection("groups").countDocuments({ "members.userId": myId }),
-    d.collection("activities").countDocuments({ rsvps: { $elemMatch: { userId: myId, status: "in" } } }),
-    d.collection("posts").find({ authorId: myId }).sort({ createdAt: -1 }).limit(12).toArray(),
+    d.collection("activities").countDocuments({ status: { $ne: "cancelled" }, rsvps: { $elemMatch: { userId: myId, status: "in" } } }),
+    d.collection("posts").find({ authorId: myId }, { projection: { text: 1, photo: 1, likes: 1, createdAt: 1, hasImage: { $gt: [{ $strLenCP: { $ifNull: ["$image", ""] } }, 0] } } }).sort({ createdAt: -1 }).limit(12).toArray(),
   ]);
 
   const ago = (dt?: Date | string) => {
@@ -73,7 +68,7 @@ export async function GET() {
     posts: postDocs.map((p) => ({
       id: String(p._id),
       text: (p.text as string) ?? "",
-      image: p.image ? `/api/meet/posts/${p._id}/image` : ((p.photo as string) ?? null),
+      image: p.hasImage ? `/api/meet/posts/${p._id}/image` : ((p.photo as string) ?? null),
       likeCount: ((p.likes as string[]) ?? []).length,
       ago: ago(p.createdAt as Date),
     })),
@@ -102,7 +97,7 @@ export async function PATCH(req: Request) {
   if (b.workKind === "" || isWorkKind(b.workKind)) set.workKind = b.workKind;
   if (Array.isArray(b.fields)) set.fields = cleanFields(b.fields, MAX_FIELDS);
   if (Array.isArray(b.interests)) {
-    const ok = new Set(Object.keys(CAT));
+    const ok = new Set(CATEGORY_IDS);
     set.interests = [...new Set(b.interests.filter((x: unknown): x is string => typeof x === "string" && ok.has(x)))].slice(0, 8);
   }
   if (!Object.keys(set).length) return NextResponse.json({ error: "Nothing to save" }, { status: 400 });

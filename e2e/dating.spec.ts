@@ -34,7 +34,7 @@ test("liking back someone who liked you opens your new chat", async ({ browser }
     ]);
     const her = (await d.collection("users").find({ gender: "female" }).toArray()).find((u) => !acted.has(String(u._id)));
     expect(her, "a woman Tarun has not acted on").toBeTruthy();
-    await d.collection("datingLikes").insertOne({ fromId: String(her!._id), toId: TARUN, kind: "like", createdAt: new Date() });
+    await d.collection("datingLikes").updateOne({ fromId: String(her!._id), toId: TARUN }, { $set: { kind: "like", createdAt: new Date() } }, { upsert: true });
   });
   const p = await as(browser, TARUN, "/dating/matches");
   await expect(p.getByRole("heading", { name: "Liked you" })).toBeVisible();
@@ -52,6 +52,6 @@ test("a sent message stays after reload", async ({ browser }) => {
   await p.getByPlaceholder(/^Message /).fill(text);
   await p.getByRole("button", { name: "Send" }).click();
   await expect(p.getByText(text)).toBeVisible();
-  await p.reload({ waitUntil: "networkidle" });
+  await p.reload();
   await expect(p.getByText(text)).toBeVisible();
 });

@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { ObjectId } from "mongodb";
 import { getDb } from "@/lib/db";
 import { getCurrentUser } from "@/lib/session";
+import { cleanId } from "@/lib/ids";
 import { notify } from "@/lib/notify";
 import { publish, roomKey } from "@/lib/liveBus";
 import { HIDE_AFTER_REPORTS, REPORT_REASONS, type ReportReason } from "@/lib/planChat";
@@ -17,8 +18,8 @@ type Body = { action?: string; messageId?: string; userId?: string; reason?: Rep
 export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const me = await getCurrentUser();
   if (!me?._id) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
-  const { id } = await params;
-  if (!ObjectId.isValid(id)) return NextResponse.json({ error: "bad id" }, { status: 400 });
+  const id = cleanId((await params).id);
+  if (!id) return NextResponse.json({ error: "bad id" }, { status: 400 });
   const b = (await req.json().catch(() => ({}))) as Body;
   const d = await getDb();
   const plan = await d.collection("activities").findOne({ _id: new ObjectId(id) });
@@ -30,7 +31,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   if (!isHost && !going) return NextResponse.json({ error: "Join the plan first" }, { status: 403 });
 
   const msg = b.messageId && ObjectId.isValid(b.messageId) ? await d.collection("planMessages").findOne({ _id: new ObjectId(b.messageId), planId: id }) : null;
-  const who = String(b.userId ?? msg?.fromId ?? "");
+  const who = cleanId(b.userId ?? msg?.fromId);
 
   switch (b.action) {
     case "report": {
@@ -61,7 +62,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     }
     case "mute":
     case "unmute": {
-      if (!ObjectId.isValid(who) || who === myId) return NextResponse.json({ error: "Pick someone" }, { status: 400 });
+      if (!who || who === myId) return NextResponse.json({ error: "Pick someone" }, { status: 400 });
       const key = { planId: id, userId: myId, mutedId: who };
       if (b.action === "mute") await d.collection("planMutes").updateOne(key, { $setOnInsert: { ...key, createdAt: new Date() } }, { upsert: true });
       else await d.collection("planMutes").deleteOne(key);
@@ -77,7 +78,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     case "silence":
     case "unsilence": {
       if (!isHost) return NextResponse.json({ error: "Only the host can do that" }, { status: 403 });
-      if (!ObjectId.isValid(who) || who === myId) return NextResponse.json({ error: "Pick someone" }, { status: 400 });
+      if (!who || who === myId) return NextResponse.json({ error: "Pick someone" }, { status: 400 });
       const u = await d.collection("users").findOne({ _id: new ObjectId(who) }, { projection: { name: 1 } });
       const first = String(u?.name ?? "They").split(" ")[0];
       const silence = b.action === "silence";

@@ -4,6 +4,7 @@ import { ObjectId } from "mongodb";
 import { getDb } from "@/lib/db";
 import { getCurrentUser } from "@/lib/session";
 import { datingPhotoOf } from "@/lib/photos";
+import { canAnswer } from "@/lib/datingEligible";
 import { yourTurnFor, hiddenFor, datingAgeOf } from "@/lib/dating";
 
 type U = { _id: ObjectId; name?: string; age?: number; dob?: string; phone?: string; avatarSeed?: string; gender?: string; neighborhood?: string };
@@ -23,8 +24,8 @@ export async function GET() {
 
   // Everyone who liked me and I have not answered yet: not liked back (so not matched), not passed, not blocked.
   const [incoming, mine] = await Promise.all([
-    d.collection("datingLikes").find({ toId: myId }).sort({ createdAt: -1 }).toArray(),
-    d.collection("datingLikes").find({ fromId: myId }, { projection: { toId: 1 } }).toArray(),
+    d.collection("datingLikes").find({ toId: myId, void: { $ne: true } }).sort({ createdAt: -1 }).toArray(),
+    d.collection("datingLikes").find({ fromId: myId, void: { $ne: true } }, { projection: { toId: 1 } }).toArray(),
   ]);
   const acted = new Set([
     ...mine.map((l) => String(l.toId)),
@@ -43,7 +44,8 @@ export async function GET() {
 
   const likedMe = likerIds
     .map((id) => byId.get(id))
-    .filter((u): u is U => !!u)
+    // only people you can still answer: not paused, and no match you two already ended
+    .filter((u): u is U => !!u && canAnswer(me, u, hidden))
     .map((u) => ({ id: String(u._id), name: u.name ?? "Someone", age: datingAgeOf(u), photo: datingPhotoOf(u), super: superFrom.has(String(u._id)) }))
     // super likes first; otherwise newest first, as fetched
     .sort((a, b) => Number(b.super) - Number(a.super));
@@ -95,7 +97,8 @@ export async function GET() {
     const u = byId.get(otherOf.get(m.convoId)!);
     return {
       convoId: m.convoId,
-      name: u?.name ?? "Someone",
+      name: u ? (u.name ?? "Someone") : "Deleted account",
+      ...(u ? {} : { deleted: true }),
       photo: u ? datingPhotoOf(u) : "",
       place: m.date.place.name as string,
       at: m.date.at,

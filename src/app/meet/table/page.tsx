@@ -9,6 +9,7 @@ import { Skeleton } from "@/components/Skeleton";
 import { TableRing } from "@/components/TableRing";
 import { whatsappHref } from "@/lib/share";
 import { haptic } from "@/lib/haptics";
+import { RetryCard } from "@/components/RetryCard";
 
 type Pref = "women" | "company" | "any";
 type State = {
@@ -39,9 +40,10 @@ export default function SaturdayTable() {
   const load = useCallback(
     (preview = "") =>
       fetch(`/api/meet/table${preview ? `?preview=${preview}` : ""}`)
-        .then((r) => r.json())
+        .then((r) => (r.ok ? r.json() : Promise.reject(r.status)))
         .then((d: State & { error?: string }) => {
           if (d.error) return setErr("Couldn't load the table. Try again.");
+          setErr("");
           setS(d);
           setLook(preview);
           if (d.joined) {
@@ -49,7 +51,7 @@ export default function SaturdayTable() {
             setPref(d.joined.pref);
           }
         })
-        .catch(() => setErr("Couldn't load the table. Check your connection.")),
+        .catch(() => setErr("Couldn't load the table")),
     [],
   );
   useEffect(() => {
@@ -76,7 +78,7 @@ export default function SaturdayTable() {
   if (!s)
     return (
       <div className="space-y-4 px-4 pt-3" role="status" aria-label="Loading">
-        {err ? <p role="alert" className="py-16 text-center text-[14px] font-semibold text-rose">{err}</p> : <><Skeleton className="h-72 w-full rounded-[28px]" /><Skeleton className="h-40 w-full rounded-[28px]" /></>}
+        {err ? <RetryCard title="Couldn't load the table" className="mx-0 mt-10" onRetry={() => { setErr(""); load(); }} /> : <><Skeleton className="h-72 w-full rounded-[28px]" /><Skeleton className="h-40 w-full rounded-[28px]" /></>}
       </div>
     );
 
@@ -139,7 +141,7 @@ export default function SaturdayTable() {
             <section className={card}>
               <label htmlFor="answer" className="block font-display text-[21px] font-semibold leading-snug text-ink">{s.question}</label>
               <textarea id="answer" value={answer} onChange={(e) => setAnswer(e.target.value)} maxLength={90} rows={2} placeholder="One line. Your table sees it without your name"
-                className="mt-3 w-full resize-none rounded-2xl border border-line-strong bg-bg-2 px-4 py-3 text-[15px] text-ink outline-none placeholder:text-ink-faint focus:border-mint" />
+                className="mt-3 w-full resize-none rounded-2xl border border-line-strong bg-bg-2 px-4 py-3 text-[16px] text-ink outline-none placeholder:text-ink-faint focus:border-mint" />
               {s.woman && (
                 <div role="radiogroup" aria-label="Your table" className="mt-3 space-y-2">
                   {PREFS.map((p) => (
@@ -181,7 +183,7 @@ export default function SaturdayTable() {
             {t.people.map((p) => (
               <li key={p.id} className="text-center">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={p.photo} alt="" className="mx-auto size-20 rounded-full object-cover" />
+                <img loading="lazy" decoding="async" src={p.photo} alt="" className="mx-auto size-20 rounded-full object-cover" />
                 <span className="mt-1.5 block truncate text-[14.5px] font-semibold text-ink">{p.name}</span>
               </li>
             ))}
@@ -226,7 +228,7 @@ export default function SaturdayTable() {
             {s.last.said.map((x) => (
               <li key={x.name + x.answer} className="flex items-center gap-3">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={x.photo} alt="" className="size-10 rounded-full object-cover" />
+                <img loading="lazy" decoding="async" src={x.photo} alt="" className="size-10 rounded-full object-cover" />
                 <span className="text-[14px] leading-snug text-ink-soft"><b className="font-semibold text-ink">{x.name}</b>: {x.answer}</span>
               </li>
             ))}

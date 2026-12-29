@@ -12,7 +12,7 @@ import { dobProblem, isPrivacy, parseDob } from "@/lib/dob";
 export async function POST(req: Request) {
   const me = await getCurrentUser();
   if (!me?._id) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
-  const b = await req.json().catch(() => ({}));
+  const b = (await req.json().catch(() => null)) ?? {};
   const d = await getDb();
   const users = d.collection("users");
   const _id = new ObjectId(String(me._id));

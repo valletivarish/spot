@@ -1,9 +1,17 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { SESSION_COOKIE, readSession } from "@/lib/sessionToken";
 
+// The two routes that take a photo in the JSON: a post image can be 2.8 MB of text, a profile photo 1.7 MB.
+const UPLOADS = new Set(["/api/meet/feed", "/api/me/photos"]);
+
 // Signed-out visitors only ever see the welcome screen; signed-in people skip it.
-// APIs answer 401 on their own, so they are left out.
+// APIs answer 401 on their own; here they only get a size check, before anything reads the body.
 export function proxy(req: NextRequest) {
+  if (req.nextUrl.pathname.startsWith("/api/")) {
+    // a body sent without a length is cut off by proxyClientMaxBodySize in next.config.ts instead
+    const max = UPLOADS.has(req.nextUrl.pathname) ? 6_000_000 : 128_000;
+    return Number(req.headers.get("content-length") ?? 0) > max ? NextResponse.json({ error: "That's too big to send" }, { status: 413 }) : NextResponse.next();
+  }
   const signedIn = !!readSession(req.cookies.get(SESSION_COOKIE)?.value);
   const { pathname } = req.nextUrl;
   if (pathname === "/welcome") return signedIn ? NextResponse.redirect(new URL("/", req.url)) : NextResponse.next();
@@ -16,5 +24,5 @@ export function proxy(req: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/((?!api|_next|.*\\..*).*)"],
+  matcher: ["/((?!api|_next|.*\\..*).*)", "/api/:path*"],
 };

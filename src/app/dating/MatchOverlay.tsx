@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect } from "react";
 import { motion, useReducedMotion } from "framer-motion";
 import { Heart } from "lucide-react";
+import { useDialog } from "@/components/useDialog";
 
 // Hearts drifting up behind the match screen: fixed values so every play looks the same.
 const MATCH_HEARTS = [
@@ -20,15 +20,12 @@ export type MatchInfo = { id: string; name: string; photo: string; idea?: string
 /** "It's a match": the two photos swing in together. Used by the deck and by liking back in Matches. */
 export function MatchOverlay({ match, myPhoto, onClose, onChat, dismissLabel = "Keep swiping" }: { match: MatchInfo; myPhoto: string; onClose: () => void; onChat: () => void; dismissLabel?: string }) {
   const reduce = useReducedMotion();
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
+  const box = useDialog(onClose);
 
   return (
     <motion.div
       key="match"
+      ref={box}
       role="dialog"
       aria-modal="true"
       aria-label={`It's a match with ${match.name}`}

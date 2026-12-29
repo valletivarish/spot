@@ -20,12 +20,13 @@ export default function FounderReports() {
     if (action === "remove-photos" && !window.confirm("Remove all of this person's photos? This can't be undone.")) return;
     setErr("");
     const r = await fetch("/api/founder/reports", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ userId, action }) }).catch(() => null);
-    if (!r?.ok) return setErr("That didn't go through. Try again.");
+    if (!r?.ok && r?.status !== 409) return setErr("That didn't go through. Try again.");
+    // 409: someone else already reviewed it, so it leaves the list too
     setList((cur) => cur?.filter((x) => x.id !== userId) ?? cur);
   }
 
   return (
-    <div className="mx-auto min-h-dvh max-w-[480px] px-4 pb-16 pt-[max(1.25rem,env(safe-area-inset-top))]">
+    <main className="mx-auto min-h-dvh max-w-[480px] px-4 pb-16 pt-[max(1.25rem,env(safe-area-inset-top))]">
       <h1 className="flex items-center gap-2 font-display text-2xl font-semibold text-ink"><ShieldCheck size={20} className="text-mint-deep" /> Reports</h1>
       <p className="mt-1 text-[13px] text-ink-soft">Most-reported first. Nobody is told who reported them.</p>
       {err && <p role="alert" className="mt-4 text-[14px] font-semibold text-rose">{err}</p>}
@@ -48,6 +49,6 @@ export default function FounderReports() {
           </article>
         ))}
       </div>
-    </div>
+    </main>
   );
 }

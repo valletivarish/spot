@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { ObjectId, type Db } from "mongodb";
 import { getDb } from "@/lib/db";
 import { getCurrentUser } from "@/lib/session";
+import { allow, tooMany } from "@/lib/rateLimit";
+import { cleanId } from "@/lib/ids";
 import { FACE_FIELDS, photoOf } from "@/lib/photos";
 import { coverFor } from "@/lib/covers";
 import { hiddenFor } from "@/lib/dating";
@@ -23,22 +25,25 @@ async function access(d: Db, id: string, me: Me) {
     return { error: NextResponse.json({ error: "Join the plan to see its chat", code: "not-going" }, { status: 403 }) };
   }
   const silenced = ((plan.chatSilenced as string[]) ?? []).map(String);
-  return { plan, isHost, going, mode: chatModeOf(plan), silenced, mayPost: canPost(chatModeOf(plan), isHost) && !silenced.includes(myId) };
+  // people who were going can still read a cancelled plan's chat, but nobody adds to it
+  const cancelled = plan.status === "cancelled";
+  return { plan, isHost, going, mode: chatModeOf(plan), silenced, cancelled, mayPost: !cancelled && canPost(chatModeOf(plan), isHost) && !silenced.includes(myId) };
 }
 
 export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
   const me = await getCurrentUser();
   if (!me?._id) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
-  const { id } = await params;
+  const id = cleanId((await params).id) ?? "";
   const d = await getDb();
   const a = await access(d, id, me);
   if ("error" in a) return a.error;
-  const { plan, isHost, going, mode, silenced, mayPost } = a;
+  const { plan, isHost, going, mode, silenced, mayPost, cancelled } = a;
   const myId = String(me._id);
 
   const hidden = await hiddenFor(d, me);
   const muted = new Set((await d.collection("planMutes").find({ planId: id, userId: myId }).toArray()).map((m) => String(m.mutedId)));
-  const msgs = (await d.collection("planMessages").find({ planId: id }).sort({ createdAt: 1 }).limit(300).toArray()).filter((m) =>
+  // the newest 300, oldest first: sorting the other way would freeze a long chat at its first 300
+  const msgs = (await d.collection("planMessages").find({ planId: id }).sort({ createdAt: -1 }).limit(300).toArray()).reverse().filter((m) =>
     visibleTo(m as never, myId, isHost, muted, hidden),
   );
   const ids = [...new Set([...msgs.map((m) => String(m.fromId)), ...going.slice(0, 6), ...muted, ...silenced])].filter((x) => ObjectId.isValid(x));
@@ -64,6 +69,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
     womenOnly: Boolean(plan.womenOnly),
     plan: {
       id,
+      cancelled,
       title: plan.title as string,
       startAt: new Date(plan.startAt as string | Date).toISOString(),
       durationMins: (plan.durationMins as number) ?? 60,
@@ -92,17 +98,19 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
 export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const me = await getCurrentUser();
   if (!me?._id) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
-  const { id } = await params;
+  const id = cleanId((await params).id) ?? "";
   const { text } = await req.json().catch(() => ({}));
   const clean = String(text ?? "").trim().slice(0, 1000);
   if (!clean) return NextResponse.json({ error: "Write something first" }, { status: 400 });
   const d = await getDb();
   const a = await access(d, id, me);
   if ("error" in a) return a.error;
+  if (a.cancelled) return NextResponse.json({ error: "This plan was cancelled", code: "cancelled" }, { status: 410 });
   if (!a.mayPost) {
     const error = a.silenced.includes(String(me._id)) ? "The host stopped you posting here" : a.mode === "off" ? "The host turned this chat off" : "Only the host can post here";
     return NextResponse.json({ error, code: a.mode }, { status: 403 });
   }
+  if (!(await allow(d, `plan-msg:${me._id}`, 60, 60))) return tooMany();
   const now = new Date();
   const r = await d.collection("planMessages").insertOne({ planId: id, fromId: String(me._id), text: clean, createdAt: now });
   await d.collection("activities").updateOne({ _id: a.plan._id }, { $set: { chatLastAt: now } });
@@ -118,13 +126,14 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
 export async function PATCH(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const me = await getCurrentUser();
   if (!me?._id) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
-  const { id } = await params;
+  const id = cleanId((await params).id) ?? "";
   const { mode } = (await req.json().catch(() => ({}))) as { mode?: ChatMode };
   if (!mode || !CHAT_MODES.includes(mode)) return NextResponse.json({ error: "Pick a chat setting" }, { status: 400 });
   const d = await getDb();
   const a = await access(d, id, me);
   if ("error" in a) return a.error;
   if (!a.isHost) return NextResponse.json({ error: "Only the host can change this" }, { status: 403 });
+  if (a.cancelled) return NextResponse.json({ error: "This plan was cancelled", code: "cancelled" }, { status: 410 });
   if (a.mode !== mode) {
     await d.collection("activities").updateOne({ _id: a.plan._id }, { $set: { chatMode: mode } });
     const first = String(me.name ?? "The host").split(" ")[0];

@@ -3,6 +3,8 @@ import { NextResponse } from "next/server";
 import { ObjectId } from "mongodb";
 import { getDb } from "@/lib/db";
 import { getCurrentUser } from "@/lib/session";
+import { cleanId } from "@/lib/ids";
+import { hiddenFor } from "@/lib/dating";
 import { notify } from "@/lib/notify";
 
 // "Say hi" from Nearby: opens the Friends thread with someone and sends a real first
@@ -10,15 +12,14 @@ import { notify } from "@/lib/notify";
 export async function POST(req: Request) {
   const me = await getCurrentUser();
   if (!me?._id) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
-  const { targetId } = await req.json().catch(() => ({}));
+  const targetId = cleanId((await req.json().catch(() => null))?.targetId);
   const myId = String(me._id);
-  if (typeof targetId !== "string" || !ObjectId.isValid(targetId) || targetId === myId) {
+  if (!targetId || targetId === myId) {
     return NextResponse.json({ error: "Couldn't find that person" }, { status: 400 });
   }
   const d = await getDb();
-  const them = await d.collection("users").findOne({ _id: new ObjectId(targetId) }, { projection: { blockedIds: 1 } });
-  const blocked = (ids: unknown, id: string) => ((ids as unknown[]) ?? []).map(String).includes(id);
-  if (!them || blocked(them.blockedIds, myId) || blocked(me.blockedIds, targetId)) {
+  const them = await d.collection("users").findOne({ _id: new ObjectId(targetId) }, { projection: { _id: 1 } });
+  if (!them || (await hiddenFor(d, me)).has(targetId)) {
     return NextResponse.json({ error: "You can't message this person" }, { status: 403 });
   }
 

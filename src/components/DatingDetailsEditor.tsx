@@ -69,10 +69,11 @@ export function DatingDetailsEditor({ value, onChange, only }: { value: DatingDe
           <Label>Work</Label>
           <Pick options={PROFESSIONS.map((p) => ({ id: p.id, label: p.label }))} value={value.profession} onPick={(profession) => set({ profession })} />
           <input
+            aria-label="Your role"
             value={value.jobTitle ?? ""}
             onChange={(e) => set({ jobTitle: e.target.value.slice(0, 60) || undefined })}
             placeholder="Your role, in your words (optional)"
-            className="mt-3 h-12 w-full rounded-2xl border border-white/10 bg-white/[0.04] px-4 text-[15px] text-ink outline-none placeholder:text-ink-faint focus:border-rose/60"
+            className="mt-3 h-12 w-full rounded-2xl border border-white/10 bg-white/[0.04] px-4 text-[16px] text-ink outline-none placeholder:text-ink-faint focus:border-rose/60"
           />
         </>
       )}
@@ -118,7 +119,7 @@ export function DatingDetailsEditor({ value, onChange, only }: { value: DatingDe
             value={value.heightCm ?? 165}
             onChange={(e) => set({ heightCm: Number(e.target.value) })}
             aria-label="Height in centimetres"
-            className="w-full accent-[var(--rose)]"
+            className="h-7 w-full accent-[var(--rose)]"
           />
         </>
       )}

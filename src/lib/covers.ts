@@ -4,7 +4,7 @@ import { hashString } from "./utils";
 // photos (Unsplash license) of places and food; swap for uploaded photos in production.
 // Values are Unsplash image ids: https://images.unsplash.com/photo-<id>
 
-/** Activity categories (src/config/categories.json) with two graded photo covers, public/img/covers/<id>.jpg and <id>-1.jpg. */
+/** Activity categories (src/config/categories.json) with two graded photo covers, public/img/covers/<id>.webp and <id>-1.webp, each with a small "-s" size and a 1200x630 JPEG in public/img/og for link previews. */
 export const ACTIVITY_COVERS: ReadonlySet<string> = new Set(["box-cricket", "football", "badminton", "pickleball", "tennis", "basketball", "running", "cycling", "gym", "yoga", "swimming", "gaming", "board-games", "esports", "study", "book-club", "cafe", "networking", "music-jam", "hiking", "photography-walk", "weekend-plan", "trip", "movie"]);
 
 /** Business category id (BUSINESS_CATEGORIES in src/lib/marketing.ts, plus grocery/delivery) -> photos. */
@@ -37,16 +37,22 @@ export const NEIGHBOURHOOD_PHOTOS: readonly string[] = [
   "1787044050216-19d30c0aeaf5",
 ];
 
-const url = (id: string, w: number) => `https://images.unsplash.com/photo-${id}?w=${w}&q=80&auto=format&fit=crop`;
+const url = (id: string, w: number) => `https://images.unsplash.com/photo-${id}?w=${w}&q=70&auto=format&fit=crop`;
 const pick = (list: readonly string[] | undefined, seed: string) => {
   const l = list?.length ? list : NEIGHBOURHOOD_PHOTOS;
   return l[hashString(seed) % l.length];
 };
 
+const activityCover = (category: string, seed: string) => `${category}${hashString(seed) % 2 ? "-1" : ""}`;
+
+/** The same cover cropped for link previews: 1200x630, and a JPEG because not every chat app reads WebP. */
+export const ogCoverFor = (category: string, seed: string) =>
+  ACTIVITY_COVERS.has(category) ? `/img/og/${activityCover(category, seed)}.jpg` : `https://images.unsplash.com/photo-${pick(NEIGHBOURHOOD_PHOTOS, seed)}?w=1200&h=630&q=75&fm=jpg&fit=crop`;
+
 /** Deterministic cover for an activity/group/recap of `category`, keyed on a stable seed (coverSeed, photoSeed, id). */
-// Activities use AI-generated covers; anything else (city, neighbourhood) gets an Unsplash street scene.
+// Activities use the covers above; anything else (city, neighbourhood) gets an Unsplash street scene.
 export function coverFor(category: string, seed: string, w = 1200): string {
-  if (ACTIVITY_COVERS.has(category)) return `/img/covers/${category}${hashString(seed) % 2 ? "-1" : ""}.jpg`;
+  if (ACTIVITY_COVERS.has(category)) return `/img/covers/${activityCover(category, seed)}${w <= 240 ? "-s" : ""}.webp`;
   return url(pick(NEIGHBOURHOOD_PHOTOS, seed), w);
 }
 
@@ -54,3 +60,6 @@ export function coverFor(category: string, seed: string, w = 1200): string {
 export function businessPhotoFor(category: string, seed: string, w = 800): string {
   return url(pick(BUSINESS_PHOTOS[category], seed), w);
 }
+
+/** A cover URL from the API shrunk for a thumbnail: the 240px file for local covers, w=240 for stock photos. */
+export const smallCover = (u: string) => u.startsWith("/img/covers/") ? u.replace(/(-s)?\.webp$/, "-s.webp") : u.replace(/([?&])w=\d+/, "$1w=240");

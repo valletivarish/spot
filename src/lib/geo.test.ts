@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { distanceKm, latLngOf, toPoint } from "./geo";
+import { distanceKm, latLngOf, roughKm, toPoint } from "./geo";
 
 describe("latLngOf", () => {
   it("reads GeoJSON points", () => {
@@ -25,6 +25,24 @@ describe("distanceKm", () => {
   });
   it("is zero for the same place", () => {
     expect(distanceKm({ lat: 17.4, lng: 78.4 }, { lat: 17.4, lng: 78.4 })).toBe(0);
+  });
+});
+
+describe("roughKm", () => {
+  const home = { lat: 17.4401, lng: 78.3489 };
+  it("gives whole km, never less than 1, and null when unknown", () => {
+    expect(roughKm(home, home)).toBe(1);
+    expect(roughKm(home, null)).toBeNull();
+    const far = roughKm(home, { lat: 17.3616, lng: 78.4747 })!;
+    expect(Number.isInteger(far) && far > 12 && far < 19).toBe(true);
+  });
+  it("answers the same for everywhere in a square, wherever you ask from", () => {
+    // both points sit in the same square
+    const near = { lat: 17.43, lng: 78.345 };
+    for (let i = 0; i < 200; i++) {
+      const from = { lat: 17.3 + (i % 20) * 0.013, lng: 78.2 + i * 0.0017 };
+      expect(roughKm(from, near)).toBe(roughKm(from, home));
+    }
   });
 });
 

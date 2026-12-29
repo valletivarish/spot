@@ -22,7 +22,7 @@ export async function GET(req: Request) {
   const d = await getDb();
 
   const raw = await d.collection("ads").find({ status: "active" }).toArray();
-  const inBudget = raw.filter((a) => (a.spentCents ?? 0) < (a.budgetCents ?? 0));
+  const inBudget = raw.filter((a) => (a.spentCents ?? 0) + (a.rateCents ?? 0) <= (a.budgetCents ?? 0)); // room for one more click
   if (inBudget.length === 0) return NextResponse.json({ ads: [] });
 
   const bizIds = [...new Set(inBudget.map((a) => String(a.businessId)))].filter(ObjectId.isValid);
@@ -64,9 +64,9 @@ export async function GET(req: Request) {
       id: String(a._id),
       headline: a.headline,
       body: a.body ?? "",
-      ctaLabel: a.ctaLabel ?? "Learn more",
+      ctaLabel: String(a.ctaLabel || "Learn more"),
       ctaHref: adHref(a, biz),
-      cover: businessPhotoFor(String(biz?.bizType ?? biz?.category ?? "other"), String(a.coverSeed ?? a._id), 1200),
+      cover: businessPhotoFor(String(biz?.bizType ?? biz?.category ?? "other"), String(a.coverSeed ?? a._id), 720),
       business: { name: biz?.name ?? "A local business", verified: Boolean(biz?.verified) },
       local: m.reach === "nearby" || Boolean(a.city),
       reason: m.reason,

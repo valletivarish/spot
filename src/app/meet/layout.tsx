@@ -3,7 +3,8 @@
 import { DobGate } from "@/components/DobGate";
 import Link from "next/link";
 import { endStaleSession } from "@/lib/staleSession";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { ProfileProvider, type MeetProfile } from "./profile";
 import { usePathname, useRouter } from "next/navigation";
 import { motion } from "framer-motion";
 import { Home, CalendarDays, Compass, Inbox, Users, Plus, Bell, Search } from "lucide-react";
@@ -42,6 +43,8 @@ export default function MeetLayout({ children }: { children: React.ReactNode }) 
   const [needsDob, setNeedsDob] = useState(false);
   const [unread, setUnread] = useState(0);
   const [chatUnread, setChatUnread] = useState(0);
+  const [profile, setProfile] = useState<MeetProfile | null>(null);
+  const [loaded, setLoaded] = useState(false);
   const [pending, setPending] = useState(false); // a tab was tapped and its screen is still on the way
 
   useEffect(() => {
@@ -55,15 +58,17 @@ export default function MeetLayout({ children }: { children: React.ReactNode }) 
       })
       .then((d) => {
         if (!d) return;
+        setProfile(d);
         if (d?.photo) setPhoto(d.photo);
         setDatingOff(d?.datingStatus !== "on");
         setNeedsDob(Boolean(d?.needsDob));
       })
-      .catch(() => {});
+      .catch(() => {})
+      .finally(() => setLoaded(true));
   }, []);
 
-  // Unread activity badge; refreshes on every navigation so it clears after the inbox is read.
-  useEffect(() => {
+  // Unread badges: on arrival, when the app comes back into view, every minute, and on leaving the inbox.
+  const refreshCounts = useCallback(() => {
     fetch("/api/me/notifications?count=1")
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => typeof d?.unread === "number" && setUnread(d.unread))
@@ -72,26 +77,44 @@ export default function MeetLayout({ children }: { children: React.ReactNode }) 
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => typeof d?.unread === "number" && setChatUnread(d.unread))
       .catch(() => {});
-  }, [path]);
+  }, []);
+  useEffect(() => {
+    refreshCounts();
+    const t = setInterval(() => !document.hidden && refreshCounts(), 60000);
+    const onVis = () => !document.hidden && refreshCounts();
+    document.addEventListener("visibilitychange", onVis);
+    addEventListener("focus", onVis);
+    return () => {
+      clearInterval(t);
+      document.removeEventListener("visibilitychange", onVis);
+      removeEventListener("focus", onVis);
+    };
+  }, [refreshCounts]);
+  const was = useRef(path);
+  useEffect(() => {
+    if (was.current !== path && was.current.startsWith("/meet/chats")) refreshCounts();
+    was.current = path;
+  }, [path, refreshCounts]);
 
 
   return (
+    <ProfileProvider value={{ profile, loaded }}>
     <div className="theme-day relative z-10 flex min-h-dvh flex-col bg-bg text-ink">
-      <header className="[view-transition-name:worldbar] sticky top-0 z-30 flex items-center justify-between bg-bg/92 px-4 py-2.5 backdrop-blur-xl pt-[max(0.625rem,env(safe-area-inset-top))]">
-        <div className="flex items-center gap-2.5">
-        <Link href="/meet/you" aria-label="Your profile" className="press">
+      <header className="[view-transition-name:worldbar] sticky top-0 z-30 flex items-center justify-between bg-bg/92 px-3 py-2.5 min-[360px]:px-4 backdrop-blur-xl pt-[max(0.625rem,env(safe-area-inset-top))]">
+        <div className="flex items-center gap-2 min-[360px]:gap-2.5">
+        <Link href="/meet/you" aria-label="Your profile" className="press shrink-0">
           {photo ? (
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={photo} alt="You" className="size-8 rounded-full object-cover ring-2 ring-mint/40" />
+            <img src={photo} alt="You" className="size-8 shrink-0 rounded-full object-cover ring-2 ring-mint/40" />
           ) : (
-            <span className="grid size-8 place-items-center rounded-full bg-mint text-white">
+            <span className="grid size-8 shrink-0 place-items-center rounded-full bg-mint text-white">
               <Users size={15} strokeWidth={2.5} />
             </span>
           )}
         </Link>
         <WorldToggle world="meet" datingOff={datingOff} />
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1.5 min-[360px]:gap-2">
           <Link
             href="/meet/search"
             aria-label="Search"
@@ -153,7 +176,7 @@ export default function MeetLayout({ children }: { children: React.ReactNode }) 
                 href={href}
                 aria-current={active ? "page" : undefined}
                 onClick={() => !active && haptic("tick", "tab")}
-                className={`press relative flex flex-1 flex-col items-center gap-0.5 rounded-2xl py-1.5 text-[10px] font-semibold transition-colors ${
+                className={`press relative flex flex-1 flex-col items-center gap-0.5 rounded-2xl py-1.5 text-[11px] font-semibold transition-colors ${
                   active ? "text-mint-deep" : "text-ink-faint"
                 }`}
               >
@@ -175,5 +198,6 @@ export default function MeetLayout({ children }: { children: React.ReactNode }) 
       </nav>
       {needsDob && <DobGate onDone={() => setNeedsDob(false)} />}
     </div>
+    </ProfileProvider>
   );
 }

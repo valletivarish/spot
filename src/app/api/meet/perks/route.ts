@@ -28,7 +28,7 @@ export async function GET(req: Request) {
   const mine = await d
     .collection("activities")
     .find(
-      { startAt: { $gte: new Date(now - 3600e3), $lte: new Date(now + 3 * 864e5) }, rsvps: { $elemMatch: { userId: myId, status: "in" } } },
+      { startAt: { $gte: new Date(now - 3600e3), $lte: new Date(now + 3 * 864e5) }, status: { $ne: "cancelled" }, rsvps: { $elemMatch: { userId: myId, status: "in" } } },
       { projection: { title: 1, startAt: 1, location: 1, venueName: 1 } },
     )
     .sort({ startAt: 1 })

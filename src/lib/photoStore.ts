@@ -1,4 +1,5 @@
 import { Binary, ObjectId, type Db } from "mongodb";
+import sharp from "sharp";
 
 // Profile photos live in their own collection, one row each, and are served by /api/photos/[id].
 // The browser crops and re-encodes to JPEG first (which also drops the GPS a phone tucks into a photo).
@@ -27,4 +28,11 @@ export async function savePhoto(d: Db, userId: string, kind: PhotoKind, bytes: B
 export async function dropPhotos(d: Db, userId: string, ids: string[]) {
   const ok = ids.filter((x) => ObjectId.isValid(x)).map((x) => new ObjectId(x));
   if (ok.length) await d.collection("photos").deleteMany({ _id: { $in: ok }, userId });
+}
+
+/** The 320px copy of a photo, made the first time someone asks for it and kept beside the original. */
+export async function smallCopy(d: Db, id: ObjectId, full: Buffer): Promise<Uint8Array> {
+  const small = await sharp(full).rotate().resize({ width: 320, withoutEnlargement: true }).jpeg({ quality: 78, mozjpeg: true }).toBuffer();
+  await d.collection("photos").updateOne({ _id: id }, { $set: { small: new Binary(small) } });
+  return small;
 }

@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { motion, useDragControls } from "framer-motion";
 import { haptic } from "@/lib/haptics";
+import { useDialog } from "./useDialog";
 import { HABITS, INTENTS, LANGUAGES, PROFESSIONS, filterCount, type DatingFilters as More } from "@/lib/datingProfile";
 
 export type Filters = { seeking: "women" | "men" | "everyone"; ageRange: [number, number]; scope: "city" | "anywhere"; more: More };
@@ -68,6 +69,7 @@ function Segment<T extends string>({ value, options, onChange, id }: { value: T;
 
 export function DatingFilters({ initial, city, onClose, onApply }: { initial: Filters; city: string; onClose: () => void; onApply: (f: Filters) => void }) {
   const [f, setF] = useState(initial);
+  const box = useDialog(onClose);
   const drag = useDragControls();
   const more = f.more ?? {};
   const setMore = (m: More) => setF({ ...f, more: m });
@@ -84,7 +86,9 @@ export function DatingFilters({ initial, city, onClose, onApply }: { initial: Fi
     <>
       <motion.div className="fixed inset-0 z-50 bg-black/60" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onClose} />
       <motion.div
+        ref={box}
         role="dialog"
+        aria-modal="true"
         aria-label="Filters"
         className="fixed inset-x-0 bottom-0 z-50 mx-auto max-w-[440px] rounded-t-[30px] border-t border-white/10 bg-bg-2 px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-3"
         initial={{ y: "100%" }}
