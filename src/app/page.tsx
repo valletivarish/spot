@@ -36,7 +36,7 @@ export default function Opening() {
   return (
     <main className="theme-day relative z-10 flex min-h-dvh flex-col items-center justify-center bg-bg px-8 text-center text-ink">
       <LogoPulse still={failed} />
-      <h1 className="logo-word mt-7 font-display text-[64px] font-semibold leading-none tracking-[-0.03em]">Spot</h1>
+      <h1 className="logo-word mt-14 font-display text-[64px] font-semibold leading-none tracking-[-0.03em]">Spot</h1>
       {failed ? (
         <div role="alert" className="rise mt-6">
           <p className="text-[15px] text-ink-soft">No connection. Check your internet and try again.</p>

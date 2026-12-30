@@ -162,7 +162,7 @@ export default function Onboarding() {
             initial={{ opacity: 0, y: reduce ? 0 : 10 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.5, ease: EASE }}
-            className="font-display text-[2.4rem] font-light leading-tight tracking-tight text-ink"
+            className="font-display text-[2.3rem] font-semibold leading-tight tracking-tight text-ink"
           >
             {STEPS[step].title}
           </motion.h1>
@@ -206,9 +206,9 @@ export default function Onboarding() {
           ) : step === 2 ? (
             <div className="mt-8 space-y-6">
               {at ? (
-                <div role="status" className="pop-in overflow-hidden rounded-[28px] bg-mint-soft px-5 py-7 text-center">
+                <div role="status" className="pop-in rounded-[28px] bg-mint-soft px-5 pb-5 pt-10 text-center">
                   <LogoPulse className="mx-auto size-14" />
-                  <p className="mt-7 text-[14px] text-ink-soft">You&apos;re in</p>
+                  <p className="mt-10 text-[14px] text-ink-soft">You&apos;re in</p>
                   <p className="font-display text-[38px] font-semibold leading-tight text-ink">{at.city}</p>
                   <p className="mt-0.5 text-[14.5px] text-ink-soft">{[at.neighborhood !== at.city && at.neighborhood, at.state !== at.city && at.state].filter(Boolean).join(", ")}</p>
                   <button onClick={find} disabled={finding} className="press mt-3 h-10 px-4 text-[13.5px] font-semibold text-mint-deep">{finding ? "Checking" : "Check again"}</button>
