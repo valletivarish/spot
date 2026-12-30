@@ -35,6 +35,13 @@ export function PostCard({ post: p, mine, onDelete, onLike, onComments, onVote }
   const talk = p.talk ? talkOf(p.talk.kind) : null;
   // someone else's spoilers stay covered until you ask
   const covered = Boolean(p.talk?.spoiler) && !mine && !shown;
+  // what it's about sits inside the same white card every post has, so a film post and any other post look alike
+  const topic = p.talk && talk && (
+    <p className="flex items-center justify-between gap-3">
+      <span className="min-w-0 break-words text-[14px] leading-snug text-ink"><span className="text-ink-soft">{talk.label}: </span><span className="font-semibold">{p.talk.about}</span></span>
+      {p.talk.verdict && <span className="shrink-0 rounded-full bg-mint-soft px-3 py-1 text-[12.5px] font-semibold text-mint-deep">{verdictLabel(p.talk.verdict)}</span>}
+    </p>
+  );
 
   const like = () => {
     if (!p.likedByMe) setBurst((n) => n + 1);
@@ -89,15 +96,6 @@ export function PostCard({ post: p, mine, onDelete, onLike, onComments, onVote }
         )}
       </AnimatePresence>
 
-      {p.talk && talk && (
-        <div className="mt-2.5 flex items-center justify-between gap-3 rounded-2xl bg-marigold px-4 py-2.5 text-[#2b1a02]">
-          <p className="min-w-0">
-            <span className="block text-[12px] font-semibold text-[#2b1a02]/75">{talk.label}</span>
-            <span className="block break-words font-display text-[17px] font-semibold leading-tight">{p.talk.about}</span>
-          </p>
-          {p.talk.verdict && <span className="shrink-0 rounded-full bg-white px-3 py-1 text-[12.5px] font-semibold">{verdictLabel(p.talk.verdict)}</span>}
-        </div>
-      )}
       {covered ? (
         <button onClick={() => { haptic("tick"); setShown(true); }} className="press mt-2.5 block w-full rounded-3xl bg-surface-2 px-5 py-7 text-center">
           <span className="block font-display text-[19px] font-semibold text-ink">Spoilers inside</span>
@@ -122,8 +120,14 @@ export function PostCard({ post: p, mine, onDelete, onLike, onComments, onVote }
           </AnimatePresence>
         </div>
       ) : (
-        p.text && !p.poll && <p className="mt-2.5 rounded-3xl bg-surface px-5 py-6 break-words font-display text-[22px] leading-snug text-ink" style={{ boxShadow: "var(--shadow-card)" }}>{p.text}</p>
+        p.text && !p.poll && (
+          <div className="mt-2.5 rounded-3xl bg-surface px-5 py-6" style={{ boxShadow: "var(--shadow-card)" }}>
+            {topic && <div className="mb-4 border-b border-line pb-3.5">{topic}</div>}
+            <p className="break-words font-display text-[22px] leading-snug text-ink">{p.text}</p>
+          </div>
+        )
       )}
+      {topic && (covered || p.image) && <div className="mt-2.5">{topic}</div>}
 
       {p.venue && (
         <a

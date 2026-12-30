@@ -83,7 +83,8 @@ function Sides({ a }: { a: AddaData }) {
     );
   return (
     <section aria-label="Who answered">
-      {row("On your side", same, false)}
+      {(same.length > 0 || other.length > 0) && <p className="mx-4 mt-6 text-[14.5px] text-ink-soft">Tap someone to say hi, or make a plan and invite everyone.</p>}
+      {row("They said the same as you", same, false)}
       {row("They'd argue with you", other, true)}
       {!same.length && !other.length && <p className="mx-4 mt-5 text-[14px] text-ink-soft">You&apos;re early. As people near you answer, they show up here.</p>}
       <Link href={createHref(plan)} className="press mx-4 mt-5 flex h-12 items-center justify-center gap-1.5 rounded-full bg-mint text-[15px] font-semibold text-white">

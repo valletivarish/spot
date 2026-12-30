@@ -2,7 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { ObjectId } from "mongodb";
 import { as, db, PRIYA, TARUN, TARUN_PRIYA_CHAT } from "./helpers";
 
-type Q = { question: { id: string; options: string[] }; myVote: number | null; answered: number; result: null | { counts: number[]; total: number; same: { id: string }[]; other: { id: string }[] } };
+type Q = { question: { id: string; options: string[]; plan: { cta: string } }; myVote: number | null; answered: number; result: null | { counts: number[]; total: number; same: { id: string }[]; other: { id: string }[] } };
 const get = (p: Page, path = "/api/meet/adda") => p.evaluate((u) => fetch(u).then((r) => r.json()), path) as Promise<Q>;
 const send = (p: Page, method: string, url: string, body: unknown) =>
   p.evaluate(([m, u, b]) => fetch(u as string, { method: m as string, headers: { "content-type": "application/json" }, body: JSON.stringify(b) }).then(async (r) => ({ status: r.status, body: await r.json() })), [method, url, body] as const);
@@ -16,14 +16,16 @@ test("today's question: answers stay hidden until you answer, once, then you see
   expect(before.answered).toBeGreaterThan(5);
   const card = page.getByRole("region", { name: "Today's question" });
   await card.getByRole("button", { name: before.question.options[1], exact: true }).click();
-  await expect(card.getByRole("button", { name: /your answer/ })).toHaveCount(1);
+  await expect(card.getByRole("listitem", { name: /your answer/ })).toHaveCount(1);
+  // what to do next is right there: people to meet and a plan to make
+  await expect(card.getByRole("link", { name: before.question.plan.cta })).toBeVisible();
   const after = await get(page);
   expect(after.myVote).toBe(1);
   expect(after.result!.same.length + after.result!.other.length).toBeGreaterThan(3);
   // the first answer stands
   await send(page, "POST", "/api/meet/adda", { q: before.question.id, option: 2 });
   expect((await get(page)).myVote).toBe(1);
-  await card.getByRole("link", { name: /on your side/ }).click();
+  await card.getByRole("link", { name: "See everyone who answered" }).click();
   await expect(page.getByRole("heading", { name: "Adda", exact: true })).toBeVisible();
   await expect(page.getByText("They'd argue with you")).toBeVisible();
   await expect(page.getByRole("link", { name: /Film talk/ })).toBeVisible();
