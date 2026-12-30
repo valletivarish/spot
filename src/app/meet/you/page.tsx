@@ -73,7 +73,7 @@ export default function You() {
     try {
       await fetch("/api/auth/logout", { method: "POST" });
     } catch {}
-    router.push("/");
+    router.push("/welcome");
   }
 
   if (!me && failed) return <div className="pt-6"><RetryCard title="Couldn't load your profile" onRetry={() => { setFailed(false); loadMe(); }} /></div>;

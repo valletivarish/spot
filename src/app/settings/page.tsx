@@ -83,7 +83,7 @@ export default function Settings() {
 
   async function logout() {
     await fetch("/api/auth/logout", { method: "POST" }).catch(() => {});
-    router.push("/");
+    router.push("/welcome");
   }
 
   // "Log out everywhere" ends every session; "Delete account" removes the account for good
