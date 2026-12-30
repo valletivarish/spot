@@ -70,6 +70,8 @@ function ensureIndexes(d: Db) {
     index("redemptions", { code: 1 }, { unique: true }),
     index("locationFlags", { createdAt: 1 }, { expireAfterSeconds: 30 * 86400 }),
     index("locationFlags", { userId: 1, createdAt: -1 }),
+    index("tables", { memberIds: 1, revealedAt: -1 }),
+    index("tableAgain", { tableId: 1 }),
     index("rateLimits", { expireAt: 1 }, { expireAfterSeconds: 0 }),
   ]);
 }

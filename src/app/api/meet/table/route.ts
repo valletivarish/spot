@@ -1,3 +1,8 @@
+import type { Document } from "mongodb";
+import type { User } from "@/lib/types";
+import { closesAt, slotsAfter } from "@/lib/again";
+import { hiddenFor } from "@/lib/dating";
+import { againVotes, askTable, endOf, lastEvening, settleTable } from "@/lib/tableAgain";
 import { NextResponse } from "next/server";
 import { ObjectId } from "mongodb";
 import { getDb } from "@/lib/db";
@@ -8,7 +13,7 @@ import { isDemoSeed, photoOf } from "@/lib/photos";
 import { isNewcomer } from "@/lib/newcomer";
 import { clashLabel, findClash } from "@/lib/clash";
 import { TABLE_MINS, cleanAnswer, clueFor, isPref, phaseAt, questionFor, roundAt, type Phase } from "@/lib/table";
-import { comingTo, ensureDraw, ensureReveal, plan, signups, tables, type Table } from "@/lib/tableDraw";
+import { comingTo, ensureDraw, ensureReveal, plan, signups, tables, usersOf, type Table } from "@/lib/tableDraw";
 
 const LABEL = new Map((DEFAULT_CATEGORIES as { id: string; label: string }[]).map((c) => [c.id, c.label]));
 const label = (id: string) => LABEL.get(id) ?? id;
@@ -19,12 +24,17 @@ const first = (n: unknown) => String(n ?? "Someone").split(" ")[0];
 export async function GET(req: Request) {
   const me = await getCurrentUser();
   if (!me?._id) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
-  const city = me.city ?? "";
-  if (!city) return NextResponse.json({ available: false, city });
   const d = await getDb();
   const now = new Date();
   const round = roundAt(now);
+  const myId = String(me._id);
+  const mine = await signups(d).findOne({ _id: `${round.key}:${myId}` });
+  // your seat stays in the city you said yes in, even if you travel before Saturday
+  const city = mine?.city ?? me.city ?? "";
   const asked = new URL(req.url).searchParams.get("preview");
+  if (DEV && asked === "after") return NextResponse.json({ available: true, city, dev: DEV, preview: true, phase: "open", question: questionFor(round.key), again: await previewAgain(d, city, round, me) });
+  const again = await againFor(d, me, now);
+  if (!city) return NextResponse.json({ available: false, city, again });
   // developers can look ahead; nothing is saved
   const preview = DEV && (asked === "drawn" || asked === "revealed") ? asked : null;
   if (!preview) {
@@ -32,8 +42,6 @@ export async function GET(req: Request) {
     await ensureReveal(d, city, round, now);
   }
   const phase: Phase = preview ?? phaseAt(round, now);
-  const myId = String(me._id);
-  const mine = await signups(d).findOne({ _id: `${round.key}:${myId}` });
 
   let seat: Pick<Table, "memberIds" | "womenOnly" | "venue" | "cancelledAt"> & { planId?: ObjectId } | null = null;
   if (mine && preview) {
@@ -59,7 +67,8 @@ export async function GET(req: Request) {
     needsPhoto: !me.photoId && !isDemoSeed(me.avatarSeed),
     table: seat && !seat.cancelledAt ? await show(d, seat, myId, me.interests ?? [], round.key, phase === "revealed", city) : null,
     called: Boolean(seat?.cancelledAt),
-    last: await lastWeek(d, city, round.key, myId),
+    again,
+    last: await lastWeek(d, round.key, myId),
   });
 }
 
@@ -87,11 +96,45 @@ async function show(d: Db, t: Pick<Table, "memberIds" | "womenOnly" | "venue"> &
   };
 }
 
+const faces = (users: Iterable<Document>) => [...users].map((u) => ({ id: String(u._id), name: first(u.name), photo: photoOf(u) })).sort((a, b) => a.name.localeCompare(b.name));
+
+/** The evening I was last at: the question, my own answer, or what came of it. Never anything about picks that weren't mutual. */
+async function againFor(d: Db, me: User, now: Date) {
+  const myId = String(me._id);
+  const last = await lastEvening(d, myId, now);
+  if (!last) return null;
+  const { t, ids } = last;
+  await askTable(d, t, ids, now);
+  const done = await settleTable(d, t, ids, now);
+  const close = closesAt(endOf(t));
+  if (!done && now >= close) return null; // being settled this very moment
+  const hidden = await hiddenFor(d, me);
+  const people = faces((await usersOf(d, ids.filter((x) => x !== myId && !hidden.has(x)))).values());
+  const base = { tableId: t._id, evening: t.evening ?? 1, closesAt: close, people, times: slotsAfter(close), woman: !womenOnlyBlock(me) };
+  if (!done) {
+    const v = await againVotes(d).findOne({ _id: `${t._id}:${myId}` });
+    return { ...base, state: v ? "waiting" : "ask", mine: v ? { picks: v.picks, times: v.times, company: v.company } : null, result: null };
+  }
+  const [next, row] = await Promise.all([tables(d).findOne({ parent: t._id, memberIds: myId }), tables(d).findOne({ _id: t._id }, { projection: { againPairs: 1 } })]);
+  const both = new Set((row?.againPairs ?? []).filter((p) => p.includes(myId)).flatMap((p) => p.split("|")));
+  const going = next && (await d.collection("activities").findOne({ _id: next.planId, status: { $ne: "cancelled" }, rsvps: { $elemMatch: { userId: myId, status: "in" } } }, { projection: { startAt: 1, venueName: 1 } }));
+  return { ...base, state: "done", mine: null, result: { plan: going ? { id: String(going._id), startAt: going.startAt, venue: going.venueName, ids: next.memberIds.filter((x) => x !== myId) } : null, friends: people.filter((p) => both.has(p.id)) } };
+}
+
+/** Developers: the question with demo people around the table. Nothing is saved. */
+async function previewAgain(d: Db, city: string, round: ReturnType<typeof roundAt>, me: User) {
+  const myId = String(me._id);
+  const seat = (await plan(d, city, round)).tables.find((x) => x.ids.includes(myId));
+  const others = seat ? [...(await usersOf(d, seat.ids.filter((x) => x !== myId))).values()] : (await d.collection("users").find({ _id: { $ne: me._id as ObjectId } }).sort({ _id: 1 }).limit(20).toArray()).filter((u) => isDemoSeed(u.avatarSeed)).slice(0, 4);
+  const close = closesAt(round.endsAt);
+  return { tableId: "preview", evening: 1, closesAt: close, people: faces(others), times: slotsAfter(close), woman: !womenOnlyBlock(me), state: "ask", mine: null, result: null };
+}
+
 /** For a few days after, who wrote what. */
-async function lastWeek(d: Db, city: string, key: string, myId: string) {
+async function lastWeek(d: Db, key: string, myId: string) {
   const prev = new Date(Date.parse(key) - 7 * 864e5).toISOString().slice(0, 10);
   if (Date.now() > Date.parse(prev) + 5 * 864e5) return null;
-  const t = await tables(d).findOne({ round: prev, city, memberIds: myId, revealedAt: { $exists: true } });
+  const t = await tables(d).findOne({ round: prev, memberIds: myId, revealedAt: { $exists: true } });
   if (!t) return null;
   const says = await signups(d).find({ _id: { $in: t.memberIds.filter((x) => x !== myId).map((x) => `${prev}:${x}`) } }).toArray();
   const users = await d.collection("users").find({ _id: { $in: says.map((s) => new ObjectId(s.userId)) } }).toArray();

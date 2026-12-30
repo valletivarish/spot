@@ -29,6 +29,7 @@ const chunks = <T,>(xs: T[], n = 200) => Array.from({ length: Math.ceil(xs.lengt
  *  notifications    to them and from them (actorId) deleted
  *  planMessages     theirs deleted, reportedBy entries removed; planMutes either way deleted
  *  tableSignups, tables                 sign-up deleted, removed from memberIds
+ *  tableAgain       their picks deleted, and picks of them removed
  *  redemptions      unredeemed codes deleted; redeemed ones are billing records and stay with userId replaced by a fresh id
  *  adEvents         theirs deleted
  *  businesses       ones they own are suspended (ads ended), ownerId and contact name and phone removed; the wallet must be empty first (holdsMoney)
@@ -73,6 +74,9 @@ export async function deleteAccount(d: Db, userId: string): Promise<void> {
   // 3. Saturday Table
   await d.collection("tableSignups").deleteMany({ userId });
   await d.collection("locationFlags").deleteMany({ userId });
+  await d.collection("tableAgain").deleteMany({ userId });
+  await d.collection("tableAgain").updateMany({ picks: userId }, { $pull: { picks: userId } } as never);
+  await d.collection("tables").updateMany({ againPairs: { $regex: userId } }, { $pull: { againPairs: { $regex: userId } } } as never);
   await d.collection("tables").updateMany({ memberIds: userId }, { $pull: { memberIds: userId } } as never);
 
   // 4. posts: theirs go with their comments and notifications; their marks on others' posts go

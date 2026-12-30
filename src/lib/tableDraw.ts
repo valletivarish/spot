@@ -15,12 +15,14 @@ type Venue = { name: string; area: string; location: ReturnType<typeof toPoint> 
 export type Table = {
   _id: string; round: string; city: string; memberIds: string[]; womenOnly: boolean; venue: Venue | null;
   planId: ObjectId; createdAt: Date; revealedAt?: Date; cancelledAt?: Date;
+  // three evenings (tableAgain.ts): which evening this is, the table it grew from, and how the picks went
+  evening?: number; root?: string; parent?: string; endsAt?: Date; askedAt?: Date; againClaim?: Date; againAt?: Date; againPairs?: string[];
 };
 export const signups = (d: Db) => d.collection<Signup>("tableSignups");
 export const tables = (d: Db) => d.collection<Table>("tables");
 const rounds = (d: Db) => d.collection<{ _id: string; startedAt: Date; drawnAt?: Date }>("tableRounds");
 
-const usersOf = async (d: Db, ids: string[]) =>
+export const usersOf = async (d: Db, ids: string[]) =>
   new Map((await d.collection("users").find({ _id: { $in: ids.filter((x) => ObjectId.isValid(x)).map((x) => new ObjectId(x)) } }).toArray()).map((u) => [String(u._id), u]));
 
 /** The sign-ups that count. Demo people only ever sit with a developer, never in production. */
@@ -31,7 +33,7 @@ export async function comingTo(d: Db, city: string, key: string) {
 }
 
 const guest = (s: Signup, u: Document): Guest => ({ id: s.userId, interests: (u.interests as string[]) ?? [], gender: u.gender === "female" && womenOnlyBlock(u) ? undefined : u.gender, pref: s.pref, at: latLngOf(u.location), age: ageOf(u) });
-const apartOf = (users: Map<string, Document>) => new Set([...users.values()].flatMap((u) => ((u.blockedIds as unknown[]) ?? []).map((b) => pairKey(String(u._id), String(b)))));
+export const apartOf = (users: Map<string, Document>) => new Set([...users.values()].flatMap((u) => ((u.blockedIds as unknown[]) ?? []).map((b) => pairKey(String(u._id), String(b)))));
 
 /** Works out the tables without saving anything. The developer preview uses this too. */
 export async function plan(d: Db, city: string, round: Round) {
