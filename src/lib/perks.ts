@@ -1,6 +1,6 @@
 import { randomInt } from "node:crypto";
 import { ObjectId, type Db } from "mongodb";
-import { businessPhotoFor } from "./covers";
+import { adPhotoFor } from "./covers";
 import { distanceKm, latLngOf, type LatLng } from "./geo";
 
 /**
@@ -55,7 +55,7 @@ export async function livePerks(d: Db, city: string, from: LatLng | null, opts: 
         neighborhood: String(o.neighborhood ?? b.neighborhood ?? ""),
         lat: at?.lat ?? null,
         lng: at?.lng ?? null,
-        photo: businessPhotoFor(String(b.bizType ?? b.category ?? "other"), String(b.photoSeed ?? b._id), 800),
+        photo: adPhotoFor(String(b.bizType ?? b.category ?? "other"), [b.category], String(b.photoSeed ?? b._id), 800),
         km: distanceKm(from, at),
         left: Number(o.redemptionCap) > 0 ? Number(o.redemptionCap) - Number(o.claimedCount ?? 0) : null,
         validTo: new Date(o.validTo as Date).toISOString(),

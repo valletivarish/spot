@@ -21,6 +21,7 @@ export async function GET() {
     needsDob: !isDemoSeed(me.avatarSeed) && Boolean(me.name) && (!me.dob || !me.privacy),
     neighborhood: placeName(me.neighborhood),
     city: me.city ?? "",
+    state: me.state ?? "",
     datingOff: Boolean((me as { datingOff?: boolean }).datingOff),
     datingStatus: datingStatus(me),
     bio: me.datingBio || me.bio || "",

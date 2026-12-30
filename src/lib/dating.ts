@@ -12,6 +12,7 @@ export const PROMPT_GROUPS: readonly { label: string; prompts: readonly string[]
   { label: "Date vibes", prompts: ["Together, we could", "My ideal first date", "I'll know it's going well if", "Let's make sure we're on the same page about", "I'll pick the place if you", "The fastest way to my heart is"] },
   { label: "Getting personal", prompts: ["Green flag I look for", "We'll get along if you", "I won't shut up about", "My love language is", "Something I'll never get tired of", "I'm looking for"] },
   { label: "Around town", prompts: ["My favourite spot in the city", "Best chai in the city is at", "Best late-night food near me", "A perfect Sunday looks like", "My go-to weekend plan", "Underrated place you should try"] },
+  { label: "Filmy", prompts: ["The film that feels like my love story", "The song I'd play on a long drive", "If we were a film, it would be called", "The most filmy thing I've ever done", "Who always makes me laugh on screen"] },
   { label: "Hot takes", prompts: ["My most controversial food opinion", "Unpopular opinion", "I'll fall for you if", "Biggest risk I've taken", "Dating me is like"] },
 ];
 export const DATING_PROMPTS: readonly string[] = PROMPT_GROUPS.flatMap((g) => g.prompts);

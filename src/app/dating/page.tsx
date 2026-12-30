@@ -13,9 +13,9 @@ import {
   useMotionValueEvent,
   type PanInfo,
 } from "framer-motion";
-import { Heart, X, BadgeCheck, MapPin, RotateCcw, RefreshCw, Sparkles, ChevronUp, Star, SlidersHorizontal, MessageCircle } from "lucide-react";
+import { ArrowRight, Heart, X, BadgeCheck, MapPin, RotateCcw, RefreshCw, Sparkles, ChevronUp, SlidersHorizontal, MessageCircle } from "lucide-react";
 import type { FeedAd } from "@/components/SponsoredCard";
-import { adLabel, openAd } from "@/components/AdMeta";
+import { AdMenu, openAd } from "@/components/AdMeta";
 import { Skeleton } from "@/components/Skeleton";
 import { LikeBurst } from "@/components/LikeBurst";
 import { Reaction, type ReactionKind } from "@/components/Reaction";
@@ -26,6 +26,9 @@ import { sfx } from "@/lib/sound";
 import { YOUR_TURN_LIMIT } from "@/lib/dating";
 import { relativeTime } from "@/lib/utils";
 import type { DatingPrompt } from "@/lib/types";
+import type { Evening } from "@/lib/evenings";
+import { EveningTicket, placeOf } from "@/components/Evening";
+import { fmtWhen } from "@/components/DateInvite";
 import { MatchOverlay, type MatchInfo } from "./MatchOverlay";
 import { HABITS, HABIT_KEYS, feetInches, intentOf, professionLabel, type DatingDetails } from "@/lib/datingProfile";
 import { Briefcase, Cigarette, Dumbbell, Languages, Ruler, Utensils, Wine } from "lucide-react";
@@ -44,12 +47,16 @@ type Card = {
   isNew?: boolean;
   prompts?: DatingPrompt[];
   details?: DatingDetails;
+  films?: string[];
   // what you two share: plans you were both at, mutual friends, then profile overlap
   common?: string[];
   // their own post photos first, then covers for what they're into
   gallery?: { src: string; label: string }[];
   // their newest post: what they're up to right now
   vibe?: { text: string; at: string; place: string } | null;
+  // three evenings that suit you both; the first is the one they picked when `asked`
+  evenings?: Evening[];
+  asked?: boolean;
   ad?: FeedAd;
 };
 
@@ -67,7 +74,7 @@ function Tile({ src, label, className = "" }: { src: string; label: string; clas
   );
 }
 
-type Exit = "like" | "pass" | "super";
+type Exit = "like" | "pass";
 
 // iOS-style drawer curve: quick to respond, long gentle settle.
 const DRAWER = [0.32, 0.72, 0, 1] as const;
@@ -95,7 +102,7 @@ function ReportPhoto({ id, name }: { id: string; name: string }) {
 }
 
 // A full Hinge-style profile: real portrait, their own prompt answers, then cards derived from real data (no stock filler).
-function ProfileSheet({ card, onClose, onPass, onLike, likePaused }: { card: Card; onClose: () => void; onPass: () => void; onLike: () => void; likePaused?: boolean }) {
+function ProfileSheet({ card, pick, onPick, onClose, onPass, onLike, likePaused }: { card: Card; pick: number; onPick: (k: number) => void; onClose: () => void; onPass: () => void; onLike: () => void; likePaused?: boolean }) {
   const controls = useDragControls();
   const reduce = useReducedMotion();
 
@@ -166,6 +173,25 @@ function ProfileSheet({ card, onClose, onPass, onLike, likePaused }: { card: Car
           </div>
         )}
 
+        {!!card.evenings?.length && (
+          <fieldset className="rounded-[24px] bg-[#fdeee2] p-5 text-[#2a1512]">
+            <legend className="sr-only">Pick an evening</legend>
+            <p aria-hidden className="font-display text-[22px] font-semibold leading-tight">Pick an evening</p>
+            <div className="mt-2 divide-y divide-[#2a1512]/15">
+              {card.evenings.map((e, k) => (
+                <label key={e.id} className="flex cursor-pointer gap-3 py-3">
+                  <input type="radio" name="evening" checked={pick === k} onChange={() => { haptic("tick"); onPick(k); }} className="mt-1 size-5 shrink-0 accent-[#c81e48] [color-scheme:light]" />
+                  <span className="min-w-0">
+                    <span className="block text-[16px] font-semibold leading-snug">{e.title}</span>
+                    <span className="mt-0.5 block text-[14px] leading-snug text-[#2a1512]/80">{e.line}</span>
+                    <span className="mt-1 block text-[13px] font-semibold text-[#9c1f42]">{[k === 0 && card.asked ? `${card.name.split(" ")[0]}'s pick` : "", e.at ? fmtWhen(e.at) : "", placeOf(e)].filter(Boolean).join(" · ")}</span>
+                  </span>
+                </label>
+              ))}
+            </div>
+          </fieldset>
+        )}
+
         <Basics d={card.details} />
 
         {card.photos?.map((src, k) => (
@@ -204,6 +230,15 @@ function ProfileSheet({ card, onClose, onPass, onLike, likePaused }: { card: Car
           </div>
         ))}
 
+        {!!card.films?.length && (
+          <div className="rounded-[24px] border border-white/[0.08] bg-white/[0.04] p-5">
+            <p className="text-[13px] font-semibold text-ink-faint">Would watch again</p>
+            <ul className="mt-1.5 space-y-1 font-display text-[20px] leading-snug text-ink">
+              {card.films.map((f) => <li key={f}>{f}</li>)}
+            </ul>
+          </div>
+        )}
+
         {card.bio && (
           <div className="rounded-[24px] border border-white/[0.08] bg-white/[0.04] p-5">
             <p className="text-[13px] font-semibold text-ink-faint">About me</p>
@@ -236,8 +271,8 @@ function ProfileSheet({ card, onClose, onPass, onLike, likePaused }: { card: Car
         <motion.button whileTap={{ scale: 0.9 }} transition={BTN_SPRING} onClick={onPass} className="btn-orb grid size-16 place-items-center rounded-full text-white" aria-label="Pass">
           <X size={28} strokeWidth={2.6} />
         </motion.button>
-        <motion.button whileTap={likePaused ? undefined : { scale: 0.9 }} transition={BTN_SPRING} onClick={onLike} aria-disabled={likePaused || undefined} className={`btn-like grid size-16 place-items-center rounded-full text-white ${likePaused ? "opacity-35" : ""}`} aria-label={likePaused ? "Like, paused until you reply to your matches" : "Like"}>
-          <Heart size={28} fill="currentColor" strokeWidth={0} />
+        <motion.button whileTap={likePaused ? undefined : { scale: 0.9 }} transition={BTN_SPRING} onClick={onLike} aria-disabled={likePaused || undefined} className={`btn-like flex h-16 items-center gap-2 rounded-full px-9 text-[17px] font-semibold text-white ${likePaused ? "opacity-35" : ""}`} aria-label={likePaused ? "I'd go, paused until you reply to your matches" : "I'd go"}>
+          <Heart size={22} fill="currentColor" strokeWidth={0} /> I&apos;d go
         </motion.button>
       </div>
     </motion.div>
@@ -245,35 +280,39 @@ function ProfileSheet({ card, onClose, onPass, onLike, likePaused }: { card: Car
 }
 
 
-function CardFace({ card, onCta, onInfo, bare }: { card: Card; onCta?: (ad: FeedAd) => void; onInfo?: (card: Card) => void; bare?: boolean }) {
+function CardFace({ card, pick = 0, onShuffle, onCta, onHide, onInfo, bare }: { card: Card; pick?: number; onShuffle?: () => void; onCta?: (ad: FeedAd) => void; onHide?: () => void; onInfo?: (card: Card) => void; bare?: boolean }) {
   if (card.ad) {
     const ad = card.ad;
     return (
-      <div className="absolute inset-0 overflow-hidden rounded-[32px] bg-surface-2" style={{ boxShadow: "var(--shadow-card)" }}>
-        <img src={ad.cover} alt="" className="h-full w-full object-cover" draggable={false} />
-        <div className="photo-scrim absolute inset-0" />
-        <span className="absolute left-4 top-4 max-w-[80%] truncate rounded-full bg-white/15 px-3 py-1.5 text-[12px] font-semibold text-white backdrop-blur-md">{adLabel(ad)}</span>
-        <div className="absolute inset-x-0 bottom-0 p-5">
-          <p className="text-[12px] font-semibold text-white/80">{ad.business.name}</p>
-          <h2 className="mt-1 font-display text-[1.9rem] font-normal leading-tight text-white">{ad.headline}</h2>
-          {ad.body && <p className="mt-1.5 max-w-[34ch] text-[14px] leading-snug text-white/80">{ad.body}</p>}
-          {onCta && (
-            <button
-              onClick={(e) => { e.stopPropagation(); onCta(ad); }}
-              onPointerDown={(e) => e.stopPropagation()}
-              className="press mt-4 w-full rounded-full bg-white py-3 text-center text-[15px] font-semibold text-bg"
-            >
-              {ad.ctaLabel}
-            </button>
-          )}
+      // light paper with a wide photo: nothing about it should look like a person's card
+      <div className="theme-day absolute inset-0 flex flex-col overflow-hidden rounded-[32px] bg-surface text-ink" style={{ boxShadow: "var(--shadow-card)" }}>
+        <div className="flex shrink-0 items-center gap-2 py-3 pl-5 pr-3">
+          <span className="rounded-md bg-ink px-2 py-0.5 text-[12px] font-semibold text-bg">Ad</span>
+          <span className="min-w-0 flex-1 truncate text-[13.5px] font-semibold text-ink">{ad.business.name}</span>
+          {onHide ? <span onPointerDown={(e) => e.stopPropagation()}><AdMenu ad={ad} onHide={onHide} /></span> : <span className="size-8" />}
+        </div>
+        <img src={ad.cover} alt="" className="min-h-0 w-full flex-1 object-cover" draggable={false} />
+        <div className="shrink-0 p-5 [@media(max-height:700px)]:p-4">
+          <h2 className="font-display text-[24px] [@media(max-height:700px)]:line-clamp-1 [@media(max-height:700px)]:text-[20px] font-semibold leading-tight text-ink">{ad.headline}</h2>
+          {ad.body && <p className="mt-1.5 max-w-[34ch] text-[14.5px] leading-snug text-ink-soft [@media(max-height:700px)]:hidden">{ad.body}</p>}
+          {ad.reason && ad.reason !== "Sponsored" && <p className="mt-1.5 text-[13px] text-ink-soft [@media(max-height:700px)]:hidden">{ad.reason}</p>}
+          <button
+            tabIndex={onCta ? undefined : -1}
+            onClick={(e) => { e.stopPropagation(); onCta?.(ad); }}
+            onPointerDown={(e) => e.stopPropagation()}
+            className="press mt-4 h-12 w-full rounded-full bg-ink text-center [@media(max-height:700px)]:mt-3 [@media(max-height:700px)]:h-11 text-[15px] font-semibold text-bg"
+          >
+            {ad.ctaLabel}
+          </button>
         </div>
       </div>
     );
   }
   return (
-    <div className="absolute inset-0 overflow-hidden rounded-[32px] bg-surface-2" style={{ boxShadow: "var(--shadow-card)" }}>
-      <img src={card.photo} alt={card.name} className="h-full w-full object-cover" draggable={false} />
-      <div className="absolute inset-0 bg-gradient-to-t from-[#0b0707] via-[#0b0707]/45 via-35% to-transparent to-60%" />
+    <div className="absolute inset-0 flex flex-col overflow-hidden rounded-[32px] bg-surface-2" style={{ boxShadow: "var(--shadow-card)" }}>
+     <div className="relative min-h-0 flex-1">
+      <img src={card.photo} alt={card.name} className="absolute inset-0 h-full w-full object-cover object-[50%_20%]" draggable={false} />
+      <div className="absolute inset-0 bg-gradient-to-t from-[#0b0707] via-[#0b0707]/45 via-30% to-transparent to-55%" />
       {card.isNew && (
         <span className="absolute left-4 top-4 rounded-full bg-white/15 px-3 py-1.5 text-[12px] font-semibold text-white backdrop-blur-md">New here</span>
       )}
@@ -288,39 +327,33 @@ function CardFace({ card, onCta, onInfo, bare }: { card: Card; onCta?: (ad: Feed
         </button>
       )}
       {/* the card behind already carries its name and info, so nothing pops in when it reaches the top */}
-      {!bare && <div className="absolute inset-x-0 bottom-0 p-5">
-        <div className="flex items-end gap-2.5">
-          <h2 className="min-w-0 truncate font-display text-[clamp(32px,12vw,48px)] font-normal -mb-[0.22em] pb-[0.22em] leading-[0.95] text-white">{card.name.split(" ")[0]}</h2>
-          <span className="tnum font-display text-[34px] font-normal leading-[0.9] text-white/80">{card.age}</span>
-          {card.verified && <Verified size={22} />}
+      {!bare && <div className="absolute inset-x-0 bottom-0 px-5 pb-4 pt-5 [@media(max-height:700px)]:pb-3">
+        <div className="flex items-end gap-2">
+          <h2 className="min-w-0 truncate font-display text-[36px] font-normal -mb-[0.22em] pb-[0.22em] leading-[0.95] text-white [@media(max-height:700px)]:text-[28px]">{card.name.split(" ")[0]}</h2>
+          <span className="tnum font-display text-[27px] font-normal leading-[0.95] text-white/85">{card.age}</span>
+          {card.verified && <Verified size={20} />}
         </div>
-        <div className="mt-3 flex flex-wrap gap-1.5">
-          <Glass><MapPin size={12} /> {card.neighborhood}</Glass>
-          {card.distanceKm != null && <Glass><span className="tnum">{card.distanceKm < 2 ? "Under 2 km" : `${card.distanceKm} km`}</span></Glass>}
-        </div>
-        {(card.details?.jobTitle || card.details?.profession) && (
-          <p className="mt-2.5 flex items-center gap-1.5 text-[14px] font-medium text-white/90 [@media(max-height:620px)]:hidden">
-            <Briefcase size={14} className="shrink-0" /> <span className="truncate">{card.details.jobTitle || professionLabel(card.details.profession)}</span>
-            {intentOf(card.details.intent) && <span className="shrink-0 text-white/60">· {intentOf(card.details.intent)!.label}</span>}
-          </p>
-        )}
+        {/* one line of facts, so the face stays clear */}
+        <p className="mt-2 truncate text-[14px] font-medium text-white/90">
+          {[card.neighborhood, card.distanceKm == null ? "" : card.distanceKm < 2 ? "under 2 km" : `${card.distanceKm} km`, card.details?.jobTitle || professionLabel(card.details?.profession)].filter(Boolean).join(" · ")}
+        </p>
         {card.common?.[0] && (
-          <p className="mt-2.5 inline-flex max-w-full items-center gap-1.5 rounded-full bg-rose/90 [@media(max-height:620px)]:hidden px-3 py-1.5 text-[12.5px] font-semibold text-white">
+          <p className="mt-2.5 inline-flex max-w-full items-center gap-1.5 rounded-full bg-rose/90 [@media(max-height:700px)]:hidden px-3 py-1.5 text-[12.5px] font-semibold text-white">
             <Sparkles size={13} className="shrink-0" /> <span className="truncate">{card.common[0]}</span>
             {card.common.length > 1 && <span className="shrink-0 text-white/75">+{card.common.length - 1}</span>}
           </p>
         )}
-        {card.bio && <p className="mt-3 line-clamp-2 [@media(max-height:620px)]:hidden max-w-[34ch] text-[14px] leading-snug text-white/80">{card.bio}</p>}
-        {card.interests.length > 0 && (
-          <div className="mt-3 flex flex-wrap gap-1.5 [@media(max-height:700px)]:hidden">
-            {card.interests.map((t) => (
-              <span key={t} className="rounded-full border border-white/15 px-2.5 py-1 text-[12px] font-medium text-white/85">
-                {t}
-              </span>
-            ))}
-          </div>
-        )}
       </div>}
+     </div>
+      {card.evenings?.[pick] && (
+        <EveningTicket
+          evening={card.evenings[pick]}
+          label={card.asked && pick === 0 ? `${card.name.split(" ")[0]} already said yes to this` : undefined}
+          onShuffle={onShuffle}
+          tight
+          className="shrink-0 px-5 pb-4 pt-1.5"
+        />
+      )}
     </div>
   );
 }
@@ -410,7 +443,7 @@ export default function DatingDiscover() {
   const [yourTurn, setYourTurn] = useState(0);
   const likePaused = yourTurn >= YOUR_TURN_LIMIT;
   const [flying, setFlying] = useState(false);
-  const [burst, setBurst] = useState<{ k: number; kind: "like" | "super" } | null>(null);
+  const [burst, setBurst] = useState<{ k: number; kind: "like" } | null>(null);
   const [reaction, setReaction] = useState<{ k: number; kind: ReactionKind } | null>(null);
   const [filters, setFilters] = useState<Filters | null>(null);
   const [myCity, setMyCity] = useState("");
@@ -425,6 +458,28 @@ export default function DatingDiscover() {
   // a short line under the buttons when someone taps Like while likes are paused
   const [pausedHint, setPausedHint] = useState(""); // the line under the buttons: paused likes, or a swipe that did not go through
   const hintTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  // today's five, then everyone else only if you ask for more
+  const [today, setToday] = useState({ left: 0, of: 0 });
+  const [more, setMore] = useState(false);
+  // which of a person's evenings is showing; the ref is what a swipe sends
+  const [picks, setPicks] = useState<Record<string, number>>({});
+  const picked = useRef<Record<string, number>>({});
+  const pickEvening = (id: string, k: number) => {
+    picked.current[id] = k;
+    setPicks({ ...picked.current });
+  };
+  /** Puts a fresh answer from the server on screen, from the first card. */
+  function deal(d: { cards?: Card[]; today?: { left: number; of: number }; yourTurn?: number; likesOut?: number }) {
+    exits.current = [];
+    gone.current = [];
+    sent.current.clear();
+    setI(0);
+    setMore(false);
+    setCards(d.cards ?? []);
+    setToday(d.today ?? { left: 0, of: 0 });
+    setYourTurn(d.yourTurn ?? 0);
+    setLikesOut(d.likesOut ?? 0);
+  }
   const router = useRouter();
   const reduce = useReducedMotion();
 
@@ -440,7 +495,7 @@ export default function DatingDiscover() {
   // fades the LIKE / NOPE stamps in only while a finger is on the card
   const stampOn = useMotionValue(0);
 
-  async function openMatchChat(targetId: string) {
+  async function openMatchChat(targetId: string, plan = false) {
     try {
       const r = await fetch("/api/chat/start", {
         method: "POST",
@@ -448,7 +503,7 @@ export default function DatingDiscover() {
         body: JSON.stringify({ targetId, kind: "dating" }),
       });
       const d = await r.json().catch(() => ({}));
-      if (d.convoId) router.push(`/chat/${d.convoId}`);
+      if (d.convoId) router.push(`/chat/${d.convoId}${plan ? "?plan=1" : ""}`);
       else {
         setMatch(null); // the overlay would cover the message
         live.current.hint(d.error || "Couldn't open the chat. Try again from Matches.");
@@ -491,11 +546,9 @@ export default function DatingDiscover() {
   const nopeReach = useTransform(x, [-110, -30], [1, 0]);
   const likeOp = useTransform(() => likeReach.get() * stampOn.get());
   const nopeOp = useTransform(() => nopeReach.get() * stampOn.get());
-  const superOp = useTransform(y, [-170, -50], [1, 0]);
   const likeScale = useTransform(x, [30, 110], [0.85, 1]);
   const nopeScale = useTransform(x, [-110, -30], [1, 0.85]);
   const nopeTint = useTransform(x, [-160, 0], [1, 0]);
-  const superTint = useTransform(y, [-200, -20], [1, 0]);
   const lift = useTransform(y, [-200, 0, 30], [1.04, 1, 0.98]);
 
   // cards behind rise up as the top one leaves; "after" ends where "next" starts, so the hand-off is seamless
@@ -513,6 +566,7 @@ export default function DatingDiscover() {
       .then((r) => (r.ok ? r.json() : Promise.reject(r.status)))
       .then((d) => {
         setCards(d.cards ?? []);
+        setToday(d.today ?? { left: 0, of: 0 });
         setYourTurn(d.yourTurn ?? 0);
         setLikesOut(d.likesOut ?? 0);
       })
@@ -566,13 +620,8 @@ export default function DatingDiscover() {
     }
     const w = window.innerWidth;
     grab.set(1);
-    if (from === "super") {
-      x.set(0);
-      y.set(-(window.innerHeight + 200));
-    } else {
-      y.set(0);
-      x.set((from === "like" ? 1 : -1) * (w + 120));
-    }
+    y.set(0);
+    x.set((from === "like" ? 1 : -1) * (w + 120));
     const spring = { type: "spring", stiffness: 260, damping: 28 } as const;
     const a = animate(x, 0, spring);
     const b = animate(y, 0, spring);
@@ -603,7 +652,7 @@ export default function DatingDiscover() {
           const r = await fetch("/api/dating/discover", {
             method: "POST",
             headers: { "content-type": "application/json" },
-            body: JSON.stringify({ targetId: card.id, action: action === "pass" ? "pass" : "like", super: action === "super" }),
+            body: JSON.stringify({ targetId: card.id, action, evening: action === "like" ? card.evenings?.[picked.current[card.id] ?? 0]?.id : undefined }),
           });
           const data = await r.json().catch(() => ({}));
           if (r.status === 409 && data.yourTurn != null) setYourTurn(data.yourTurn);
@@ -614,7 +663,7 @@ export default function DatingDiscover() {
           if (r.ok && action !== "pass" && !data.matched) setLikesOut((n) => n + 1);
           if (data.matched && data.match) {
             haptic("success", "match");
-            setMatch({ id: data.match.id, name: data.match.name, photo: data.match.photo, idea: data.match.idea, ideaBecause: data.match.ideaBecause });
+            setMatch(data.match);
           }
         } catch {
           fail("You're offline, so that swipe didn't go through.");
@@ -638,11 +687,10 @@ export default function DatingDiscover() {
       }
       busy.current = true;
       setFlying(true);
-      const isSuper = action === "super";
-      const sound = card.ad ? "tap" : isSuper ? "super" : action === "like" ? "like" : "nope";
+      const sound = card.ad ? "tap" : action === "like" ? "like" : "nope";
       // a button plays the swipe first, so its sound waits for the stamp to land; the touch is felt now
       const delaySound = fromButton && !reduce;
-      haptic(isSuper ? "heavy" : "tap", delaySound ? null : sound);
+      haptic("tap", delaySound ? null : sound);
       // from a button the reaction plays over the card as it leans; after a drag the card is already
       // gone, so the burst goes off on the button instead of on the face of the next person
       if (!card.ad && !reduce) {
@@ -651,7 +699,6 @@ export default function DatingDiscover() {
       }
       const dir = action === "pass" ? -1 : 1;
       const W = window.innerWidth + 200;
-      const H = window.innerHeight + 200;
       const finish = () => {
         exits.current[i] = action;
         gone.current[i] = card;
@@ -661,35 +708,24 @@ export default function DatingDiscover() {
         commit(card, action);
       };
       if (reduce) {
-        animate(isSuper ? y : x, isSuper ? -H : dir * W, { duration: 0.18 }).then(finish);
+        animate(x, dir * W, { duration: 0.18 }).then(finish);
         return;
       }
       (async () => {
         if (fromButton) {
           grab.set(1);
           const lean = { duration: 0.26, ease: [0.22, 1, 0.36, 1] } as const;
-          if (isSuper) {
-            await animate(y, 18, { duration: 0.1, ease: "easeOut" }); // crouch
-            sfx(sound); // in step with the rise and the reaction pop
-            await animate(y, -190, lean); // rise, glow and stamp
-          } else {
-            await animate(x, -dir * 14, { duration: 0.09, ease: "easeOut" }); // wind-up
-            sfx(sound); // in step with the lean and the reaction pop
-            await Promise.all([animate(x, dir * 135, lean), animate(y, dir > 0 ? -12 : 14, lean)]);
-          }
+          await animate(x, -dir * 14, { duration: 0.09, ease: "easeOut" }); // wind-up
+          sfx(sound); // in step with the lean and the reaction pop
+          await Promise.all([animate(x, dir * 135, lean), animate(y, dir > 0 ? -12 : 14, lean)]);
           await new Promise((r) => setTimeout(r, 110)); // let the stamp land
-          velocity = isSuper ? -1900 : dir * 1500;
+          velocity = dir * 1500;
         }
         // about 300 ms out of the deck
         const spring = { type: "spring", velocity, stiffness: 260, damping: 28, restDelta: 30, restSpeed: 600 } as const;
-        if (isSuper) {
-          animate(x, 0, { duration: 0.15 });
-          await animate(y, -H, spring);
-        } else {
-          // a like lifts away, a nope drops out of the deck
-          animate(y, dir > 0 ? -90 : 160, { duration: 0.3, ease: [0.4, 0, 1, 1] });
-          await animate(x, dir * W, spring);
-        }
+        // a yes lifts away, a pass drops out of the deck
+        animate(y, dir > 0 ? -90 : 160, { duration: 0.3, ease: [0.4, 0, 1, 1] });
+        await animate(x, dir * W, spring);
         finish();
       })();
     },
@@ -729,16 +765,18 @@ export default function DatingDiscover() {
 
   live.current = { i, rewind, hint: showHint };
 
-  function tapLike(card: Card, kind: "like" | "super") {
+  function tapLike(card: Card) {
     if (busy.current) return;
     if (likePaused) return showPausedHint();
-    setBurst((b) => ({ k: (b?.k ?? 0) + 1, kind }));
-    fling(card, kind, 0, true);
+    setBurst((b) => ({ k: (b?.k ?? 0) + 1, kind: "like" }));
+    fling(card, "like", 0, true);
   }
 
   // Inject a sponsored card into the deck after every 6 profiles.
   const deck = useMemo(() => {
     if (!cards) return null;
+    // the five picked for you come without ads
+    if (!more) return cards.slice(0, today.left);
     if (!ad) return cards;
     const out: Card[] = [];
     cards.forEach((c, idx) => {
@@ -748,7 +786,7 @@ export default function DatingDiscover() {
       }
     });
     return out;
-  }, [cards, ad]);
+  }, [cards, ad, more, today.left]);
 
   const opening = useRef(false);
   const onAdCta = useCallback(
@@ -760,6 +798,15 @@ export default function DatingDiscover() {
     },
     [router]
   );
+
+  /** "Hide this ad": take it out of the deck, and keep your place and what you can undo. */
+  function dropAd() {
+    const past = gone.current.slice(0, i).map((c, j) => ({ c, e: exits.current[j] })).filter((z) => !z.c.ad);
+    gone.current = past.map((z) => z.c);
+    exits.current = past.map((z) => z.e);
+    setAd(null);
+    setI(past.length);
+  }
 
   function onDragStart(e: PointerEvent | MouseEvent | TouchEvent) {
     dragging.current = true;
@@ -796,8 +843,8 @@ export default function DatingDiscover() {
     <div className="flex h-[calc(100dvh-9rem-env(safe-area-inset-bottom)-env(safe-area-inset-top))] min-h-[26rem] flex-col px-4 pt-2">
       <header className="flex shrink-0 items-end justify-between pb-3">
         <div>
-          <h1 className="font-display text-[30px] font-semibold leading-none text-ink">Discover</h1>
-          <p className="mt-1 text-[13px] text-ink-faint">{myHood ? `Around ${myHood}` : "People near you"}</p>
+          <h1 className="font-display text-[30px] font-semibold leading-none text-ink">{more ? "More people" : "Today's five"}</h1>
+          <p className="mt-1 text-[13px] text-ink-soft">{more || done ? (myHood ? `Around ${myHood}` : "People near you") : <><span className="tnum">{today.of - today.left + i + 1}</span> of <span className="tnum">{today.of}</span>, picked for you</>}</p>
         </div>
         <div className="flex items-center gap-2">
         {likedMe > 0 && (
@@ -815,7 +862,7 @@ export default function DatingDiscover() {
           </button>
         </div>
       </header>
-      {(noPhoto || cardGap) && !likePaused && (
+      {(noPhoto || (cardGap && done)) && !likePaused && (
         <button
           onClick={() => router.push("/dating/profile")}
           className="press pop-in mb-3 flex shrink-0 items-center gap-3 rounded-[22px] border border-line bg-surface px-4 py-2.5 text-left"
@@ -874,10 +921,7 @@ export default function DatingDiscover() {
                 }
                 return;
               }
-              const d = await fetch("/api/dating/discover").then((r) => r.json()).catch(() => ({}));
-              exits.current = [];
-              setI(0);
-              setCards(d.cards ?? []);
+              deal(await fetch("/api/dating/discover?refill=1").then((r) => r.json()).catch(() => ({})));
             }}
           />
         )}
@@ -901,15 +945,23 @@ export default function DatingDiscover() {
                   setChecking(false);
                   if (!d) return haptic("warning");
                   setLoadErr(false);
-                  setI(0);
-                  setCards(d.cards ?? []);
-                  setYourTurn(d.yourTurn ?? 0);
-                  setLikesOut(d.likesOut ?? 0);
+                  deal(d);
                 }}
                 className="press mt-5 inline-flex h-11 items-center gap-2 rounded-full bg-ink px-5 text-sm font-semibold text-bg"
               >
                 <RefreshCw size={15} className={checking ? "animate-spin" : ""} /> {checking ? "Trying" : "Try again"}
               </button>
+            </div>
+          </div>
+        ) : done && !more && cards!.length > today.left ? (
+          // a real ending, so there's a reason to answer people and a reason to come back
+          <div className="pop-in absolute inset-0 grid place-items-center rounded-[32px] border border-line bg-surface text-center">
+            <div className="px-8">
+              <h2 className="font-display text-[28px] font-semibold leading-tight text-ink text-balance">That&apos;s your five for today</h2>
+              <p className="mx-auto mt-2 max-w-[30ch] text-[15px] leading-relaxed text-ink-soft">{likesOut > 0 ? "If someone you'd go out with says yes too, you'll both know. Five new people come at midnight." : "Five new people come at midnight."}</p>
+              <button onClick={() => router.push("/dating/matches")} className="press mt-6 h-12 w-full rounded-full bg-rose text-[15px] font-semibold text-white">{likedMe > 0 ? "See who'd go out with you" : "Go to your matches"}</button>
+              <button onClick={() => { haptic("tap"); exits.current = []; gone.current = []; setCards((c) => c && c.slice(today.left)); setToday((t) => ({ ...t, left: 0 })); setI(0); setMore(true); }} className="press mt-2 h-12 w-full rounded-full text-[15px] font-semibold text-ink-soft">Show me more people</button>
+              {i > 0 && <button onClick={() => rewind()} className="press mt-1 inline-flex h-11 items-center gap-2 px-4 text-[14px] font-semibold text-ink-soft"><RotateCcw size={15} /> Undo the last one</button>}
             </div>
           </div>
         ) : done ? (
@@ -921,7 +973,7 @@ export default function DatingDiscover() {
               <h2 className="mt-4 font-display text-xl font-semibold text-ink">You have seen everyone nearby</h2>
               <p className="mt-1.5 text-sm text-ink-soft">
                 {likesOut > 0
-                  ? "Your likes are out there. When someone likes you back, they land in Matches."
+                  ? "When someone you'd go out with says yes too, they land in Matches."
                   : "No one new around you right now. Widen your filters or check back later."}
               </p>
               <div className="mt-5 flex flex-wrap items-center justify-center gap-2">
@@ -951,11 +1003,8 @@ export default function DatingDiscover() {
                       const seen = new Set((cards ?? []).map((c) => c.id));
                       const someoneNew = (d.cards as Card[]).some((c) => !seen.has(c.id));
                       haptic(someoneNew ? "success" : "tick", someoneNew ? undefined : "tick");
-                      exits.current = [];
-                      sent.current.clear();
-                      setI(0);
-                      setCards(d.cards);
-                      setLikesOut(d.likesOut ?? 0);
+                      deal(d);
+                      setMore(!d.today?.left);
                     } else {
                       setLikesOut(d.likesOut ?? 0);
                       haptic("tick", "tick");
@@ -985,13 +1034,13 @@ export default function DatingDiscover() {
           <>
             {after && (
               <motion.div key={`after-${after.id}`} className="pointer-events-none absolute inset-0" style={{ scale: afterScale, y: afterY }}>
-                <CardFace card={after} bare />
+                <CardFace card={after} pick={picks[after.id]} bare />
                 <div className="absolute inset-0 rounded-[32px] bg-bg/55" />
               </motion.div>
             )}
             {next && (
               <motion.div key={`next-${next.id}`} className="pointer-events-none absolute inset-0" style={{ scale: 0.96, y: nextY }}>
-                <CardFace card={next} />
+                <CardFace card={next} pick={picks[next.id]} />
                 <motion.div style={{ opacity: nextDim }} className="absolute inset-0 rounded-[32px] bg-bg/45" />
               </motion.div>
             )}
@@ -1012,29 +1061,22 @@ export default function DatingDiscover() {
                 animate={{ scale: 1 }}
                 transition={{ type: "spring", stiffness: 400, damping: 32 }}
               >
-                <CardFace card={top} onCta={onAdCta} onInfo={() => setDetailOpen(true)} />
+                <CardFace card={top} pick={picks[top.id]} onShuffle={(top.evenings?.length ?? 0) > 1 ? () => { haptic("tick"); pickEvening(top.id, ((picks[top.id] ?? 0) + 1) % top.evenings!.length); } : undefined} onCta={onAdCta} onHide={dropAd} onInfo={() => setDetailOpen(true)} />
               </motion.div>
               {!top.ad && (
                 <>
                   <motion.div style={{ opacity: nopeTint }} className="pointer-events-none absolute inset-0 rounded-[32px] bg-gradient-to-bl from-bg/70 via-bg/25 to-transparent" />
-                  <motion.div style={{ opacity: superTint }} className="pointer-events-none absolute inset-0 rounded-[32px] bg-gradient-to-t from-ember/50 via-ember/10 to-transparent" />
                   <motion.div
                     style={{ opacity: likeOp, scale: likeScale }}
                     className="pointer-events-none absolute left-6 top-9 -rotate-[14deg] rounded-xl border-[3px] border-rose bg-bg/30 px-3.5 py-1 font-display text-[2rem] font-semibold uppercase tracking-[0.08em] text-rose backdrop-blur-sm"
                   >
-                    Like
+                    I&apos;d go
                   </motion.div>
                   <motion.div
                     style={{ opacity: nopeOp, scale: nopeScale }}
                     className="pointer-events-none absolute right-6 top-9 rotate-[14deg] rounded-xl border-[3px] border-white/90 bg-bg/30 px-3.5 py-1 font-display text-[2rem] font-semibold uppercase tracking-[0.08em] text-white backdrop-blur-sm"
                   >
-                    Nope
-                  </motion.div>
-                  <motion.div
-                    style={{ opacity: superOp }}
-                    className="pointer-events-none absolute inset-x-0 bottom-40 mx-auto w-max -rotate-[6deg] rounded-xl border-[3px] border-ember bg-bg/30 px-3.5 py-1 font-display text-[1.75rem] font-semibold uppercase tracking-[0.08em] text-ember backdrop-blur-sm"
-                  >
-                    Super like
+                    Pass
                   </motion.div>
                 </>
               )}
@@ -1043,7 +1085,15 @@ export default function DatingDiscover() {
         )}
       </div>
 
-      {!done && (
+      {top?.ad && (
+        // no heart, no cross: you can't like or turn down an advert
+        <div className="relative mx-auto flex h-24 w-full max-w-[400px] shrink-0 items-center justify-center [@media(max-height:700px)]:h-[88px]">
+          <button onClick={() => fling(top, "pass", 0, true)} className="press flex h-12 items-center gap-2 rounded-full border border-line-strong px-7 text-[15px] font-semibold text-ink">
+            Skip ad <ArrowRight size={17} />
+          </button>
+        </div>
+      )}
+      {!done && !top.ad && (
         <div className="relative mx-auto flex w-full max-w-[400px] shrink-0 items-center justify-center gap-4 py-4 [@media(max-height:700px)]:py-3">
           <AnimatePresence>
             {pausedHint && (
@@ -1080,27 +1130,16 @@ export default function DatingDiscover() {
               <X size={28} strokeWidth={2.6} />
             </motion.button>
           </motion.div>
-          <motion.button
-            onClick={() => tapLike(top, "super")}
-            aria-disabled={likePaused || undefined}
-            whileTap={likePaused ? undefined : { scale: 0.86 }}
-            transition={BTN_SPRING}
-            className={`btn-orb relative grid size-12 shrink-0 place-items-center rounded-full text-ember transition-opacity ${likePaused ? "opacity-35" : ""}`}
-            aria-label={likePaused ? "Super like, paused until you reply to your matches" : "Super like"}
-          >
-            <Star size={21} fill="currentColor" strokeWidth={0} />
-            {burst?.kind === "super" && !reduce && <LikeBurst key={burst.k} color="var(--ember)" />}
-          </motion.button>
-          <motion.div style={{ scale: likeGrow }}>
+          <motion.div style={{ scale: likeGrow }} className="min-w-0 flex-1">
             <motion.button
-              onClick={() => tapLike(top, "like")}
+              onClick={() => tapLike(top)}
               aria-disabled={likePaused || undefined}
               whileTap={likePaused ? undefined : { scale: 0.9 }}
               transition={BTN_SPRING}
-              className={`btn-like relative grid size-16 place-items-center rounded-full text-white transition-opacity ${likePaused ? "opacity-35" : ""}`}
-              aria-label={likePaused ? "Like, paused until you reply to your matches" : "Like"}
+              className={`btn-like relative flex h-16 w-full items-center justify-center gap-2 rounded-full text-[18px] font-semibold text-white transition-opacity ${likePaused ? "opacity-35" : ""}`}
+              aria-label={likePaused ? "I'd go, paused until you reply to your matches" : "I'd go"}
             >
-              <Heart size={28} fill="currentColor" strokeWidth={0} />
+              <Heart size={22} fill="currentColor" strokeWidth={0} /> I&apos;d go
               {burst?.kind === "like" && !reduce && <LikeBurst key={burst.k} color="#fff" />}
             </motion.button>
           </motion.div>
@@ -1111,6 +1150,8 @@ export default function DatingDiscover() {
         {detailOpen && top && !top.ad && (
           <ProfileSheet
             card={top}
+            pick={picks[top.id] ?? 0}
+            onPick={(k) => pickEvening(top.id, k)}
             likePaused={likePaused}
             onClose={() => setDetailOpen(false)}
             onPass={() => { setDetailOpen(false); fling(top, "pass", 0, true); }}
@@ -1120,7 +1161,7 @@ export default function DatingDiscover() {
       </AnimatePresence>
 
       <AnimatePresence>
-        {match && <MatchOverlay match={match} myPhoto={myPhoto} onClose={() => setMatch(null)} onChat={() => openMatchChat(match.id)} />}
+        {match && <MatchOverlay match={match} myPhoto={myPhoto} onClose={() => setMatch(null)} onChat={(plan) => openMatchChat(match.id, plan)} />}
       </AnimatePresence>
     </div>
   );

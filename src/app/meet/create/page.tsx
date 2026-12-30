@@ -38,6 +38,12 @@ function CreatePlan() {
   const q = useSearchParams();
   const preAt = q.get("startAt") ? new Date(q.get("startAt")!) : null;
   const groupId = q.get("groupId") ?? "";
+  const four = q.get("four") ?? ""; // from today's question: the people in your four get an invite
+  const [guests, setGuests] = useState<string[]>([]);
+  useEffect(() => {
+    if (!four) return;
+    fetch("/api/meet/adda").then((r) => r.json()).then((d) => d.question?.id === four && !d.result?.asked && setGuests((d.result?.four ?? []).flatMap((p: { name?: string }) => p.name ?? []))).catch(() => {});
+  }, [four]);
   const [title, setTitle] = useState(() => q.get("title")?.slice(0, 120) ?? "");
   const [category, setCategory] = useState(() => {
     const c = q.get("category");
@@ -88,6 +94,7 @@ function CreatePlan() {
           venueName,
           neighborhood: area,
           groupId: groupId || undefined,
+          four: guests.length > 0 || undefined,
           capacity,
           skillLevel,
           womenOnly,
@@ -356,6 +363,11 @@ function CreatePlan() {
         )}
       </AnimatePresence>
 
+      {guests.length > 0 && (
+        <p role="status" className="mt-5 rounded-2xl bg-mint-soft px-4 py-3 text-[14px] font-semibold leading-snug text-mint-deep">
+          {audience.who === "everyone" && !audience.kinds.length && !audience.fields.length ? `${guests.join(", ")} will get an invite. They can say no.` : `Only an open plan can invite ${guests.join(", ")}. Choose Everyone above to ask them.`}
+        </p>
+      )}
       <button
         onClick={create}
         disabled={!valid || busy}

@@ -11,7 +11,7 @@ export type DatePlace = { name: string; area: string; businessId?: string; photo
 export type DateInfo = { place: DatePlace; at: string; status: "pending" | "accepted" | "declined" | "replaced" };
 type Venue = DatePlace & { businessId: string; kind: string; photo: string };
 
-const TIMES: [number, number][] = [[11, 0], [13, 0], [16, 30], [18, 30], [20, 0]];
+const TIMES: [number, number][] = [[8, 30], [11, 0], [13, 0], [16, 30], [18, 30], [20, 0]];
 const fmtTime = (h: number, m: number) => new Date(2000, 0, 1, h, m).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" });
 export const fmtWhen = (iso: string) =>
   new Date(iso).toLocaleString("en-IN", { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
@@ -20,7 +20,7 @@ function days() {
   const out: { key: string; label: string; date: Date }[] = [];
   const base = new Date();
   base.setHours(0, 0, 0, 0);
-  for (let i = 0; i < 7; i++) {
+  for (let i = 0; i < 8; i++) {
     const d = new Date(base.getTime() + i * 86_400_000);
     const label = i === 0 ? "Today" : i === 1 ? "Tomorrow" : d.toLocaleDateString("en-IN", { weekday: "short", day: "numeric" });
     out.push({ key: d.toDateString(), label, date: d });
@@ -29,10 +29,12 @@ function days() {
 }
 
 /** Bottom sheet: pick a Spot venue (or search any place), a day and a time, send the invite. */
-export function DatePlanner({ convoId, name, initial, onClose, onSent }: {
+export function DatePlanner({ convoId, name, initial, initialAt, onClose, onSent }: {
   convoId: string;
   name: string;
   initial?: DatePlace;
+  /** a time already in mind, such as the evening you both said yes to */
+  initialAt?: string;
   onClose: () => void;
   onSent: (msg: { id: string; fromId: string; text: string; createdAt: string; date: DateInfo }) => void;
 }) {
@@ -42,8 +44,8 @@ export function DatePlanner({ convoId, name, initial, onClose, onSent }: {
   const [found, setFound] = useState<DatePlace[]>([]);
   const dayList = useMemo(() => days(), []);
   const [now] = useState(() => Date.now());
-  const [day, setDay] = useState<string | null>(null);
-  const [time, setTime] = useState<[number, number] | null>(null);
+  const [day, setDay] = useState<string | null>(initialAt ? new Date(initialAt).toDateString() : null);
+  const [time, setTime] = useState<[number, number] | null>(initialAt ? [new Date(initialAt).getHours(), new Date(initialAt).getMinutes()] : null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const box = useDialog(onClose);

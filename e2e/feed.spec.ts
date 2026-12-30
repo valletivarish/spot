@@ -41,8 +41,16 @@ test("stories play and only the one watched turns seen", async ({ browser }) => 
   const firstStory = row.getByRole("button", { name: /'s day, new$/ }).first();
   const name = (await firstStory.getAttribute("aria-label"))!.replace(/'s day, new$/, "");
   const freshBefore = await row.getByRole("button", { name: /, new$/ }).count();
+  // one post or several: the ring only goes once all of theirs have been watched
+  const theirs = (await (await p.request.get("/api/meet/feed")).json()).stories.find((s: { name: string }) => s.name === name);
   await firstStory.click();
   await expect(p.getByRole("dialog", { name: `${name}'s day` })).toBeVisible();
+  const seen = () => p.evaluate(() => (localStorage.getItem("spot:seen-stories") ?? "").split(",").filter(Boolean).length);
+  for (let k = 1; k < theirs.posts.length; k++) {
+    await expect.poll(seen).toBe(k);
+    await p.keyboard.press("ArrowRight");
+  }
+  await expect.poll(seen).toBe(theirs.posts.length);
   await p.keyboard.press("Escape");
   await expect(row.getByRole("button", { name: `${name}'s day`, exact: true })).toBeVisible();
   await expect(row.getByRole("button", { name: /, new$/ })).toHaveCount(freshBefore - 1);

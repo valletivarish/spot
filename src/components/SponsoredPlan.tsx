@@ -37,10 +37,10 @@ export function SponsoredPlan() {
           className="absolute inset-0 size-full object-cover transition-transform duration-500 ease-out [@media(hover:hover)]:group-hover:scale-[1.03]"
         />
         <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-black/5 to-transparent" />
-        <span className="absolute bottom-3 left-3.5 text-[13px] font-semibold text-white">{ad.business.name}</span>
+        <span className="absolute bottom-3 left-3.5 flex items-center gap-2 text-[13px] font-semibold text-white"><span className="rounded-md bg-white px-2 py-0.5 text-[12px] text-[#0f1a14]">Ad</span>{ad.business.name}</span>
       </div>
       <div className="px-1 pt-3">
-        <p className="truncate text-[12px] text-ink-faint">{adLabel(ad)}</p>
+        <p className="truncate text-[12.5px] text-ink-soft">{adLabel(ad)}</p>
         <h3 className="mt-0.5 font-display text-[18px] font-semibold leading-tight text-ink">{ad.headline}</h3>
         <p className="mt-1 flex items-center gap-1.5 text-[13.5px] text-ink-soft">
           {ad.body && <span className="line-clamp-1 min-w-0">{ad.body}</span>}

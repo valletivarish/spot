@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { ArrowLeft, BadgeCheck, Gift, Loader2, MapPin, Navigation } from "lucide-react";
 import { Skeleton } from "@/components/Skeleton";
@@ -60,7 +61,7 @@ export default function PerkPage() {
 
   return (
     <div className="pb-10">
-      <div className="relative h-[38vh] min-h-[260px] overflow-hidden bg-surface-2">
+      <div className={`relative overflow-hidden ${gone && !perk ? "h-[120px]" : "h-[38vh] min-h-[260px] bg-surface-2"}`}>
         {perk && (
           // eslint-disable-next-line @next/next/no-img-element
           <img loading="lazy" decoding="async" src={perk.photo} alt="" className="absolute inset-0 size-full object-cover" />
@@ -83,7 +84,13 @@ export default function PerkPage() {
         )}
         {/* a code you already have stays on screen, even if the perk itself is gone */}
         {!perk && codeCard}
-        {gone && !perk && !code && <p className="mt-4 font-display text-[22px] font-semibold text-ink">{gone}</p>}
+        {gone && !perk && !code && (
+          <>
+            <h1 className="mt-3 font-display text-[26px] font-semibold leading-tight text-ink">{gone}</h1>
+            <p className="mt-1.5 text-[14.5px] text-ink-soft">The offer is over, but there are more near you.</p>
+            <Link href="/meet/spotlight" className="press mt-5 flex h-12 items-center justify-center rounded-full bg-mint text-[15px] font-semibold text-white">See perks near you</Link>
+          </>
+        )}
         {perk && (
           <>
             <h1 className="mt-2 font-display text-[28px] font-semibold leading-tight text-ink">{perk.title}</h1>

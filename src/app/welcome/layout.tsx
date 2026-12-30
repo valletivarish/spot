@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 
 const title = "Spot: find your people in your city";
-const description = "Join badminton games, chai plans, treks and groups near you, or meet someone. Spot works in Hyderabad, Bengaluru, Mumbai and across India.";
+const description = "Join badminton games, chai plans, treks and groups near you. Spot works by where you are, in any city or town in India.";
 export const metadata: Metadata = {
   title: { absolute: title },
   description,

@@ -1,5 +1,6 @@
 "use client";
 
+import { LocationGate } from "@/components/LocationGate";
 import { DobGate } from "@/components/DobGate";
 import Link from "next/link";
 import { endStaleSession } from "@/lib/staleSession";
@@ -18,7 +19,7 @@ import { RouteSkeleton, PendingFlag } from "@/components/RouteSkeleton";
 // Five slots: four destinations and the centre "create" action.
 // Plans also owns Groups; Nearby owns People, Vibes, Scout and Spotlight; Inbox owns Chats and activity.
 const TABS = [
-  { href: "/meet", label: "Home", Icon: Home, play: "hop" as const, match: (p: string) => p === "/meet" },
+  { href: "/meet", label: "Home", Icon: Home, play: "hop" as const, match: (p: string) => p === "/meet" || p.startsWith("/meet/adda") },
   { href: "/meet/plans", label: "Plans", Icon: CalendarDays, play: "wiggle" as const, match: (p: string) => p.startsWith("/meet/plans") || p.startsWith("/meet/groups") },
   { href: "/meet/create", label: "Create", Icon: Plus, play: "hop" as const, match: (p: string) => p.startsWith("/meet/create"), center: true },
   {
@@ -32,6 +33,14 @@ const TABS = [
 ];
 
 export default function MeetLayout({ children }: { children: React.ReactNode }) {
+  return (
+    <LocationGate>
+      <Shell>{children}</Shell>
+    </LocationGate>
+  );
+}
+
+function Shell({ children }: { children: React.ReactNode }) {
   const path = usePathname();
   // One ad per screen, never two: Home, Plans and Nearby carry theirs in the list,
   // so the slim strip above the tab bar is only on Inbox (and can be closed for the visit).

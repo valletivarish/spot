@@ -5,6 +5,7 @@
  */
 import { fillDemoPeople } from "../src/lib/demoPeople";
 import { signUpDemo } from "../src/lib/tableDemo";
+import { fillAddaDemo } from "../src/lib/addaDemo";
 import { ObjectId } from "mongodb";
 import { getDb } from "../src/lib/db";
 import { isLocalDb } from "../src/lib/localDb";
@@ -140,7 +141,7 @@ async function main() {
     throw new Error("MONGODB_URI is not a local database. The seed deletes everything in it. Set SEED_WIPE_REMOTE=yes if you really mean to.");
   const d = await getDb();
   console.log("Connected. Clearing collections…");
-  for (const n of ["users", "venues", "activities", "groups", "posts", "comments", "vibes", "vibeMessages", "recaps", "chats", "messages", "reports", "blocks", "flags", "config", "audit", "businesses", "sponsorships", "offers", "redemptions", "ads", "notifications", "friendships", "convos", "planMessages", "datingLikes", "datingMatches", "planMutes", "adEvents", "walletTransactions", "photos", "tables", "tableRounds", "tableSignups", "follows"])
+  for (const n of ["users", "venues", "activities", "groups", "posts", "comments", "vibes", "vibeMessages", "recaps", "chats", "messages", "reports", "blocks", "flags", "config", "audit", "businesses", "sponsorships", "offers", "redemptions", "ads", "notifications", "friendships", "convos", "planMessages", "datingLikes", "datingMatches", "planMutes", "adEvents", "walletTransactions", "photos", "tables", "tableRounds", "tableSignups", "tableAgain", "addaVotes", "follows"])
     await d.collection(n).deleteMany({});
 
   const allUsers: any[] = [];
@@ -417,6 +418,7 @@ async function main() {
 
   await fillDemoPeople(d);
   await signUpDemo(d);
+  await fillAddaDemo(d);
 
   console.log("Seed complete (Hyderabad):");
   console.log(`   ${allUsers.length} users (login: 9000000001 / 123456 → founder, Gachibowli)`);

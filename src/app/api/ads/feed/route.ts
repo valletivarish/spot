@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { ObjectId } from "mongodb";
 import { getDb } from "@/lib/db";
 import { getCurrentUser } from "@/lib/session";
-import { businessPhotoFor } from "@/lib/covers";
+import { adPhotoFor } from "@/lib/covers";
 import { adHref } from "@/lib/adHref";
 import { latLngOf } from "@/lib/geo";
 import { rankAds, type AdTarget } from "@/lib/adTargeting";
@@ -66,7 +66,7 @@ export async function GET(req: Request) {
       body: a.body ?? "",
       ctaLabel: String(a.ctaLabel || "Learn more"),
       ctaHref: adHref(a, biz),
-      cover: businessPhotoFor(String(biz?.bizType ?? biz?.category ?? "other"), String(a.coverSeed ?? a._id), 720),
+      cover: adPhotoFor(String(biz?.bizType ?? biz?.category ?? "other"), [...(Array.isArray(a.interests) ? a.interests : []), biz?.category], String(a.coverSeed ?? a._id), 720),
       business: { name: biz?.name ?? "A local business", verified: Boolean(biz?.verified) },
       local: m.reach === "nearby" || Boolean(a.city),
       reason: m.reason,

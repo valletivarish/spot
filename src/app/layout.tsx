@@ -22,14 +22,14 @@ const sans = Instrument_Sans({
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: { default: "Spot", template: "%s · Spot" },
-  description: "Two sides of your city. Meet people, or meet someone.",
-  appleWebApp: { capable: true, statusBarStyle: "black-translucent", title: "Spot" },
+  description: "Plans, groups and new friends around you, wherever you are in India.",
+  appleWebApp: { capable: true, statusBarStyle: "default", title: "Spot" },
   twitter: { card: "summary_large_image" },
   formatDetection: { telephone: false },
 };
 
 export const viewport: Viewport = {
-  themeColor: "#120d0c",
+  themeColor: "#eef2ee",
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",

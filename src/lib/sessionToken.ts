@@ -29,3 +29,16 @@ export function readSession(value: string | undefined, now = Date.now()): { id: 
   if (!sig || !timingSafeEqual(Buffer.from(sig), want) || Number(exp) * 1000 <= now) return null;
   return { id, version: Number(version) };
 }
+
+export const LOCATED_COOKIE = "spot_located";
+
+/** Proof that this account's location was checked lately: "<userId>.<expiry>.<hmac>". Without it the proxy keeps Friends and Dating shut. */
+export function makeLocated(userId: string, mins: number, now = Date.now()): string {
+  const body = `${userId}.${Math.floor(now / 1000) + mins * 60}`;
+  return `${body}.${sign(`located.${body}`)}`;
+}
+export function isLocated(value: string | undefined, userId: string, now = Date.now()): boolean {
+  const [, body, id, exp, sig] = /^(([a-f0-9]{24})\.(\d{1,12}))\.([\w-]{43})$/.exec(value ?? "") ?? [];
+  if (!sig || id !== userId || Number(exp) * 1000 <= now) return false;
+  return timingSafeEqual(Buffer.from(sig), Buffer.from(sign(`located.${body}`)));
+}

@@ -1,3 +1,4 @@
+import { reachOf } from "@/lib/reach";
 import { plansFor, viewerOf } from "@/lib/audience";
 import { NextResponse } from "next/server";
 import { ObjectId } from "mongodb";
@@ -27,7 +28,7 @@ export async function GET(req: Request) {
   const myId = String(me._id);
   const rx = new RegExp(escapeRegex(q), "i");
   const cats = categoriesFor(q, CATS); // "cricket" also finds plans filed under box-cricket
-  const city = me.city ? { city: me.city } : {};
+  const city = { city: { $in: await reachOf(d, me) } };
 
   const blocked = new Set((me.blockedIds ?? []).map(String));
   const [acts, groups, users] = await Promise.all([

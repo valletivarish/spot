@@ -14,7 +14,7 @@ import { Oops, useOops } from "../../plans/oops";
 import { RetryCard } from "@/components/RetryCard";
 
 type P = {
-  id: string; self: boolean; name: string; photo: string; place: string; bio: string; age: number | null; private: boolean; work: string[]; interests: string[];
+  id: string; self: boolean; name: string; photo: string; place: string; bio: string; age: number | null; private: boolean; work: string[]; interests: string[]; films: string[]; sharedFilms: string[];
   posts: { id: string; text: string; image: string | null; audience: string | null }[]; locked: boolean;
   counts: { friends: number; followers: number; following: number }; mutual: number; friend: FriendStatus; follow: FollowStatus; followsYou: boolean;
 };
@@ -125,6 +125,20 @@ export default function PersonPage({ params }: { params: Promise<{ id: string }>
               <div className="mt-2 flex flex-wrap gap-2">{l.map((x) => <span key={x} className="rounded-full bg-surface-2 px-3 py-1.5 text-[13.5px] font-medium text-ink">{x}</span>)}</div>
             </div>
           ))}
+        </section>
+      )}
+
+      {p.films.length > 0 && (
+        <section className="mt-3 rounded-[28px] border border-line bg-surface p-5">
+          <h2 className="text-[13px] font-semibold text-ink-soft">Would watch again</h2>
+          <ul className="mt-1.5 divide-y divide-line">
+            {p.films.map((f) => (
+              <li key={f} className="flex items-center justify-between gap-3 py-2.5">
+                <span className="min-w-0 break-words font-display text-[18px] font-semibold leading-snug text-ink">{f}</span>
+                {p.sharedFilms.includes(f) && <span className="shrink-0 rounded-full bg-mint-soft px-2.5 py-1 text-[12px] font-semibold text-mint-deep">You too</span>}
+              </li>
+            ))}
+          </ul>
         </section>
       )}
 

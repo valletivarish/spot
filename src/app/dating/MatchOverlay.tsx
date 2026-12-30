@@ -2,7 +2,9 @@
 
 import { motion, useReducedMotion } from "framer-motion";
 import { Heart } from "lucide-react";
+import { EveningTicket } from "@/components/Evening";
 import { useDialog } from "@/components/useDialog";
+import type { Evening } from "@/lib/evenings";
 
 // Hearts drifting up behind the match screen: fixed values so every play looks the same.
 const MATCH_HEARTS = [
@@ -15,10 +17,10 @@ const MATCH_HEARTS = [
   { x: 93, s: 1.0, d: 5.5, t: 3.0, sway: 10 },
 ];
 
-export type MatchInfo = { id: string; name: string; photo: string; idea?: string; ideaBecause?: string | null };
+export type MatchInfo = { id: string; name: string; photo: string; evening?: Evening; /** you both said yes to this same one */ both?: boolean };
 
 /** "It's a match": the two photos swing in together. Used by the deck and by liking back in Matches. */
-export function MatchOverlay({ match, myPhoto, onClose, onChat, dismissLabel = "Keep swiping" }: { match: MatchInfo; myPhoto: string; onClose: () => void; onChat: () => void; dismissLabel?: string }) {
+export function MatchOverlay({ match, myPhoto, onClose, onChat, dismissLabel = "Later" }: { match: MatchInfo; myPhoto: string; onClose: () => void; onChat: (plan?: boolean) => void; dismissLabel?: string }) {
   const reduce = useReducedMotion();
   const box = useDialog(onClose);
 
@@ -115,21 +117,26 @@ export function MatchOverlay({ match, myPhoto, onClose, onChat, dismissLabel = "
         >
           <p className="text-[13px] font-semibold text-rose">It&apos;s a match</p>
           <h2 className="mt-2 font-display text-4xl font-light italic leading-tight text-ink">You and {match.name.split(" ")[0]}</h2>
-          {match.idea && (
-            // a first date idea takes the "so... what now?" out of the first message
-            <div className="mt-5 w-full rounded-3xl bg-rose-soft px-4 py-3 text-left">
-              <p className="text-[12px] font-semibold text-rose">An easy first date{match.ideaBecause ? ` · you both like ${match.ideaBecause.toLowerCase()}` : ""}</p>
-              <p className="mt-0.5 text-[15px] font-semibold leading-snug text-ink">{match.idea}</p>
-              <p className="mt-0.5 text-[12px] text-ink-soft">Somewhere public, in daylight. You can send a date invite from the chat.</p>
-            </div>
+          {match.evening && (
+            <>
+              <p className="mt-2 text-[15px] text-ink-soft">{match.both ? "You both said yes to this" : "An evening to start with"}</p>
+              <div className="mt-4 w-full overflow-hidden rounded-[24px] text-left">
+                <EveningTicket evening={match.evening} tight className="px-5 pb-5 pt-2" />
+              </div>
+            </>
           )}
           <button
-            onClick={onChat}
-            className={`press w-full rounded-full bg-rose py-3.5 text-center font-semibold text-white ${match.idea ? "mt-5" : "mt-8"}`}
+            onClick={() => onChat(!!match.evening?.at)}
+            className="press mt-6 w-full rounded-full bg-rose py-3.5 text-center font-semibold text-white"
             style={{ boxShadow: "var(--shadow-rose)" }}
           >
-            Send a message
+            {match.evening?.at ? `Ask ${match.name.split(" ")[0]} for this evening` : "Send a message"}
           </button>
+          {match.evening?.at && (
+            <button onClick={() => onChat()} className="press mt-2 w-full rounded-full border border-line-strong py-3 text-[15px] font-semibold text-ink">
+              Say hello first
+            </button>
+          )}
           <button onClick={onClose} className="press mt-2 px-4 py-2 text-sm font-medium text-ink-soft">
             {dismissLabel}
           </button>

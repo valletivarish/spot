@@ -1,5 +1,6 @@
 "use client";
 
+import { filmOpener, filmyLines } from "@/lib/adda";
 import { useEffect, useRef, useState, useCallback, useSyncExternalStore } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
@@ -8,6 +9,10 @@ import Link from "next/link";
 import { REQUEST_MAX, type Gate } from "@/lib/gate";
 import { callHint, type CallState } from "@/lib/calls";
 import { ArrowLeft, ArrowUp, Phone, Video, MoreVertical, Ban, Flag, Check, MessageCircleOff, HandHeart, Quote, CalendarHeart, RotateCw } from "lucide-react";
+import { EveningTicket } from "@/components/Evening";
+import { FirstThree } from "@/components/FirstThree";
+import type { Evening } from "@/lib/evenings";
+import type { Three } from "@/lib/firstThree";
 import { DateCard, DatePlanner, type DateInfo, type DatePlace } from "@/components/DateInvite";
 import { Skeleton } from "@/components/Skeleton";
 import { useDialog } from "@/components/useDialog";
@@ -21,6 +26,9 @@ type Data = {
   closed?: boolean;
   gate?: Gate;
   opener?: string;
+  film?: string | null;
+  evening?: (Evening & { both: boolean }) | null;
+  three?: Three | null;
   call?: CallState;
   // deleted: their account is gone (the thread stays readable, nothing new can be sent)
   other: { id: string; name: string; neighborhood: string; photo: string; deleted?: boolean };
@@ -42,7 +50,7 @@ export default function ChatThread() {
   const [confirm, setConfirm] = useState<"block" | "close" | null>(null);
   const [toast, setToast] = useState("");
   // the date planner: closed, or open (optionally starting from a place)
-  const [planner, setPlanner] = useState<{ place?: DatePlace } | null>(null);
+  const [planner, setPlanner] = useState<{ place?: DatePlace; at?: string } | null>(null);
   const menuBox = useDialog(() => setMenu(false), menu);
   const confirmBox = useDialog(() => setConfirm(null), !!confirm);
   const endRef = useRef<HTMLDivElement>(null);
@@ -126,6 +134,11 @@ export default function ChatThread() {
         if (!d.error) {
           setLoadedCount(d.messages.length);
           rememberWorld(d.kind);
+          // came from "ask them for this evening": open the planner on it, once
+          if (d.evening && new URLSearchParams(location.search).has("plan")) {
+            setPlanner(fromEvening(d.evening));
+            history.replaceState(null, "", location.pathname);
+          }
         }
         setData(d.error ? null : d);
       })
@@ -157,8 +170,9 @@ export default function ChatThread() {
           });
           // the call lock can change from my own message too (the one that unlocks calls)
           const sameCall = JSON.stringify(d.call) === JSON.stringify(cur.call);
-          if (!fresh.length && !moved && sameCall && Boolean(d.closed) === Boolean(cur.closed) && d.gate === cur.gate) return cur;
-          return { ...cur, closed: d.closed, gate: d.gate, call: d.call, messages: [...kept, ...fresh] };
+          const sameThree = JSON.stringify(d.three) === JSON.stringify(cur.three);
+          if (!fresh.length && !moved && sameCall && sameThree && Boolean(d.closed) === Boolean(cur.closed) && d.gate === cur.gate) return cur;
+          return { ...cur, closed: d.closed, gate: d.gate, call: d.call, three: d.three, messages: [...kept, ...fresh] };
         });
       } catch {}
     };
@@ -311,7 +325,27 @@ export default function ChatThread() {
   const last = data.messages[count - 1];
   // saying yes to a date is a reply too
   const theirTurn = !friends && !closed && count > 0 && last.fromId !== data.meId && last.date?.status !== "accepted";
+  // something to say first: a film you share, then (in Dating) a filmy line or two
+  const lines = closed || count > 0 ? [] : [...(data.film ? [filmOpener(data.film)] : []), ...(friends ? [] : filmyLines(id))].slice(0, 3);
   const opener = !friends && !closed && count === 0 ? data.opener : "";
+
+  const hasDate = data.messages.some((m) => m.date);
+  // what a new match starts from: the evening, then three questions. They stay above the messages until they've done their job
+  const startWith = !friends && !closed && (data.three || data.evening) && (
+    <div className="mx-auto mt-5 grid w-full max-w-[340px] gap-3 text-left">
+      {data.evening && !hasDate && (
+        <div className="overflow-hidden rounded-[24px]">
+          <EveningTicket evening={data.evening} label={data.evening.both ? "You both said yes to this" : undefined} className="px-5 pb-4 pt-2" />
+          {data.evening.at && (
+            <div className="bg-[#fdeee2] px-5 pb-5">
+              <button onClick={() => { haptic("tap", "open"); setPlanner(fromEvening(data.evening!)); }} className="press h-11 w-full rounded-full bg-rose text-[14.5px] font-semibold text-white">Ask {shownName}</button>
+            </div>
+          )}
+        </div>
+      )}
+      {data.three && <FirstThree convoId={id} name={shownName} three={data.three} onChange={(three) => setData((cur) => (cur ? { ...cur, three } : cur))} />}
+    </div>
+  );
 
   return (
     <div className={`${friends ? "theme-day " : ""}flex h-dvh flex-col bg-bg text-ink`}>
@@ -377,6 +411,7 @@ export default function ChatThread() {
               <img src={data.other.photo} alt="" className="mx-auto size-20 rounded-full border-2 border-surface object-cover" style={{ boxShadow: "var(--shadow-card)" }} />
               <p className="mt-3 font-display text-lg font-semibold text-ink">Say hello to {shownName}</p>
               <p className="mt-1 text-sm text-ink-soft">{friends ? (gate === "new" ? "Say what made you want to write. It helps." : "You share interests nearby.") : "You liked each other."}</p>
+              {startWith}
               {opener && (
                 <button
                   onClick={() => {
@@ -393,10 +428,29 @@ export default function ChatThread() {
                   <span className="mt-2 block text-[12px] text-ink-soft">Tap to answer it as your first message</span>
                 </button>
               )}
+              {lines.length > 0 && (
+                <div className="mx-auto mt-5 grid max-w-[320px] gap-2" role="group" aria-label="Something to say first">
+                  {lines.map((l) => (
+                    <button
+                      key={l}
+                      onClick={() => {
+                        haptic("tap");
+                        setText(l);
+                        inputRef.current?.focus();
+                      }}
+                      className="press rounded-2xl border border-line-strong bg-surface px-4 py-2.5 text-left text-[14px] leading-snug text-ink"
+                    >
+                      {l}
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
           </div>
         ) : (
-          data.messages.map((m, i) => {
+          <>
+          {count < 12 && startWith && <div className="mb-5 -mt-3">{startWith}</div>}
+          {data.messages.map((m, i) => {
             const isMine = m.fromId === data.meId;
             const prev = data.messages[i - 1];
             const next = data.messages[i + 1];
@@ -453,7 +507,8 @@ export default function ChatThread() {
                 )}
               </motion.div>
             );
-          })
+          })}
+          </>
         )}
         <div ref={endRef} />
       </main>
@@ -552,6 +607,7 @@ export default function ChatThread() {
             convoId={id}
             name={data.other.name.split(" ")[0]}
             initial={planner.place}
+            initialAt={planner.at}
             onClose={() => setPlanner(null)}
             onSent={(msg) => {
               savedIds.current.add(msg.id);
@@ -671,6 +727,9 @@ export default function ChatThread() {
 
 // Which world the last chat (or Dating tab) was in, so the loading state matches the thread it turns into.
 const WORLD_KEY = "spot:chat-world";
+/** The date planner, filled in from an evening. Without a place on Spot, only the time is set and you choose where. */
+const fromEvening = (e: Evening) => ({ at: e.at ?? undefined, ...(e.venue ? { place: { name: e.venue.name, area: e.area, businessId: e.venue.businessId } } : {}) });
+
 function rememberWorld(kind: string) {
   try {
     sessionStorage.setItem(WORLD_KEY, kind === "friends" ? "friends" : "dating");

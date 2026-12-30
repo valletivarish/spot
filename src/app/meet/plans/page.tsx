@@ -20,6 +20,7 @@ import { Avatars, Tick, WhenChip } from "@/components/ui";
 import { dayBucket, groupByDay } from "@/lib/when";
 import { WeekDots, nextFromRhythm } from "../groups/rhythm";
 import { haptic } from "@/lib/haptics";
+import { RADII, type Radius } from "@/lib/geo";
 import { locateMe } from "@/lib/locate";
 import { plansCache, type Group, type Plan, type You } from "./cache";
 import { Oops, errorOf, useOops } from "./oops";
@@ -73,15 +74,15 @@ function Plans() {
   const openPerk = useCallback((id: string) => router.push(`/meet/perks/${id}`), [router]);
   // How far Explore looks around you: 5 or 10 km, remembered on this device.
   // (only read once plans have loaded, so the server render never depends on it)
-  const [radius, setRadiusState] = useState<5 | 10>(() =>
-    typeof window !== "undefined" && localStorage.getItem("spot_radius") === "5" ? 5 : (plansCache.you?.radius ?? 10),
+  const [radius, setRadiusState] = useState<Radius>(() =>
+    typeof window !== "undefined" ? RADII.find((r) => String(r) === localStorage.getItem("spot_radius")) ?? plansCache.you?.radius ?? 10 : 10,
   );
   const [locating, setLocating] = useState(false);
   const [locErr, setLocErr] = useState("");
   const [plansFailed, setPlansFailed] = useState(false);
   const [groupsFailed, setGroupsFailed] = useState(false);
 
-  const load = useCallback((r: 5 | 10) => {
+  const load = useCallback((r: Radius) => {
     return fetch(`/api/meet/plans?radius=${r}`)
       .then((res) => (res.ok ? res.json() : Promise.reject(res.status)))
       .then((d) => {
@@ -105,7 +106,7 @@ function Plans() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [load]);
 
-  const setRadius = (r: 5 | 10) => {
+  const setRadius = (r: Radius) => {
     if (r === radius) return;
     haptic("tick");
     localStorage.setItem("spot_radius", String(r));
@@ -228,7 +229,7 @@ function Plans() {
               {!map && <QuickMeetup />}
               <NearBar you={you} radius={radius} setRadius={setRadius} locating={locating} locErr={locErr} onLocate={relocate} />
               {nearPlans.length === 0 ? (
-                <EmptyPlans radius={you?.located ? radius : null} onWiden={radius === 5 ? () => setRadius(10) : undefined} />
+                <EmptyPlans radius={you?.located ? radius : null} widen={RADII.find((r) => r > radius)} onWiden={setRadius} />
               ) : (
                 <Explore plans={nearPlans} map={map} mapPlans={mapPlans} onPick={openPlan} onPerk={openPerk} setMap={(m) => go("explore", m)} />
               )}
@@ -412,8 +413,8 @@ function NearBar({
   onLocate,
 }: {
   you: You | null;
-  radius: 5 | 10;
-  setRadius: (r: 5 | 10) => void;
+  radius: Radius;
+  setRadius: (r: Radius) => void;
   locating: boolean;
   locErr: string;
   onLocate: () => void;
@@ -452,7 +453,7 @@ function NearBar({
           <LocateFixed size={12} className="shrink-0 text-ink-faint" />
         </button>
         <div role="radiogroup" aria-label="How far" className="flex shrink-0 rounded-full border border-line bg-surface p-0.5">
-          {([5, 10] as const).map((r) => {
+          {RADII.map((r) => {
             const on = radius === r;
             return (
               <button
@@ -460,7 +461,7 @@ function NearBar({
                 role="radio"
                 aria-checked={on}
                 onClick={() => setRadius(r)}
-                className={`press relative h-8 rounded-full px-3 text-[12.5px] font-semibold transition-colors ${on ? "text-white" : "text-ink-soft"}`}
+                className={`press relative h-8 rounded-full px-2.5 text-[12.5px] font-semibold transition-colors ${on ? "text-white" : "text-ink-soft"}`}
               >
                 {on && (
                   <motion.span
@@ -520,7 +521,7 @@ function Explore({
                   if (!on) haptic("tick");
                   setMap(m);
                 }}
-                className={`press relative flex h-8 items-center gap-1 rounded-full px-3 text-[12.5px] font-semibold transition-colors ${on ? "text-white" : "text-ink-soft"}`}
+                className={`press relative flex h-8 items-center gap-1 rounded-full px-2.5 text-[12.5px] font-semibold transition-colors ${on ? "text-white" : "text-ink-soft"}`}
               >
                 {on && (
                   <motion.span
@@ -973,16 +974,16 @@ function Empty({ Icon, text, action }: { Icon: typeof CalendarDays; text: string
   );
 }
 
-function EmptyPlans({ radius, onWiden }: { radius: number | null; onWiden?: () => void }) {
+function EmptyPlans({ radius, widen, onWiden }: { radius: number | null; widen?: Radius; onWiden: (r: Radius) => void }) {
   const text = radius
     ? `Nothing within ${radius} km this week. Post a plan and people nearby can jump in.`
     : "Nothing on the calendar this week. Post a plan and people nearby can jump in.";
   return (
     <>
       <Empty Icon={CalendarDays} text={text} action={{ href: "/meet/create", label: "Start a plan" }} />
-      {onWiden && (
-        <button onClick={onWiden} className="press mx-auto -mt-4 block text-[13.5px] font-semibold text-mint-deep">
-          Look within 10 km instead
+      {widen && (
+        <button onClick={() => onWiden(widen)} className="press mx-auto -mt-4 block py-2 text-[13.5px] font-semibold text-mint-deep">
+          Look within {widen} km instead
         </button>
       )}
     </>

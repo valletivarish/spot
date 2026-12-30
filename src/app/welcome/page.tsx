@@ -6,7 +6,7 @@ import { takeNext } from "@/lib/nextPath";
 import { motion, AnimatePresence, useAnimationControls, useReducedMotion } from "framer-motion";
 import { ArrowRight, Loader2 } from "lucide-react";
 import { haptic } from "@/lib/haptics";
-import { CITIES } from "@/lib/cities";
+import { LogoMark, LogoPulse } from "@/components/Logo";
 
 const EASE = [0.16, 1, 0.3, 1] as const;
 
@@ -53,35 +53,35 @@ export default function Welcome() {
         return;
       }
       haptic("success");
-      router.push(d.complete ? takeNext("/") : "/onboarding");
+      router.push(d.complete ? takeNext("/meet") : "/onboarding");
     } catch {
       setError("No connection. Check your internet and try again");
     } finally { setBusy(false); }
   }
 
   return (
-    <main className="relative z-10 flex min-h-dvh flex-col justify-between px-6 pb-10 pt-[max(3rem,env(safe-area-inset-top))]">
+    <main className="theme-day relative z-10 flex min-h-dvh flex-col justify-between overflow-hidden bg-bg px-6 pb-8 pt-[max(1.5rem,env(safe-area-inset-top))] text-ink">
       <div>
-        <motion.div initial={{ opacity: 0, y: reduce ? 0 : -8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5, ease: EASE }} className="flex items-center gap-2">
-          <span className="grid size-8 place-items-center rounded-full bg-rose text-white">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden><path d="M12 2C8 2 5 5 5 9c0 5.2 7 11 7 11s7-5.8 7-11c0-4-3-7-7-7Zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5Z" /></svg>
-          </span>
-          <span className="font-display text-2xl font-semibold tracking-tight text-ink">Spot</span>
-        </motion.div>
-
-        <motion.h1 initial={{ opacity: 0, y: reduce ? 0 : 14 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, delay: 0.08, ease: EASE }} className="mt-14 max-w-[14ch] font-display text-[3rem] font-light leading-[1.02] tracking-tight text-ink text-balance">
-          Meet <CityWord />.
+        <div className="flex items-center gap-2">
+          <LogoMark />
+          <span className="font-display text-2xl font-semibold tracking-tight">Spot</span>
+        </div>
+        <Around />
+        <motion.h1 initial={{ opacity: 0, y: reduce ? 0 : 14 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, delay: 0.08, ease: EASE }} className="font-display text-[clamp(2.2rem,10vw,2.7rem)] font-semibold leading-[1.04] tracking-tight text-balance">
+          Your people are closer than you think
         </motion.h1>
-        <motion.p initial={{ opacity: 0, y: reduce ? 0 : 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.55, delay: 0.18, ease: EASE }} className="mt-3 max-w-[28ch] text-[15px] leading-relaxed text-ink-soft">New city or old, find your people. Plans, groups and new friends in every corner of India.</motion.p>
+        <motion.p initial={{ opacity: 0, y: reduce ? 0 : 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.55, delay: 0.18, ease: EASE }} className="mt-3 max-w-[34ch] text-[15px] leading-relaxed text-ink-soft">
+          Plans, groups and new friends around you, in any city or town in India.
+        </motion.p>
       </div>
 
-      <motion.div initial={{ opacity: 0, y: reduce ? 0 : 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.55, delay: 0.28, ease: EASE }}>
+      <motion.div className="mt-7" initial={{ opacity: 0, y: reduce ? 0 : 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.55, delay: 0.28, ease: EASE }}>
         {/* two-step progress: the second bar fills when the code is sent */}
         <div className="mb-5 flex items-center gap-1.5" aria-label={`Step ${step === "phone" ? 1 : 2} of 2`}>
           {[0, 1].map((i) => (
             <span key={i} className="h-1 flex-1 overflow-hidden rounded-full bg-line-strong">
               <motion.span
-                className="block h-full origin-left rounded-full bg-rose"
+                className="block h-full origin-left rounded-full bg-mint"
                 initial={false}
                 animate={{ scaleX: i === 0 || step === "otp" ? 1 : 0 }}
                 transition={{ duration: 0.45, ease: EASE }}
@@ -116,10 +116,10 @@ export default function Welcome() {
                   onChange={(e) => setPhone(e.target.value)}
                   onKeyDown={(e) => e.key === "Enter" && sendCode()}
                   placeholder="+91 90000 00000"
-                  className="h-14 w-full rounded-2xl border border-line-strong bg-surface px-4 text-lg text-ink outline-none transition-colors placeholder:text-ink-faint focus:border-rose"
+                  className="h-14 w-full rounded-2xl border border-line-strong bg-surface px-4 text-lg text-ink outline-none transition-colors placeholder:text-ink-faint focus:border-mint"
                 />
                 <ErrorLine error={error} />
-                <button onClick={sendCode} disabled={busy} className="press flex h-[52px] w-full items-center justify-center gap-2 rounded-2xl bg-rose text-lg font-semibold text-white disabled:opacity-50" style={{ boxShadow: "var(--shadow-rose)" }}>
+                <button onClick={sendCode} disabled={busy} className="press flex h-[52px] w-full items-center justify-center gap-2 rounded-2xl bg-mint text-lg font-semibold text-white disabled:opacity-50" style={{ boxShadow: "var(--shadow-mint)" }}>
                   {busy ? <Loader2 className="animate-spin" size={20} /> : <>Continue <ArrowRight size={20} /></>}
                 </button>
               </>
@@ -149,13 +149,13 @@ export default function Welcome() {
                         <div
                           key={i}
                           className={`tnum grid h-14 place-items-center rounded-2xl border bg-surface font-display text-2xl text-ink transition-colors duration-200 ${
-                            error ? "border-rose" : active ? "border-rose" : d ? "border-ink-faint" : "border-line-strong"
+                            error ? "border-rose" : active ? "border-mint" : d ? "border-ink-faint" : "border-line-strong"
                           }`}
                         >
                           {d ? (
                             <span key={d + i} className="pop-in">{d}</span>
                           ) : active ? (
-                            <span className="h-6 w-px animate-pulse bg-rose" />
+                            <span className="h-6 w-px animate-pulse bg-mint" />
                           ) : null}
                         </div>
                       );
@@ -164,7 +164,7 @@ export default function Welcome() {
                 </motion.div>
                 {demoCode && <p id="otp-hint" className="text-[12px] text-ink-faint">Demo code is <span className="tnum font-semibold text-ink-soft">{demoCode}</span></p>}
                 <ErrorLine error={error} />
-                <button onClick={verify} disabled={busy || otp.length < 6} className="press flex h-[52px] w-full items-center justify-center gap-2 rounded-2xl bg-rose text-lg font-semibold text-white disabled:opacity-50" style={{ boxShadow: "var(--shadow-rose)" }}>
+                <button onClick={verify} disabled={busy || otp.length < 6} className="press flex h-[52px] w-full items-center justify-center gap-2 rounded-2xl bg-mint text-lg font-semibold text-white disabled:opacity-50" style={{ boxShadow: "var(--shadow-mint)" }}>
                   {busy ? <Loader2 className="animate-spin" size={20} /> : "Verify"}
                 </button>
                 <button onClick={() => { setDir(-1); setStep("phone"); setOtp(""); setError(""); }} className="press w-full py-1 text-center text-[13px] font-medium text-ink-soft">Change number</button>
@@ -196,31 +196,22 @@ function ErrorLine({ error }: { error: string }) {
   );
 }
 
-/** "Meet Hyderabad." "Meet Bengaluru." ... one launch city after another; still for reduced motion. */
-function CityWord() {
-  const reduce = useReducedMotion();
-  const [i, setI] = useState(0);
-  useEffect(() => {
-    if (reduce) return;
-    const t = setInterval(() => setI((n) => (n + 1) % CITIES.length), 2200);
-    return () => clearInterval(t);
-  }, [reduce]);
-  const name = reduce ? "your city" : CITIES[i].name;
+const NEARBY = [
+  { src: "cafe-1", at: "left-[4%] top-[16%] size-[68px]" },
+  { src: "box-cricket", at: "right-[5%] top-[4%] size-[76px]" },
+  { src: "hiking", at: "left-[13%] bottom-[2%] size-[60px]" },
+  { src: "music-jam", at: "right-[11%] bottom-[6%] size-[64px]" },
+];
+
+/** What Spot does, in one picture: you in the middle, things to join around you. */
+function Around() {
   return (
-    <span className="relative inline-block whitespace-nowrap align-bottom" aria-label="your city">
-      <AnimatePresence mode="wait" initial={false}>
-        <motion.span
-          key={name}
-          aria-hidden
-          initial={{ opacity: 0, y: 14 }}
-          animate={{ opacity: 1, y: 0 }}
-          exit={{ opacity: 0, y: -14 }}
-          transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
-          className="inline-block italic text-rose"
-        >
-          {name}
-        </motion.span>
-      </AnimatePresence>
-    </span>
+    <div aria-hidden className="relative mx-auto my-6 h-[clamp(150px,27dvh,232px)] w-full max-w-[340px]">
+      <LogoPulse className="absolute! inset-0 m-auto size-16" />
+      {NEARBY.map((n, i) => (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img key={n.src} src={`/img/covers/${n.src}-s.webp`} alt="" className={`pop-in absolute rounded-full object-cover ring-4 ring-surface ${n.at}`} style={{ animationDelay: `${0.45 + i * 0.12}s`, animationFillMode: "backwards", boxShadow: "var(--shadow-card)" }} />
+      ))}
+    </div>
   );
 }

@@ -5,6 +5,8 @@ import { getDb } from "@/lib/db";
 import { getCurrentUser } from "@/lib/session";
 import { datingPhotoOf } from "@/lib/photos";
 import { canAnswer } from "@/lib/datingEligible";
+import { eveningVenues, sideOf } from "@/lib/dateVenues";
+import { eveningById, eveningsFor, isEvening } from "@/lib/evenings";
 import { yourTurnFor, hiddenFor, datingAgeOf } from "@/lib/dating";
 
 type U = { _id: ObjectId; name?: string; age?: number; dob?: string; phone?: string; avatarSeed?: string; gender?: string; neighborhood?: string };
@@ -32,7 +34,7 @@ export async function GET() {
     ...(me.passedIds ?? []).map(String),
     ...hidden,
   ]);
-  const superFrom = new Set(incoming.filter((l) => l.super).map((l) => String(l.fromId)));
+  const asked = new Map(incoming.map((l) => [String(l.fromId), l.evening as unknown]));
   const likerIds = incoming.map((l) => String(l.fromId)).filter((id) => !acted.has(id) && ObjectId.isValid(id));
 
   const users = (await d
@@ -42,13 +44,16 @@ export async function GET() {
     .toArray()) as U[];
   const byId = new Map(users.map((u) => [String(u._id), u]));
 
+  const venues = likerIds.length ? await eveningVenues(d, me.city) : [];
   const likedMe = likerIds
     .map((id) => byId.get(id))
     // only people you can still answer: not paused, and no match you two already ended
     .filter((u): u is U => !!u && canAnswer(me, u, hidden))
-    .map((u) => ({ id: String(u._id), name: u.name ?? "Someone", age: datingAgeOf(u), photo: datingPhotoOf(u), super: superFrom.has(String(u._id)) }))
-    // super likes first; otherwise newest first, as fetched
-    .sort((a, b) => Number(b.super) - Number(a.super));
+    .map((u) => ({ id: String(u._id), name: u.name ?? "Someone", age: datingAgeOf(u), photo: datingPhotoOf(u),
+      // what they said yes to; an older like has none, so it gets the first that suits you both
+      asked: isEvening(asked.get(String(u._id))),
+      evening: eveningById(asked.get(String(u._id)), sideOf(me), sideOf(u), venues) ?? eveningsFor(sideOf(me), sideOf(u), venues)[0],
+    }));
   const yourTurn = await yourTurnFor(d, myId, hidden);
 
   // open dating threads, so each match knows whether you have talked and whose turn it is

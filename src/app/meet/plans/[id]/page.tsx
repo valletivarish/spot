@@ -8,6 +8,7 @@ import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { ArrowLeft, MapPin, CalendarDays, Check, CalendarX, Link2, Send, Share2, Users, Gauge, UsersRound, ArrowUpRight, CalendarClock, Loader2, ChevronRight, Lock, MapPinCheck, Megaphone, MessagesSquare, ShieldCheck } from "lucide-react";
 import { Skeleton } from "@/components/Skeleton";
 import { Tick, WhenChip } from "@/components/ui";
+import { readPosition } from "@/lib/locate";
 import { haptic } from "@/lib/haptics";
 import { planLink, shareText, whatsappHref } from "@/lib/share";
 import { plansCache } from "../cache";
@@ -705,14 +706,7 @@ function CheckinCard({ p, onDone }: { p: Detail; onDone: (mine: { at: string; co
     setBusy(true);
     setErr("");
     // your position is only compared with the venue, never saved
-    const at = await new Promise<{ lat: number; lng: number } | null>((res) => {
-      if (!("geolocation" in navigator)) return res(null);
-      navigator.geolocation.getCurrentPosition(
-        (g) => res({ lat: g.coords.latitude, lng: g.coords.longitude }),
-        () => res(null),
-        { enableHighAccuracy: true, timeout: 8000, maximumAge: 30000 },
-      );
-    });
+    const at = await readPosition().catch(() => null);
     try {
       const r = await fetch(`/api/meet/plans/${p.id}`, {
         method: "POST",

@@ -7,7 +7,6 @@ import { getDb } from "@/lib/db";
 import { getCurrentUser } from "@/lib/session";
 import { GENDERS, genderChange } from "@/lib/datingAccess";
 import { isTenure } from "@/lib/newcomer";
-import { canonicalCity } from "@/lib/cities";
 import { cityRank } from "@/lib/cityRank";
 
 export async function POST(req: Request) {
@@ -38,14 +37,11 @@ export async function POST(req: Request) {
   if (isWorkKind(b.workKind)) set.workKind = b.workKind;
   if (Array.isArray(b.fields)) set.fields = cleanFields(b.fields, MAX_FIELDS);
   if (isTenure(b.cityTenure)) set.cityTenure = b.cityTenure;
-  // a city we don't list yet, typed in (launch cities are saved with your location instead)
-  const city = canonicalCity((typeof b.city === "string" ? b.city : "").replace(/[^\p{L} .'-]/gu, ""));
-  const moved = city.length >= 2 && city !== me.city;
-  if (city.length >= 2) set.city = city;
-  if (moved) set.neighborhood = ""; // the area and point saved before belong to another city
+  // the city comes from their location, checked in /api/me/location; there is no other way to set it
+  if (!me.city || !me.locatedAt) return NextResponse.json({ error: "Turn on your location first" }, { status: 400 });
 
   const d = await getDb();
-  await d.collection("users").updateOne({ _id: new ObjectId(String(me._id)) }, { $set: set, ...(moved ? { $unset: { location: "" } } : {}) });
+  await d.collection("users").updateOne({ _id: new ObjectId(String(me._id)) }, { $set: set });
   // the founding place is saved now, at the end of sign-up, and never changes
   const saved = await d.collection("users").findOne({ _id: new ObjectId(String(me._id)) }, { projection: { city: 1, createdAt: 1, cityRank: 1 } });
   const rank = saved ? await cityRank(d, saved) : 0;

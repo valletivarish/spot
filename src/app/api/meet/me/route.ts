@@ -90,10 +90,6 @@ export async function PATCH(req: Request) {
     set.name = name;
   }
   if (typeof b.bio === "string") set.bio = b.bio.trim().slice(0, 160);
-  if (typeof b.neighborhood === "string") {
-    if (!(await areasIn(me.city)).includes(b.neighborhood)) return NextResponse.json({ error: "Pick an area from the list" }, { status: 400 });
-    set.neighborhood = b.neighborhood;
-  }
   if (b.workKind === "" || isWorkKind(b.workKind)) set.workKind = b.workKind;
   if (Array.isArray(b.fields)) set.fields = cleanFields(b.fields, MAX_FIELDS);
   if (Array.isArray(b.interests)) {

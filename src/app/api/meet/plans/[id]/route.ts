@@ -1,3 +1,4 @@
+import { fixProblem, readFix } from "@/lib/fix";
 import { asIds } from "@/lib/follows";
 import { plansFor, viewerOf } from "@/lib/audience";
 import { audienceLabel } from "@/lib/audienceText";
@@ -148,9 +149,10 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     const win = checkinWindow(new Date(plan.startAt as string | Date), Number(plan.durationMins) || 90);
     if (win !== "open") return NextResponse.json({ error: win === "early" ? "Check-in opens 30 minutes before the start" : "This plan has ended" }, { status: 409 });
     const venue = venueSpot(plan);
-    const lat = Number(body.lat);
-    const lng = Number(body.lng);
-    const you = Number.isFinite(lat) && Number.isFinite(lng) && body.lat != null ? { lat, lng } : null;
+    const fix = readFix(body);
+    const bad = fix && fixProblem(fix);
+    if (bad === "fake") return NextResponse.json({ error: "That doesn't look like your real location. Turn off any fake location app and try again.", code: "fake" }, { status: 403 });
+    const you = bad ? null : fix; // only a rough idea of where you are: checked in, but not confirmed
     const v = checkinVerdict(venue, you);
     if (!v.ok) return NextResponse.json({ error: `You look about ${v.km} km from the venue. Check in when you get there.`, code: "far", km: v.km }, { status: 409 });
     const at = new Date();

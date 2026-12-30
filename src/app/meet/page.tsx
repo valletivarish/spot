@@ -11,12 +11,13 @@ import { Composer } from "@/components/feed/Composer";
 import type { Post, Story } from "@/components/feed/types";
 import { CardSkeleton } from "@/components/Skeleton";
 import { useProfile } from "./profile";
-import { LocationPill } from "@/components/LocationPill";
+import { CityWindows } from "@/components/CityWindows";
 import type { FeedAd } from "@/components/SponsoredCard";
 import { AdCarousel } from "@/components/AdCarousel";
 import { PlanPerk } from "@/components/PlanPerk";
 import { FeedChoice, type FeedPref } from "@/components/feed/FeedChoice";
 import { TableCard } from "@/components/TableCard";
+import { AddaCard } from "@/components/Adda";
 import { Skeleton } from "@/components/Skeleton";
 import { Tick, Avatars, WhenChip, SectionHeader } from "@/components/ui";
 import { whenLabel } from "@/lib/when";
@@ -40,6 +41,7 @@ type Plan = {
   capacity: number;
   spotsLeft: number;
   imIn: boolean;
+  near: boolean; // inside your radius; plans you joined further away come back too
   categoryId: string;
 };
 
@@ -81,7 +83,7 @@ export default function Home() {
 
   const { profile } = useProfile();
   const me = useMemo(
-    () => (profile?.photo ? { photo: profile.photo, name: profile.name ?? "", city: profile.city ?? "", isPrivate: profile.privacy === "private" } : null),
+    () => (profile?.photo ? { photo: profile.photo, name: profile.name ?? "", city: profile.city ?? "", state: profile.state ?? "", isPrivate: profile.privacy === "private" } : null),
     [profile],
   );
 
@@ -220,11 +222,8 @@ export default function Home() {
     <div className="pt-2">
       <h1 className="sr-only">Home</h1>
       <Oops msg={msg} />
-      {/* A hello in your city's own words */}
-      <div className="flex min-h-11 items-center justify-between gap-3 px-4">
-        {me ? <p className="rise min-w-0 font-display text-[24px] font-semibold leading-tight text-ink">{greeting(me.city, me.name)}</p> : <Skeleton className="h-6 w-40" />}
-        <LocationPill />
-      </div>
+      {/* A hello in your city's own words, over its rooftops. A lit window is a plan near you */}
+      {me ? <CityWindows hello={greeting(me.city, me.name, me.state)} plans={plans === null || plansFailed ? null : open.filter((p) => p.near).length} failed={plansFailed} /> : <Skeleton className="mx-4 h-[216px] w-auto! rounded-[28px]!" />}
 
       {/* What Spot is for, first: meet people this week. The Table, what you've said yes to, then plans to join. */}
       <TableCard />
@@ -243,6 +242,8 @@ export default function Home() {
           <Link href="/meet/create" className="press mt-4 inline-flex h-11 items-center rounded-full bg-mint px-5 text-[14px] font-semibold text-white">Start a plan</Link>
         </div>
       )}
+
+      <AddaCard />
 
       {/* Then the people around you: friends' stories and the feed */}
       <h2 className="mt-9 px-4 font-display text-[21px] font-semibold text-ink">What people are up to</h2>
@@ -285,8 +286,8 @@ export default function Home() {
             )}
             {feed.length === 0 && !feedFailed && (
               <div className="rise mx-4 rounded-3xl border border-dashed border-line-strong bg-surface px-6 py-10 text-center">
-                <p className="font-display text-lg font-semibold text-ink">{pref.fields.length ? "Nothing from those fields yet" : pref.from === "everyone" ? "Nobody has shared their day yet" : pref.from === "friends" ? "Nothing from friends yet" : "Nothing from people you follow yet"}</p>
-                <p className="mt-1 text-[13px] text-ink-soft">{pref.from === "everyone" && !pref.fields.length ? "Post your morning chai, your run, your dinner. People nearby will see it." : "Switch to Nearby to see everyone, or find more people to follow."}</p>
+                <p className="font-display text-lg font-semibold text-ink">{pref.fields.length ? "Nothing from those fields yet" : pref.from === "everyone" ? "Nobody has shared their day yet" : pref.from === "friends" ? "Nothing from friends yet" : "Nothing from your people yet"}</p>
+                <p className="mt-1 text-[13px] text-ink-soft">{pref.from === "everyone" && !pref.fields.length ? "Post your morning chai, your run, your dinner. People nearby will see it." : "Switch to Nearby to see everyone, or make friends and follow people."}</p>
               </div>
             )}
             {feed.map((p, i) => (

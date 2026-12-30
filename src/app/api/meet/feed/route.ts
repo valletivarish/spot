@@ -1,3 +1,5 @@
+import { cleanTalk, isTalk } from "@/lib/adda";
+import { reachOf } from "@/lib/reach";
 import { NextResponse } from "next/server";
 import { cleanAudience, postsFor, storiesFor, viewerOf } from "@/lib/audience";
 import { cleanFields } from "@/lib/work";
@@ -28,21 +30,24 @@ export async function GET(req: Request) {
   const myId = String(me._id);
   const d = await getDb();
   const cursor = decode(new URL(req.url).searchParams.get("cursor"));
-  const city = me.city ?? "";
+  const city = { $in: await reachOf(d, me) };
 
   const params = new URL(req.url).searchParams;
+  // Adda: only posts about something, whatever Home is set to show
+  const talk = params.get("talk");
+  const talkMatch = talk === null ? null : isTalk(talk) ? { "talk.kind": talk } : { "talk.kind": { $exists: true } };
   const v = await viewerOf(d, me);
   // what I asked Home to show: a choice just made (?from=&fields=) is saved, otherwise the last one is used
   const saved = me.feed ?? {};
   const asked = params.get("from");
-  const pref = { from: isFrom(asked) ? asked : isFrom(saved.from) ? saved.from : "everyone", fields: cleanFields(asked === null ? saved.fields : (params.get("fields") ?? "").split(",")) };
-  if (asked !== null && !cursor) await d.collection("users").updateOne({ _id: new ObjectId(myId) }, { $set: { feed: pref } });
+  const pref: { from: "everyone" | "following" | "friends"; fields: ReturnType<typeof cleanFields> } = talkMatch ? { from: "everyone", fields: [] } : { from: isFrom(asked) ? asked : isFrom(saved.from) ? saved.from : "everyone", fields: cleanFields(asked === null ? saved.fields : (params.get("fields") ?? "").split(",")) };
+  if (asked !== null && !cursor && !talkMatch) await d.collection("users").updateOne({ _id: new ObjectId(myId) }, { $set: { feed: pref } });
   const only: Document[] = [];
   const mine = { authorId: myId };
   if (pref.from !== "everyone") only.push({ authorId: { $in: [myId, ...v.ties.friends, ...(pref.from === "following" ? v.ties.following : [])] } });
   if (pref.fields.length) only.push({ $or: [mine, { authorId: { $in: (await d.collection("users").distinct("_id", { city, fields: { $in: pref.fields } })).map(String) } }] });
   // friends and people you follow can be anywhere; everyone else is your city
-  const match: Document = { $and: [postsFor(v), { storyOnly: { $ne: true } }, ...only, ...(pref.from === "everyone" ? [{ city }] : [])], createdAt: { $gte: new Date(Date.now() - 30 * 864e5) } };
+  const match: Document = { $and: [postsFor(v), { storyOnly: { $ne: true } }, ...only, ...(talkMatch ? [talkMatch] : []), ...(pref.from === "everyone" ? [{ city }] : [])], createdAt: { $gte: new Date(Date.now() - 30 * 864e5) } };
   if (cursor) match.$or = [{ createdAt: { $lt: cursor.at } }, { createdAt: cursor.at, _id: { $lt: cursor.id } }];
 
   const posts = await d
@@ -58,7 +63,7 @@ export async function GET(req: Request) {
   const page = posts.slice(0, PAGE);
 
   // stories: me, my friends, and people I follow who follow me back (first page only)
-  const stories = cursor
+  const stories = cursor || talkMatch
     ? undefined
     : await d
         .collection("posts")
@@ -123,6 +128,8 @@ export async function POST(req: Request) {
   const image: string = photo ? body.image : "";
   const pollOptions = Array.isArray(body.poll) ? body.poll.map((o: unknown) => String(o).trim().slice(0, 60)).filter(Boolean).slice(0, 4) : [];
   const venue = typeof body.venue === "string" ? body.venue.trim().slice(0, 80) : "";
+  const talk = cleanTalk(body.talk);
+  if (body.talk && !talk) return NextResponse.json({ error: "Say what it's about" }, { status: 400 });
   const moment = isMoment(body.moment) ? body.moment : undefined;
   if (!text && !image && pollOptions.length < 2 && !venue) return NextResponse.json({ error: "empty" }, { status: 400 });
 
@@ -137,7 +144,8 @@ export async function POST(req: Request) {
     kind: "text",
     text: text.slice(0, 600),
     image,
-    ...(moment ? { moment } : {}),
+    ...(moment && !talk ? { moment } : {}),
+    ...(talk && body.storyOnly !== true ? { talk } : {}),
     neighborhood: me.neighborhood ?? "",
     city: me.city ?? "",
     // a story is always for people close to you, whatever was picked

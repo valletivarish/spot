@@ -40,6 +40,9 @@ export interface User {
   neighborhood?: string; // e.g. "Gachibowli"
   city?: string; // e.g. "Hyderabad"
   location?: GeoPoint;
+  state?: string; // from their location
+  locatedAt?: Date; // when their location was last checked
+  locationHoldUntil?: Date; // too many fake locations: Friends and Dating are shut until then
   interests: string[]; // category ids
   skills: UserSkill[];
   availability?: string[]; // e.g. ["weekday-evening","weekend-morning"]
@@ -66,8 +69,11 @@ export interface User {
   dob?: string; // YYYY-MM-DD, set once
   privacy?: "public" | "private"; // private approves followers, and keeps posts to friends and followers
   workKind?: string;
+  cinema?: string; // whose films they grew up with (lib/films)
+  films?: string[]; // up to five they'd watch again
   feed?: { from?: string; fields?: string[] }; // what they want Home to show
   fields?: string[];
+  datingToday?: import("./datingRank").Today; // the five people picked for today
   passedIds?: Id[]; // people passed in dating discover (kept out of the stack)
   blockedIds?: Id[]; // people this user blocked (hidden everywhere, both directions)
   createdAt: Date;

@@ -27,6 +27,7 @@
   --color-mint-deep: var(--mint-deep);
   --color-mint-soft: var(--mint-soft);
   --color-hero: var(--hero);
+  --color-marigold: #f7bd4a; /* Adda, and only Adda */
 
   --font-display: var(--font-fraunces), Georgia, serif;
   --font-sans: var(--font-instrument), ui-sans-serif, system-ui, sans-serif;
@@ -150,6 +151,14 @@ select:focus-visible {
   outline: 2px solid color-mix(in srgb, var(--focus) 55%, transparent);
   outline-offset: -1px;
 }
+/* A field with no box of its own, inside a rounded one: the ring goes on the box you can see. */
+[class*="rounded-"]:has(> input.bg-transparent:focus-visible) {
+  outline: 2px solid color-mix(in srgb, var(--focus) 55%, transparent);
+  outline-offset: -1px;
+}
+[class*="rounded-"] > input.bg-transparent:focus-visible {
+  outline: none;
+}
 input:is([type="checkbox"], [type="radio"], [type="range"]):focus-visible,
 [role="slider"]:focus-visible,
 a:focus-visible,
@@ -229,16 +238,18 @@ h1, h2, h3, .font-display {
   100% { opacity: 0; }
 }
 
-/* the chooser's city: buildings grow out of the street both ways, then the windows come on */
-@keyframes city-rise { from { transform: scaleY(0); } }
-.city-rise { animation: city-rise 0.7s cubic-bezier(0.23, 1, 0.32, 1) backwards; transform-origin: 0 0; }
-@keyframes city-window { from { opacity: 0; } }
-.city-window { animation: city-window 0.4s ease-out backwards; }
-@keyframes city-kite { from { transform: rotate(-5deg); } to { transform: rotate(5deg); } }
-.city-kite { animation: city-kite 3.2s ease-in-out infinite alternate; transform-origin: 66px 108px; }
-/* one small bob, to show the city can be pulled */
-@keyframes city-nudge { 0%, 100% { transform: none; } 30% { transform: translateY(-9px); } 70% { transform: translateY(9px); } }
-.city-nudge { animation: city-nudge 0.9s ease-in-out 1.3s; }
+/* opening: the pin lands, the name follows, and circles spread out from where you are */
+@keyframes logo-drop { from { opacity: 0; transform: translateY(-46px) scale(0.86); } 60% { opacity: 1; } }
+.logo-drop { animation: logo-drop 0.6s cubic-bezier(0.34, 1.4, 0.64, 1) backwards; }
+@keyframes logo-ring { 0% { transform: scale(1); opacity: 0.5; } 100% { transform: scale(1.85); opacity: 0; } }
+.logo-ring { animation: logo-ring 2.1s cubic-bezier(0.23, 0.7, 0.4, 1) infinite backwards; opacity: 0; }
+@keyframes logo-word { from { opacity: 0; transform: translateY(14px); } }
+.logo-word { animation: logo-word 0.6s var(--ease-out) 0.28s backwards; }
+.logo-line { animation: logo-word 0.6s var(--ease-out) 0.44s backwards; }
+@media (prefers-reduced-motion: reduce) {
+  .logo-drop, .logo-word, .logo-line { animation: none; }
+  .logo-ring { animation: none; opacity: 0.18; transform: scale(1.5); }
+}
 
 /* hide scrollbars on horizontal rails */
 .no-bar::-webkit-scrollbar { display: none; }
@@ -318,6 +329,12 @@ img[data-ld="fade"] { animation: img-in 0.35s var(--ease-out); }
     transform: translateY(-2px) scale(0.97);
   }
 }
+
+/* Home's rooftops: a window comes on, a kite leans in the wind */
+@keyframes window-on { from { fill: #4a3a3a; } 60% { fill: #ffeebc; } }
+.window-on { animation: window-on 0.7s var(--ease-out) backwards; }
+@keyframes sway { from { transform: rotate(-5deg); } to { transform: rotate(6deg); } }
+.sway { animation: sway 3.4s ease-in-out 4 alternate; }
 
 .pulse-ring { animation: pulse-ring 1.8s var(--ease-out) infinite; }
 

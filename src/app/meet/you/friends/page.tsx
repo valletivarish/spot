@@ -206,6 +206,11 @@ const LABEL = "hidden @[19rem]:inline";
 
 const TABS = ["friends", "following", "followers"] as const;
 type Tab = (typeof TABS)[number];
+const MEANS: Record<Tab, string> = {
+  friends: "You both said yes. You can chat freely and see each other's stories.",
+  following: "You see their posts. They don't have to follow you back.",
+  followers: "They see your posts. You don't have to follow them back.",
+};
 const NAME: Record<Tab, string> = { friends: "Friends", following: "Following", followers: "Followers" };
 
 export default function YourPeople() {
@@ -249,6 +254,7 @@ function People() {
           </button>
         ))}
       </div>
+      <p className="mt-3 px-1 text-[13.5px] leading-snug text-ink-soft">{MEANS[tab]}</p>
       <div role="tabpanel" hidden={tab !== "friends"}><FriendsTab onCount={onCount} /></div>
       {tab !== "friends" &&
         (failed ? <p className="mt-8 text-center text-[14px] text-ink-soft">Couldn&apos;t load this list. Go back and try again.</p>

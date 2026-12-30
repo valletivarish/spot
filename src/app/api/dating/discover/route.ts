@@ -1,3 +1,4 @@
+import { cleanFilms, sharedFilms } from "@/lib/films";
 import { OPEN_TO_ALL } from "@/lib/audience";
 import { NextResponse } from "next/server";
 import { ObjectId } from "mongodb";
@@ -16,9 +17,12 @@ import { datingStatus } from "@/lib/datingAccess";
 import { latLngOf, roughKm } from "@/lib/geo";
 import { friendsOf, mutualCount } from "@/lib/friends";
 import { inCommon, type DatingDetails } from "@/lib/datingProfile";
-import { firstDateIdea, fitScore, rankDeck } from "@/lib/datingRank";
+import { fitScore, pickToday, rankDeck, type Today } from "@/lib/datingRank";
+import { dayIST } from "@/lib/adda";
+import { eveningVenues, sideOf } from "@/lib/dateVenues";
+import { eveningById, eveningsFor, isEvening } from "@/lib/evenings";
 
-export async function GET() {
+export async function GET(req: Request) {
   const me = await getCurrentUser();
   if (!me?._id) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   // only people who stepped into Dating see it, and only they are seen
@@ -84,6 +88,7 @@ export async function GET() {
         age,
         details: (u.datingDetails as DatingDetails | undefined) ?? {},
         interestIds: (u.interests as string[] | undefined) ?? [],
+        films: cleanFilms(u.films),
         neighborhood: away ? `${u.neighborhood ?? "Somewhere"}, ${away}` : ((u.neighborhood as string) ?? "Nearby"),
         away,
         distanceKm: dist,
@@ -112,7 +117,8 @@ export async function GET() {
     .toArray();
   // "Why you two": plans you've both been to, friends you share, then what your profiles share
   const ids = cards.map((c) => c.id);
-  const [graph, together] = await Promise.all([
+  const weekAgo = new Date(Date.now() - 7 * 864e5);
+  const [graph, together, likedMe, wanted, votes, venues] = await Promise.all([
     friendsOf(d, [myId, ...ids]),
     d
       .collection("activities")
@@ -123,22 +129,43 @@ export async function GET() {
       .sort({ startAt: -1 })
       .limit(50)
       .toArray(),
+    d.collection("datingLikes").find({ toId: myId, fromId: { $in: ids }, void: { $ne: true } }, { projection: { fromId: 1, evening: 1 } }).toArray(),
+    d.collection("datingLikes").aggregate<{ _id: string; n: number }>([{ $match: { toId: { $in: ids }, void: { $ne: true }, createdAt: { $gte: weekAgo } } }, { $group: { _id: "$toId", n: { $sum: 1 } } }]).toArray(),
+    // a private account's Adda answers are for people they know, so they don't count here
+    d.collection("addaVotes").find({ userId: { $in: [myId, ...ids.filter((id) => !shut.has(id))] }, createdAt: { $gte: new Date(Date.now() - 60 * 864e5) } }, { projection: { userId: 1, q: 1, option: 1 } }).toArray(),
+    eveningVenues(d, myCity),
   ]);
+  const asked = new Map(likedMe.map((l) => [String(l.fromId), l.evening as string | undefined]));
+  const attention = new Map(wanted.map((w) => [w._id, w.n]));
+  const mySaid = new Map(votes.filter((v) => v.userId === myId).map((v) => [v.q, v.option]));
+  const adda = new Map<string, { both: number; same: number }>();
+  for (const v of votes) {
+    if (v.userId === myId || !mySaid.has(v.q)) continue;
+    const a = adda.get(v.userId) ?? { both: 0, same: 0 };
+    adda.set(v.userId, { both: a.both + 1, same: a.same + Number(mySaid.get(v.q) === v.option) });
+  }
+  const docs = new Map(rawDocs.map((u) => [String(u._id), u]));
   const mineF = graph.get(myId) ?? new Set<string>();
-  const meSide = { details: (me.datingDetails as DatingDetails | undefined) ?? {}, interests: (me.interests as string[] | undefined) ?? [] };
+  const meSide = { details: (me.datingDetails as DatingDetails | undefined) ?? {}, interests: (me.interests as string[] | undefined) ?? [], films: cleanFilms(me.films) };
   const fit = new Map<string, number>();
   const deckAll = cards.map(({ interestPics, interestIds, ...c }) => {
     const samePlans = together
       .filter((a) => ((a.rsvps as { userId: string; status: string }[]) ?? []).some((r) => r.userId === c.id && r.status === "in"))
       .map((a) => String(a.title));
     const mutualFriends = mutualCount(mineF, graph.get(c.id));
-    const common = inCommon(meSide, { details: c.details, interests: interestIds }, { samePlans, mutualFriends }, pretty);
+    const agree = adda.get(c.id) ?? { both: 0, same: 0 };
+    const common = inCommon(meSide, { details: c.details, interests: interestIds, films: c.films }, { samePlans, mutualFriends, addaBoth: agree.both, addaSame: agree.same }, pretty);
     fit.set(
       c.id,
       fitScore({
         samePlans: samePlans.length,
         mutualFriends,
         sharedInterests: meSide.interests.filter((x) => interestIds.includes(x)).length,
+        sharedFilms: sharedFilms(meSide.films, c.films).length,
+        addaBoth: agree.both,
+        addaSame: agree.same,
+        likesMe: asked.has(c.id),
+        attention: attention.get(c.id) ?? 0,
         sameIntent: Boolean(meSide.details.intent && meSide.details.intent === c.details.intent),
         km: c.distanceKm,
         away: Boolean(c.away),
@@ -155,6 +182,8 @@ export async function GET() {
     return {
       ...c,
       common,
+      evenings: eveningsFor(sideOf(me), sideOf(docs.get(c.id)!), venues, Date.now(), asked.get(c.id)),
+      asked: isEvening(asked.get(c.id)), // the first evening is the one they already said yes to
       gallery: [...postPics, ...interestPics].slice(0, 5),
       vibe: latest ? { text: latest.text as string, at: new Date(latest.createdAt as Date).toISOString(), place: (latest.neighborhood as string) ?? "" } : null,
     };
@@ -162,19 +191,29 @@ export async function GET() {
   // best fit first (shared plans, friends, interests, intent, then closeness), reshuffled a little each day
   const deck = rankDeck(deckAll, (c) => fit.get(c.id) ?? 0, Math.floor(Date.now() / 864e5) + myId.length);
 
+  // today's five come first, then everyone else for anyone who wants to keep looking
+  const day = dayIST();
+  const answered = new Set([...doneSet, ...passedSet]);
+  const saved = (me as { datingToday?: Today }).datingToday;
+  const today = pickToday(saved, day, deck.map((c) => c.id), answered, new URL(req.url).searchParams.get("refill") === "1");
+  if (JSON.stringify(today) !== JSON.stringify(saved)) await people.updateOne({ _id: new ObjectId(myId) }, { $set: { datingToday: today } });
+  const five = today.ids.filter((id) => !answered.has(id)).flatMap((id) => deck.find((c) => c.id === id) ?? []);
+  const rest = deck.filter((c) => !five.includes(c));
+
   const matchedWith = new Set(myMatches.flatMap((m) => (m.pair as string[]).map(String)));
   // void ones count too: a number that didn't move would give away that the like went nowhere (a block deletes likes itself)
   const likesOut = myLikes.filter((l) => !matchedWith.has(String(l.toId))).length;
-  return NextResponse.json({ cards: deck, likesOut, yourTurn: await yourTurnFor(d, myId, hidden) });
+  return NextResponse.json({ cards: [...five, ...rest], today: { left: five.length, of: today.ids.length }, likesOut, yourTurn: await yourTurnFor(d, myId, hidden) });
 }
 
 export async function POST(req: Request) {
-  // Record a like (super or not), a pass, or undo the last one. A like that is mutual becomes a match.
+  // Say yes to an evening with someone (a like), pass, or undo the last one. A like that is mutual becomes a match.
   const me = await getCurrentUser();
   if (!me?._id) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   if (datingStatus(me) !== "on") return NextResponse.json({ error: "Join Dating first" }, { status: 403 });
-  const { targetId: raw, action, super: isSuper } = (await req.json().catch(() => null)) ?? {};
+  const { targetId: raw, action, evening: rawEvening } = (await req.json().catch(() => null)) ?? {};
   const targetId = cleanId(raw);
+  const evening = isEvening(rawEvening) ? rawEvening : null;
   const myId = String(me._id);
   if (!targetId || targetId === myId || !["like", "pass", "undo"].includes(action)) {
     return NextResponse.json({ error: "bad request" }, { status: 400 });
@@ -219,7 +258,7 @@ export async function POST(req: Request) {
     d.collection("datingLikes").updateOne(
       { fromId: myId, toId: targetId },
       ok
-        ? { $set: { super: isSuper === true, createdAt: new Date() }, $unset: { void: "" } }
+        ? { $set: { ...(evening ? { evening } : {}), createdAt: new Date() }, $unset: { void: "" } }
         : { $setOnInsert: { void: true, createdAt: new Date() } },
       { upsert: true }
     );
@@ -230,9 +269,12 @@ export async function POST(req: Request) {
   if (!ok || !reciprocal) return NextResponse.json({ ok: true, matched: false, match: null });
 
   const pair = [myId, targetId].sort();
+  // the evening you just said yes to, or theirs if you liked them back without looking at one
+  const chosen = evening ?? (isEvening(reciprocal.evening) ? reciprocal.evening : null);
+  const both = !!chosen && reciprocal.evening === chosen;
   const m = await d.collection("datingMatches").updateOne(
     { pair },
-    { $set: { pair, createdAt: new Date() } },
+    { $set: { pair, createdAt: new Date(), ...(chosen ? { evening: chosen, both } : {}) } },
     { upsert: true }
   );
   if (m.upsertedCount) {
@@ -241,11 +283,11 @@ export async function POST(req: Request) {
     await notify(myId, "match", `${them.name ?? "Someone"} matched with you`, "/dating/matches", targetId);
   }
 
-  // an easy, public first date from what you both like
-  const f = firstDateIdea((me.interests as string[] | undefined) ?? [], (them.interests as string[] | undefined) ?? []);
+  const venues = await eveningVenues(d, me.city);
+  const plan = eveningById(chosen, sideOf(me), sideOf(them), venues) ?? eveningsFor(sideOf(me), sideOf(them), venues)[0];
   return NextResponse.json({
     ok: true,
     matched: true,
-    match: { id: targetId, name: them.name, photo: datingPhotoOf(them), idea: f.idea, ideaBecause: f.because ? pretty(f.because) : null },
+    match: { id: targetId, name: them.name, photo: datingPhotoOf(them), evening: plan, both },
   });
 }

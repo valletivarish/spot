@@ -17,7 +17,10 @@ test("join a plan, and it stays joined after reload", async ({ browser }) => {
   const p = await as(browser, TARUN, "/meet/plans");
   type Plan = { id: string; startAt: string; imIn?: boolean; spotsLeft?: number };
   const { plans } = (await (await p.request.get("/api/meet/plans")).json()) as { plans: Plan[] };
-  const open = plans.find((x) => +new Date(x.startAt) > Date.now() && !x.imIn && (x.spotsLeft ?? 1) > 0);
+  // on some weekdays the first free plan overlaps one Tarun already has, and the app rightly won't let him join it
+  let open: Plan | undefined;
+  for (const x of plans.filter((y) => +new Date(y.startAt) > Date.now() && !y.imIn && (y.spotsLeft ?? 1) > 0))
+    if (!open && !(await (await p.request.get(`/api/meet/plans/${x.id}`)).json()).joinBlock) open = x;
   expect(open, "an upcoming plan with a free spot").toBeTruthy();
   await p.goto(`/meet/plans/${open!.id}`, { waitUntil: "networkidle" });
   await p.getByRole("button", { name: /Save my spot/ }).click();

@@ -1,3 +1,5 @@
+import type { Talk } from "@/lib/adda";
+
 export type Person = { id: string; name: string; photo: string };
 export type Poll = { options: string[]; counts: number[]; total: number; myVote: number | null };
 export type Post = {
@@ -16,6 +18,7 @@ export type Post = {
   commentCount: number;
   ago: string;
   audience?: string | null;
+  talk?: Talk | null;
 };
 export type StoryPost = { id: string; text: string; moment: string | null; image: string | null; ago: string };
 export type Story = Person & { mine: boolean; posts: StoryPost[] };

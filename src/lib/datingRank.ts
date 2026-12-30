@@ -1,4 +1,4 @@
-// Who comes first in the Dating deck, and an easy first date for a new match.
+// Who comes first in the Dating deck, and the five picked for you each day.
 // Distance alone put the nearest stranger first; this puts the people you'd actually get on with first,
 // while staying close by. Real ties (a plan you both went to, a friend in common) count most.
 
@@ -6,6 +6,11 @@ export type FitSignals = {
   samePlans: number; // plans you both went to lately
   mutualFriends: number;
   sharedInterests: number;
+  sharedFilms: number; // films you'd both watch again
+  addaBoth: number; // daily questions you both answered
+  addaSame: number; // and how many of those you answered the same
+  likesMe: boolean; // they said yes to you already
+  attention: number; // yeses they got from anyone this week
   sameIntent: boolean; // both want the same kind of thing
   km: number | null;
   away: boolean; // lives in another city
@@ -19,7 +24,13 @@ export function fitScore(s: FitSignals): number {
   n += Math.min(s.samePlans, 2) * 30;
   n += Math.min(s.mutualFriends, 3) * 15;
   n += Math.min(s.sharedInterests, 3) * 12;
+  n += Math.min(s.sharedFilms, 2) * 8;
+  // agreeing by chance isn't a sign of anything: it counts from three shared questions, above one in four
+  if (s.addaBoth >= 3) n += Math.round(Math.max(0, s.addaSame / s.addaBoth - 0.25) * 24);
   if (s.sameIntent) n += 20;
+  if (s.likesMe) n += 25;
+  // a fair turn for everyone: the fewer yeses someone got this week, the further up they come
+  n += Math.max(0, 12 - s.attention * 2);
   if (s.verified) n += 8;
   if (s.hasPrompts) n += 6;
   if (s.isNew) n += 5; // a fair first look for people who just joined
@@ -42,37 +53,19 @@ export function rankDeck<T extends { id: string }>(cards: T[], score: (c: T) => 
     .map((x) => x.c);
 }
 
-// One short, low-pressure first date per interest: public, daytime-friendly, easy to leave.
-const IDEAS: Record<string, string> = {
-  "box-cricket": "Join an open box-cricket game, then chai",
-  football: "Catch a 5-a-side, then a juice after",
-  badminton: "A doubles game with friends, then dosa",
-  pickleball: "Try pickleball together, no skill needed",
-  tennis: "A relaxed rally, then breakfast",
-  basketball: "Shoot hoops for half an hour, then coffee",
-  running: "A slow morning run, then breakfast",
-  cycling: "An early ride, then filter coffee",
-  gym: "Coffee after your workouts",
-  yoga: "A morning yoga class, then fresh juice",
-  swimming: "A swim, then a long lunch",
-  gaming: "A gaming cafe and a few rounds",
-  "board-games": "A board-game cafe, one quick game",
-  esports: "Watch a match at a gaming cafe",
-  study: "A quiet cafe, a book each, a chat after",
-  "book-club": "A bookshop browse, then coffee",
-  cafe: "Coffee at a cafe you both haven't tried",
-  networking: "Coffee and a walk",
-  "music-jam": "A live music night",
-  hiking: "A short morning trail with a group",
-  "photography-walk": "A photo walk through the old city",
-  "weekend-plan": "A weekend market stroll",
-  trip: "A day trip with a group",
-  movie: "An afternoon movie, then snacks",
-};
-export const FALLBACK_IDEA = "Coffee somewhere busy, for an hour";
+export const DAILY = 5;
+export type Today = { day: number; ids: string[] };
 
-/** The first shared interest that has an idea, else a plain coffee. */
-export function firstDateIdea(mine: string[], theirs: string[]): { idea: string; because: string | null } {
-  const shared = mine.filter((i) => theirs.includes(i) && IDEAS[i]);
-  return shared.length ? { idea: IDEAS[shared[0]], because: shared[0] } : { idea: FALLBACK_IDEA, because: null };
+/**
+ * Today's five. They're picked once and kept, so a refresh never swaps them or hands out more.
+ * `done` is everyone already answered. `refill` (new filters) keeps those and picks again for the rest.
+ */
+export function pickToday(saved: Today | null | undefined, day: number, deck: string[], done: ReadonlySet<string>, refill = false): Today {
+  let ids = saved?.day === day ? saved.ids : [];
+  if (refill) ids = ids.filter((id) => done.has(id));
+  for (const id of deck) {
+    if (ids.length >= DAILY) break;
+    if (!ids.includes(id) && !done.has(id)) ids = [...ids, id];
+  }
+  return { day, ids };
 }

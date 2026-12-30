@@ -187,6 +187,8 @@ export default function VibeRoom() {
                 <>
                   You and <Tick n={others} className="font-semibold text-white" /> {others === 1 ? "other" : "others"}
                 </>
+              ) : others === 0 ? (
+                "Nobody talking right now"
               ) : (
                 <>
                   <Tick n={others} className="font-semibold text-white" /> talking now
@@ -206,7 +208,7 @@ export default function VibeRoom() {
                   <Radio size={24} />
                 </span>
                 <p className="mt-3 font-display text-lg font-semibold text-ink">Quiet so far</p>
-                <p className="mt-1 text-sm text-ink-soft">Say hi and get {room.title.toLowerCase()} going</p>
+                <p className="mt-1 text-sm text-ink-soft">Say hi. Someone has to go first</p>
               </div>
             </div>
           )}

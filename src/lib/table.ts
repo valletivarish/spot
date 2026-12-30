@@ -4,7 +4,6 @@
 
 import { distanceKm, type LatLng } from "./geo";
 
-export const TABLE_CITIES = ["Hyderabad"]; // open a city here once it has enough people
 export const MIN_SEATS = 3;
 export const MAX_SEATS = 6;
 export const ANSWER_MAX = 90;

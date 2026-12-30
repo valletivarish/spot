@@ -1,3 +1,4 @@
+import type { Radius } from "@/lib/geo";
 // Last Plans and Groups lists, kept for the session so going back to Plans renders at once
 // (then refreshes), and a plan's detail can show its title and photo before its own fetch lands.
 export type Plan = {
@@ -43,7 +44,7 @@ export type Group = {
   friendsIn: number;
 };
 
-export type You = { city: string; place: string; lat: number | null; lng: number | null; located: boolean; radius: 5 | 10 };
+export type You = { city: string; place: string; lat: number | null; lng: number | null; located: boolean; radius: Radius };
 
 export const plansCache: { plans: Plan[] | null; groups: Group[] | null; weekCount: number | null; you: You | null } = {
   plans: null,

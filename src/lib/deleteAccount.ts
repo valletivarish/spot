@@ -22,13 +22,15 @@ const chunks = <T,>(xs: T[], n = 200) => Array.from({ length: Math.ceil(xs.lengt
  *  comments         theirs deleted, and the comment count of each post they commented on is set from what is left
  *  recaps           theirs deleted; their likes removed
  *  vibes            removed from participants, hostId removed; vibeMessages of theirs deleted
- *  convos/messages  a thread the other person never wrote in is deleted; otherwise it stays for them, closed and marked deleted, with DELETED_ID where the person was (members, lastFrom, closedBy, request.from, message fromId)
+ *  convos/messages  a thread the other person never wrote in is deleted; otherwise it stays for them, closed and marked deleted, with DELETED_ID where the person was (members, lastFrom, closedBy, request.from, message fromId), and their three answers removed
  *  waves, chats, chatMessages (older)   deleted
  *  friendships, follows                 deleted
  *  datingLikes, datingMatches           deleted either way round; closedIds/passedIds/blockedIds in other users' rows lose their id
  *  notifications    to them and from them (actorId) deleted
  *  planMessages     theirs deleted, reportedBy entries removed; planMutes either way deleted
  *  tableSignups, tables                 sign-up deleted, removed from memberIds
+ *  tableAgain       their picks deleted, and picks of them removed
+ *  addaVotes        their answers deleted, and removed from other people's fours
  *  redemptions      unredeemed codes deleted; redeemed ones are billing records and stay with userId replaced by a fresh id
  *  adEvents         theirs deleted
  *  businesses       ones they own are suspended (ads ended), ownerId and contact name and phone removed; the wallet must be empty first (holdsMoney)
@@ -37,6 +39,7 @@ const chunks = <T,>(xs: T[], n = 200) => Array.from({ length: Math.ceil(xs.lengt
  *  photos           all deleted
  *  flags            user-scoped rules for them removed
  *  customerContacts rows with their phone number deleted (and their opt-in ledger rows)
+ *  locationFlags    deleted
  *  rateLimits       their counters deleted
  *  audit            left alone (a record of what staff did, which holds the id only as a target)
  *  users            last
@@ -71,6 +74,12 @@ export async function deleteAccount(d: Db, userId: string): Promise<void> {
 
   // 3. Saturday Table
   await d.collection("tableSignups").deleteMany({ userId });
+  await d.collection("locationFlags").deleteMany({ userId });
+  await d.collection("addaVotes").deleteMany({ userId });
+  await d.collection("addaVotes").updateMany({ team: userId }, { $pull: { team: userId } } as never);
+  await d.collection("tableAgain").deleteMany({ userId });
+  await d.collection("tableAgain").updateMany({ picks: userId }, { $pull: { picks: userId } } as never);
+  await d.collection("tables").updateMany({ againPairs: { $regex: userId } }, { $pull: { againPairs: { $regex: userId } } } as never);
   await d.collection("tables").updateMany({ memberIds: userId }, { $pull: { memberIds: userId } } as never);
 
   // 4. posts: theirs go with their comments and notifications; their marks on others' posts go
@@ -118,6 +127,7 @@ export async function deleteAccount(d: Db, userId: string): Promise<void> {
           ...(c.lastFrom === userId ? { lastFrom: DELETED_ID } : {}),
           ...(c.request?.from === userId ? { "request.from": DELETED_ID } : {}),
         },
+        $unset: { [`three.${userId}`]: "" },
       },
     );
   }

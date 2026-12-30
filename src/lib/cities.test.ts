@@ -53,6 +53,8 @@ describe("catalogue", () => {
 it("greets in the city's own words", () => {
   expect(greeting("Chennai", "Priya Raman")).toBe("Vanakkam, Priya");
   expect(greeting("Bangalore", "Arjun")).toBe("Namaskara, Arjun");
-  expect(greeting("Indore", "Neha")).toBe("Hey, Neha");
+  expect(greeting("Indore", "Neha", "Madhya Pradesh")).toBe("Namaste, Neha");
+  expect(greeting("Madurai", "Kavya", "Tamil Nadu")).toBe("Vanakkam, Kavya");
+  expect(greeting("Leh", "Tsering", "Ladakh")).toBe("Julley, Tsering");
   expect(greeting("Kolkata", "")).toBe("Nomoshkar!");
 });

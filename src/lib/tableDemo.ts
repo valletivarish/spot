@@ -1,5 +1,5 @@
 import type { Db } from "mongodb";
-import { QUESTIONS, TABLE_CITIES, phaseAt, questionFor, roundAt } from "./table";
+import { QUESTIONS, phaseAt, questionFor, roundAt } from "./table";
 import { isDemoSeed } from "./photos";
 
 // Demo people who say yes to this week's table, so a developer can see it work alone.
@@ -16,7 +16,7 @@ const ANSWERS: Record<(typeof QUESTIONS)[number], string[]> = {
 export async function signUpDemo(d: Db, now = new Date()): Promise<number> {
   const round = roundAt(now);
   if (phaseAt(round, now) !== "open") return 0;
-  const city = TABLE_CITIES[0];
+  const city = "Hyderabad"; // where the demo people live
   const people = (await d.collection("users").find({ city, roles: { $ne: "founder" } }, { projection: { avatarSeed: 1, gender: 1 } }).sort({ _id: 1 }).toArray()).filter((u) => isDemoSeed(u.avatarSeed));
   // four women and four men
   const picked = [...people.filter((u) => u.gender === "female").slice(0, 4), ...people.filter((u) => u.gender === "male").slice(0, 4)];

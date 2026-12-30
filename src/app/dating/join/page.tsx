@@ -147,7 +147,7 @@ export default function JoinDating() {
                 {[
                   { Icon: Lock, t: "Separate from Friends", l: "Your dating card is only seen by people who joined Dating too." },
                   { Icon: EyeOff, t: "Private", l: "Friends, groups and plans never show that you're on Dating." },
-                  { Icon: UsersRound, t: "Built on real life", l: "See what you share: plans you were both at, friends in common." },
+                  { Icon: UsersRound, t: "An evening, not a face", l: "Five people a day, each with an evening you could say yes to. Match, and you already have a plan." },
                   { Icon: ShieldCheck, t: "Leave any time", l: "Pause or leave from Settings. Nothing follows you back to Friends." },
                   { Icon: Heart, t: "No teasers", l: "We never show who's on Dating or send \u201csomeone likes you\u201d to get you in. You come if you want to." },
                 ].map(({ Icon, t, l }) => (

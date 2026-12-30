@@ -1,3 +1,4 @@
+import { cleanFilms, sharedFilms } from "@/lib/films";
 import { postsFor, viewerOf } from "@/lib/audience";
 import { audienceLabel } from "@/lib/audienceText";
 import { NextResponse } from "next/server";
@@ -52,6 +53,8 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
     private: u.privacy !== "public",
     work: [kindLabel(u.workKind), ...((u.fields as string[]) ?? []).map(fieldLabel)].filter(Boolean),
     interests: ((u.interests as string[]) ?? []).map((i) => LABEL.get(i) ?? i),
+    films: cleanFilms(u.films),
+    sharedFilms: self ? [] : sharedFilms(u.films, me.films),
     counts: { friends: theirFriends.get(id)?.size ?? 0, followers, following },
     mutual: mutualCount(ties.friends, theirFriends.get(id)),
     friend: status.get(id) ?? "none",

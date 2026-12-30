@@ -11,7 +11,7 @@ const WORLD: Record<"meet" | "dating", Veil & { href: string }> = {
   dating: { href: "/dating", bg: "#120d0c", glow: "rgba(255,71,111,0.35)", ink: "#e8345d", sub: "#c3b6ac", word: "Dating", dim: "rgba(18,13,12,0.35)", scene: "pair" },
 };
 
-export async function switchWorld(mode: keyof typeof WORLD, from: HTMLElement | null, nav: Nav, card = false) {
+export async function switchWorld(mode: keyof typeof WORLD, from: HTMLElement | null, nav: Nav) {
   if (busy) return;
   haptic("heavy", mode === "dating" ? "toDating" : "toFriends");
   const saved = fetch("/api/me/mode", {
@@ -19,23 +19,22 @@ export async function switchWorld(mode: keyof typeof WORLD, from: HTMLElement | 
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ mode }),
   }).catch(() => {});
-  await growTo(WORLD[mode].href, from, nav, WORLD[mode], saved, card);
+  await growTo(WORLD[mode].href, from, nav, WORLD[mode], saved);
 }
 
-/** card: `from` is one half of the chooser; it opens from the street line instead of growing as a circle. */
 let busy = false; // one switch at a time: a double tap must not stack a second veil
 
-export async function growTo(href: string, from: HTMLElement | null, nav: Nav, v: Veil, before?: Promise<unknown>, card = false) {
+export async function growTo(href: string, from: HTMLElement | null, nav: Nav, v: Veil, before?: Promise<unknown>) {
   if (busy) return;
   busy = true;
   try {
-    await grow(href, from, nav, v, before, card);
+    await grow(href, from, nav, v, before);
   } finally {
     busy = false;
   }
 }
 
-async function grow(href: string, from: HTMLElement | null, nav: Nav, v: Veil, before: Promise<unknown> | undefined, card: boolean) {
+async function grow(href: string, from: HTMLElement | null, nav: Nav, v: Veil, before: Promise<unknown> | undefined) {
   nav.prefetch(href);
   if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
     await before;
@@ -51,23 +50,21 @@ async function grow(href: string, from: HTMLElement | null, nav: Nav, v: Veil, b
   // then the sky turns, then the word rises. Nothing moves while it is still clipped away.
   const start = performance.now();
   const GROW = 380;
-  const wordAt = v.scene ? SCENE[v.scene].word : card ? 380 : 200;
+  const wordAt = v.scene ? SCENE[v.scene].word : 200;
 
   // the world you are leaving sinks back
   const dim = document.createElement("div");
   dim.style.cssText = `position:fixed;inset:0;z-index:99;background:${v.dim};pointer-events:none;opacity:0`;
   const veil = document.createElement("div");
   veil.setAttribute("aria-hidden", "true");
-  veil.style.cssText = `position:fixed;inset:0;z-index:100;display:grid;place-items:center;pointer-events:none;${card ? `background:radial-gradient(60% 45% at 50% 46%, ${v.glow}, transparent 70%), ${v.bg}` : "overflow:hidden"}`;
-  // Not a card: a real circle scaled up from the button. transform runs on the compositor,
+  veil.style.cssText = `position:fixed;inset:0;z-index:100;display:grid;place-items:center;pointer-events:none;overflow:hidden`;
+  // A real circle scaled up from the button. transform runs on the compositor,
   // so it stays smooth while the next page renders underneath (clip-path would not).
   const bloom = document.createElement("div");
   const glow = document.createElement("div");
-  if (!card) {
-    bloom.style.cssText = `position:absolute;left:${cx - radius}px;top:${cy - radius}px;width:${radius * 2}px;height:${radius * 2}px;border-radius:50%;background:${v.bg};will-change:transform`;
-    glow.style.cssText = `position:absolute;inset:0;background:radial-gradient(60% 45% at 50% 40%, ${v.glow}, transparent 70%);opacity:0`;
-    veil.append(bloom, glow);
-  }
+  bloom.style.cssText = `position:absolute;left:${cx - radius}px;top:${cy - radius}px;width:${radius * 2}px;height:${radius * 2}px;border-radius:50%;background:${v.bg};will-change:transform`;
+  glow.style.cssText = `position:absolute;inset:0;background:radial-gradient(60% 45% at 50% 40%, ${v.glow}, transparent 70%);opacity:0`;
+  veil.append(bloom, glow);
   // everything that names the place lives on one stage, so it can zoom through as one
   const stage = document.createElement("div");
   stage.style.cssText = "position:absolute;inset:0;z-index:2;display:grid;place-items:center;will-change:transform";
@@ -96,23 +93,14 @@ async function grow(href: string, from: HTMLElement | null, nav: Nav, v: Veil, b
   document.body.append(dim, veil);
 
   dim.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 420, easing: "ease-out", fill: "forwards" });
-  // the half you chose (app/page.tsx), from the street line out to its own edge of the screen
-  const night = from?.dataset.side === "night";
-  const top = r && night ? r.top : 0;
-  const bottom = r && !night ? r.bottom : innerHeight;
-  const corners = [[r?.left ?? 0, top], [r?.right ?? innerWidth, top], [r?.right ?? innerWidth, bottom], [r?.left ?? 0, bottom]];
-  const from4 = `polygon(${corners.map(([x, y]) => `${x}px ${y}px`).join(",")})`;
-  const full4 = `polygon(0px 0px,${innerWidth}px 0px,${innerWidth}px ${innerHeight}px,0px ${innerHeight}px)`;
-  const grow = card
-    ? veil.animate([{ clipPath: from4 }, { clipPath: full4 }], { duration: 520, easing: "cubic-bezier(0.32, 0.72, 0, 1)", fill: "forwards" })
-    : bloom.animate([{ transform: "scale(0.02)" }, { transform: "scale(1)" }], { duration: GROW, easing: "cubic-bezier(0.32, 0.72, 0, 1)", fill: "forwards" });
-  if (!card) glow.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 300, delay: GROW - 120, easing: "ease-out", fill: "forwards" });
+  const opening = bloom.animate([{ transform: "scale(0.02)" }, { transform: "scale(1)" }], { duration: GROW, easing: "cubic-bezier(0.32, 0.72, 0, 1)", fill: "forwards" });
+  glow.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 300, delay: GROW - 120, easing: "ease-out", fill: "forwards" });
   label.animate(
     [{ opacity: 0, transform: "translateY(6px)" }, { opacity: 1, transform: "none" }],
     { duration: 180, delay: wordAt - 40, easing: ease, fill: "forwards" }
   );
 
-  await grow.finished; // the mode save carries on in the background
+  await opening.finished; // the mode save carries on in the background
   document.documentElement.dataset.nav = "world";
   nav.push(href);
 
