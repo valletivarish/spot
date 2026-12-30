@@ -16,7 +16,7 @@ type Person = { id: string; name: string; neighborhood: string; photo: string; f
 type Results = { q: string; plans: Plan[]; groups: Group[]; people: Person[] };
 
 // Starting points when the box is empty: things people actually do together in Indian cities.
-const IDEAS = ["Box cricket", "Badminton", "Running", "Board games", "Trek", "Gachibowli", "Banjara Hills", "Charminar"];
+const IDEAS = ["Box cricket", "Badminton", "Running", "Board games", "Trek", "Football", "Chai", "Music"];
 
 export default function SearchPage() {
   const router = useRouter();

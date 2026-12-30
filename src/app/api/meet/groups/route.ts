@@ -1,3 +1,4 @@
+import { reachOf } from "@/lib/reach";
 import { NextResponse } from "next/server";
 import { getDb } from "@/lib/db";
 import { getCurrentUser } from "@/lib/session";
@@ -21,7 +22,7 @@ export async function GET() {
   const myId = String(me._id);
   // Groups in your city (newest first, capped), plus every group you are in wherever it is: yours are a separate query so the cap can't push them out.
   const [cityDocs, mineDocs] = await Promise.all([
-    d.collection("groups").find(me.city ? { city: me.city } : {}).sort({ createdAt: -1 }).limit(60).toArray(),
+    d.collection("groups").find({ city: { $in: await reachOf(d, me) } }).sort({ createdAt: -1 }).limit(60).toArray(),
     d.collection("groups").find({ "members.userId": myId }).toArray(),
   ]);
   const seen = new Set(mineDocs.map((g) => String(g._id)));

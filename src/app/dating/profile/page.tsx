@@ -416,7 +416,7 @@ export default function DatingProfile() {
             onChange={(e) => setOpener(e.target.value)}
             maxLength={140}
             aria-label="Opening question"
-            placeholder="Settle this: biryani from Paradise or Bawarchi?"
+            placeholder="Settle this: mountains or the sea?"
             className="mt-3 h-11 w-full rounded-full border border-line-strong bg-bg-2 px-4 text-[16px] text-ink outline-none placeholder:text-ink-faint focus:border-rose"
           />
           {opener.trim() !== savedOpener && (

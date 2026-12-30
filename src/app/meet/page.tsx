@@ -81,7 +81,7 @@ export default function Home() {
 
   const { profile } = useProfile();
   const me = useMemo(
-    () => (profile?.photo ? { photo: profile.photo, name: profile.name ?? "", city: profile.city ?? "", isPrivate: profile.privacy === "private" } : null),
+    () => (profile?.photo ? { photo: profile.photo, name: profile.name ?? "", city: profile.city ?? "", state: profile.state ?? "", isPrivate: profile.privacy === "private" } : null),
     [profile],
   );
 
@@ -222,7 +222,7 @@ export default function Home() {
       <Oops msg={msg} />
       {/* A hello in your city's own words */}
       <div className="flex min-h-11 items-center justify-between gap-3 px-4">
-        {me ? <p className="rise min-w-0 font-display text-[24px] font-semibold leading-tight text-ink">{greeting(me.city, me.name)}</p> : <Skeleton className="h-6 w-40" />}
+        {me ? <p className="rise min-w-0 font-display text-[24px] font-semibold leading-tight text-ink">{greeting(me.city, me.name, me.state)}</p> : <Skeleton className="h-6 w-40" />}
         <LocationPill />
       </div>
 

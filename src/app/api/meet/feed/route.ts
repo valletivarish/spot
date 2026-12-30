@@ -1,3 +1,4 @@
+import { reachOf } from "@/lib/reach";
 import { NextResponse } from "next/server";
 import { cleanAudience, postsFor, storiesFor, viewerOf } from "@/lib/audience";
 import { cleanFields } from "@/lib/work";
@@ -28,7 +29,7 @@ export async function GET(req: Request) {
   const myId = String(me._id);
   const d = await getDb();
   const cursor = decode(new URL(req.url).searchParams.get("cursor"));
-  const city = me.city ?? "";
+  const city = { $in: await reachOf(d, me) };
 
   const params = new URL(req.url).searchParams;
   const v = await viewerOf(d, me);

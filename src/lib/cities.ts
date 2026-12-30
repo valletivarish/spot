@@ -1,5 +1,5 @@
 // Client-safe city catalogue (no DB). Spot works anywhere in India by your location; these are
-// the launch cities, where we also know the areas, a few landmarks and how people say hello.
+// only the cities where we also know the areas, a few landmarks and how people say hello.
 
 /** [name, lng, lat] */
 type Pt = [string, number, number];
@@ -196,9 +196,16 @@ export function canonicalCity(name: unknown): string {
   return typeof name === "string" ? name.trim().slice(0, 80) : "";
 }
 
-/** "Vanakkam, Priya" in Chennai; a plain "Hey" where we don't know the local hello. */
-export function greeting(city: unknown, name?: string): string {
+/** How people say hello, state by state, for the places that aren't in the list above. */
+const HELLO: Record<string, string> = {
+  "Andhra Pradesh": "Namaskaram", Telangana: "Namaskaram", Kerala: "Namaskaram", Karnataka: "Namaskara", "Tamil Nadu": "Vanakkam", Puducherry: "Vanakkam",
+  Maharashtra: "Namaskar", Odisha: "Namaskar", Assam: "Nomoskar", "West Bengal": "Nomoshkar", Tripura: "Nomoshkar",
+  Gujarat: "Kem cho", Rajasthan: "Khamma ghani", Punjab: "Sat Sri Akal", Chandigarh: "Sat Sri Akal", Ladakh: "Julley",
+};
+
+/** "Vanakkam, Priya" in Chennai or Madurai; "Namaste" where we don't have a local hello. */
+export function greeting(city: unknown, name?: string, state?: string): string {
   const first = (name ?? "").trim().split(/\s+/)[0];
-  const hi = cityByName(city)?.hello ?? "Hey";
+  const hi = cityByName(city)?.hello ?? HELLO[state ?? ""] ?? "Namaste";
   return first ? `${hi}, ${first}` : `${hi}!`;
 }

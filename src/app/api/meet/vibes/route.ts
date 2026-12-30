@@ -1,3 +1,4 @@
+import { reachOf } from "@/lib/reach";
 import { NextResponse } from "next/server";
 import { getDb } from "@/lib/db";
 import { getCurrentUser } from "@/lib/session";
@@ -8,7 +9,7 @@ export async function GET() {
   const me = await getCurrentUser();
   if (!me?._id) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   const d = await getDb();
-  const docs = await d.collection("vibes").find({ ...(me.city ? { city: me.city } : {}), active: { $ne: false } }).limit(100).toArray();
+  const docs = await d.collection("vibes").find({ city: { $in: await reachOf(d, me) }, active: { $ne: false } }).limit(100).toArray();
   const faces = await facesFor(docs.map((v) => (v.participants as unknown[]) ?? []), await hiddenFor(d, me));
   const now = await activeNow(docs.map((v) => String(v._id)));
   const vibes = docs.map((v, i) => ({

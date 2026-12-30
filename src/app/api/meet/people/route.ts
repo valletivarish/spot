@@ -1,3 +1,4 @@
+import { reachOf } from "@/lib/reach";
 import { NextResponse } from "next/server";
 import { isNewcomer } from "@/lib/newcomer";
 import { getDb } from "@/lib/db";
@@ -21,7 +22,7 @@ export async function GET() {
   const mine = await friendMap(d, myId);
   const [recent, myPlans] = await Promise.all([
     // newest first, so the cap keeps new people instead of whoever the database happened to list first
-    d.collection("users").find({ ...(me.city ? { city: me.city } : {}), name: { $nin: ["", null] } }).sort({ createdAt: -1 }).limit(80).toArray(),
+    d.collection("users").find({ city: { $in: await reachOf(d, me) }, name: { $nin: ["", null] } }).sort({ createdAt: -1 }).limit(80).toArray(),
     d
       .collection("activities")
       .find({ startAt: { $gte: new Date() }, status: { $ne: "cancelled" }, rsvps: { $elemMatch: { userId: myId, status: "in" } } }, { projection: { title: 1, rsvps: 1 } })

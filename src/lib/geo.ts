@@ -8,9 +8,6 @@ export interface Neighborhood {
 
 import { CITIES, cityByName, type City } from "./cities";
 
-/** Where Spot started, and the fullest city. Not a default for anyone: new accounts pick or share theirs. */
-export const HOME_CITY = "Hyderabad";
-
 const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 
 /** Every area we know, across the launch cities. */
@@ -110,5 +107,5 @@ export function landmarksFor(city: unknown): Landmark[] {
 export const placeName = (s: unknown) => (typeof s === "string" && s.trim() && s !== "Nearby" ? s.trim() : "");
 
 /** The search radius choices for Explore, in km. */
-export const RADII = [5, 10] as const;
+export const RADII = [5, 10, 50] as const; // 50 reaches the next town
 export type Radius = (typeof RADII)[number];

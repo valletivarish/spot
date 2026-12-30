@@ -7,7 +7,7 @@ import { DEFAULT_CATEGORIES } from "@/lib/config";
 import { isDemoSeed, photoOf } from "@/lib/photos";
 import { isNewcomer } from "@/lib/newcomer";
 import { clashLabel, findClash } from "@/lib/clash";
-import { TABLE_CITIES, TABLE_MINS, cleanAnswer, clueFor, isPref, phaseAt, questionFor, roundAt, type Phase } from "@/lib/table";
+import { TABLE_MINS, cleanAnswer, clueFor, isPref, phaseAt, questionFor, roundAt, type Phase } from "@/lib/table";
 import { comingTo, ensureDraw, ensureReveal, plan, signups, tables, type Table } from "@/lib/tableDraw";
 
 const LABEL = new Map((DEFAULT_CATEGORIES as { id: string; label: string }[]).map((c) => [c.id, c.label]));
@@ -20,7 +20,7 @@ export async function GET(req: Request) {
   const me = await getCurrentUser();
   if (!me?._id) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   const city = me.city ?? "";
-  if (!TABLE_CITIES.includes(city)) return NextResponse.json({ available: false, city });
+  if (!city) return NextResponse.json({ available: false, city });
   const d = await getDb();
   const now = new Date();
   const round = roundAt(now);
@@ -103,7 +103,7 @@ async function lastWeek(d: Db, city: string, key: string, myId: string) {
 export async function POST(req: Request) {
   const me = await getCurrentUser();
   if (!me?._id) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
-  if (!TABLE_CITIES.includes(me.city ?? "")) return NextResponse.json({ error: "The Saturday Table isn't in your city yet" }, { status: 400 });
+  if (!me.city) return NextResponse.json({ error: "Turn on your location first" }, { status: 400 });
   const now = new Date();
   const round = roundAt(now);
   if (phaseAt(round, now) !== "open") return NextResponse.json({ error: "This week's draw has happened. The next one opens Saturday evening" }, { status: 409 });

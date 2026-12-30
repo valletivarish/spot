@@ -84,7 +84,7 @@ export default function SaturdayTable() {
 
   const t = s.table;
   const head: [string, string] = !s.available
-    ? ["Not in your city yet", "The Saturday Table starts in Hyderabad. We'll bring it to more cities as they fill up."]
+    ? ["Where are you?", "Turn on your location to join the table in your city."]
     : t?.people
       ? ["Here's your table", "Saturday, 5 to 7 pm"]
       : t
@@ -157,7 +157,7 @@ export default function SaturdayTable() {
                 {busy && <Loader2 size={17} className="animate-spin" />}
                 {editing ? "Save" : "Count me in"}
               </button>
-              <p className="mt-2.5 text-center text-[12.5px] text-ink-faint">{s.count === 0 ? "You'd be the first this week" : `${s.count} ${s.count === 1 ? "person is" : "people are"} in so far`}. Change your mind any time before Saturday.</p>
+              <p className="mt-2.5 text-center text-[12.5px] text-ink-faint">{s.count === 0 ? `You'd be the first in ${s.city} this week` : `${s.count} ${s.count === 1 ? "person is" : "people are"} in from ${s.city} so far`}. {s.count < 3 && "It takes 3 to make a table. "}Change your mind any time before Saturday.</p>
             </section>
           )}
         </>
@@ -167,7 +167,7 @@ export default function SaturdayTable() {
         <section className={card}>
           <p className="text-[13px] text-ink-soft">{s.question}</p>
           <p className="mt-1 font-display text-[20px] font-semibold leading-snug text-ink">&ldquo;{s.joined.answer}&rdquo;</p>
-          <p className="mt-3 text-[13.5px] text-ink-soft">{s.count} {s.count === 1 ? "person is" : "people are"} in so far. {s.count < 3 ? "It takes 3 to make a table, so bring someone curious." : "More people make for better tables."}</p>
+          <p className="mt-3 text-[13.5px] text-ink-soft">{s.count} {s.count === 1 ? "person is" : "people are"} in from {s.city} so far. {s.count < 3 ? "It takes 3 to make a table, so bring someone curious." : "More people make for better tables."}</p>
           <a href={whatsappHref(`I said yes to a table of strangers this Saturday in ${s.city}. You find out who's there that morning. You should come too: ${typeof location === "undefined" ? "" : location.origin}/meet/table`)} target="_blank" rel="noreferrer"
             className="press mt-4 flex h-12 items-center justify-center gap-2 rounded-full bg-mint text-[15px] font-semibold text-white"><Send size={16} /> Invite someone curious</a>
           <div className="mt-2 flex gap-2">

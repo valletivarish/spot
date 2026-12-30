@@ -20,5 +20,5 @@ export default defineConfig({
   globalSetup: "./e2e/global-setup.ts",
   timeout: 60_000,
   workers: 1,
-  use: { baseURL: process.env.E2E_BASE ?? "http://localhost:3100", ...devices["iPhone 13"], browserName: "chromium", launchOptions: { executablePath: installedChromium() } },
+  use: { baseURL: process.env.E2E_BASE ?? "http://localhost:3100", ...devices["iPhone 13"], browserName: "chromium", permissions: ["geolocation"], geolocation: { latitude: 17.4401123, longitude: 78.3489456, accuracy: 20 }, launchOptions: { executablePath: installedChromium() } },
 });

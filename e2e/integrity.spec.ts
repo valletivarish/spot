@@ -78,11 +78,12 @@ test("tapping an ad many times at once bills once", async ({ playwright, baseURL
   });
 });
 
-test("picking only a city names no area", async ({ playwright, baseURL }) => {
+test("the server names your city, and refuses a spot that was typed in", async ({ playwright, baseURL }) => {
   const u = person();
   await db((d) => d.collection("users").insertOne(u));
   const me = await signIn(playwright, baseURL!, String(u._id));
-  const save = async (data: object) => (await me.post("/api/me/location", { data })).json();
-  expect(await save({ lng: 77.5946, lat: 12.9716, city: "Bengaluru" })).toMatchObject({ city: "Bengaluru", neighborhood: "" });
-  expect(await save({ lng: 77.6245, lat: 12.9352, city: "Bengaluru", neighborhood: "Koramangala" })).toMatchObject({ neighborhood: "Koramangala" });
+  const save = (data: object) => me.post("/api/me/location", { data });
+  expect(await (await save({ lng: 78.3489456, lat: 17.4401123, accuracy: 15, city: "Mumbai", neighborhood: "Bandra" })).json()).toMatchObject({ city: "Hyderabad" });
+  expect((await save({ lng: 77.5946, lat: 12.9716, accuracy: 15 })).status()).toBe(403);
+  expect((await me.get("/api/meet/feed")).status()).toBe(428);
 });
