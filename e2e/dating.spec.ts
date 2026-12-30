@@ -80,6 +80,7 @@ test("Home has one tab for your people, with friends only inside the filters", a
   await expect(only).toHaveAttribute("aria-checked", "true");
   await p.reload();
   await expect(p.getByRole("radio", { name: "Your people" })).toHaveAttribute("aria-checked", "true");
-  await p.getByRole("radio", { name: "Nearby" }).click(); // leave it as it was
+  // leave it as it was, and wait for that to be saved: the next tests read this feed
+  await Promise.all([p.waitForResponse((r) => r.url().includes("/api/meet/feed?from=everyone")), p.getByRole("radio", { name: "Nearby" }).click()]);
   await expect(p.getByRole("radio", { name: "Nearby" })).toHaveAttribute("aria-checked", "true");
 });
