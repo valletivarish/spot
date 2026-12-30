@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Loader2 } from "lucide-react";
+import { Check, Copy, Loader2 } from "lucide-react";
 import { locateText, type LocateCode } from "@/lib/locate";
 
 type Phone = "iphone" | "android" | "computer";
@@ -18,6 +18,16 @@ export function LocationNeeded({ code, busy, onTry }: { code: LocateCode | null;
   const [device] = useState<Phone>(phone);
   const t = code ? locateText(code) : { title: "Turn on your location", line: "Spot shows you the people, plans and groups around you, so it needs to know where you are." };
   const blocked = code === "denied" || code === "coarse";
+  const [copied, setCopied] = useState<boolean | null>(null); // false: this app won't let us copy, so show the link itself
+  const link = () => window.location.origin;
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(link());
+      setCopied(true);
+    } catch {
+      setCopied(false);
+    }
+  };
   const over = code === "held" || code === "off";
   return (
     <div>
@@ -32,8 +42,16 @@ export function LocationNeeded({ code, busy, onTry }: { code: LocateCode | null;
           ))}
         </ol>
       )}
+      {code === "inside" && (
+        <>
+          <button onClick={copy} className="press mt-6 flex h-14 w-full items-center justify-center gap-2 rounded-full bg-mint text-[16px] font-semibold text-white" style={{ boxShadow: "var(--shadow-mint)" }}>
+            {copied ? <><Check size={18} /> Link copied</> : <><Copy size={18} /> Copy link</>}
+          </button>
+          {copied === false && <p className="mt-3 select-all break-all text-[15px] font-semibold text-ink">{link()}</p>}
+        </>
+      )}
       {!over && (
-        <button onClick={onTry} disabled={busy} aria-busy={busy} className="press mt-6 flex h-14 w-full items-center justify-center gap-2 rounded-full bg-mint text-[16px] font-semibold text-white disabled:opacity-70" style={{ boxShadow: "var(--shadow-mint)" }}>
+        <button onClick={onTry} disabled={busy} aria-busy={busy} className={`press flex h-14 w-full items-center justify-center gap-2 rounded-full text-[16px] font-semibold disabled:opacity-70 ${code === "inside" ? "mt-2 text-ink-soft" : "mt-6 bg-mint text-white"}`} style={code === "inside" ? undefined : { boxShadow: "var(--shadow-mint)" }}>
           {busy ? <><Loader2 size={18} className="animate-spin" /> Finding you</> : code ? "Try again" : "Turn on location"}
         </button>
       )}

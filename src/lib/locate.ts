@@ -4,15 +4,21 @@ import { LOC_TEXT, type Fix, type LocCode } from "./fix";
 import { HERE_COOKIE } from "./here";
 
 export type Located = { city: string; neighborhood: string; state: string; moved: boolean };
-export type LocateCode = LocCode | "off" | "denied" | "lost" | "offline";
+export type LocateCode = LocCode | "inside" | "off" | "denied" | "lost" | "offline";
 
 const TEXT: Record<Exclude<LocateCode, LocCode>, { title: string; line: string }> = {
+  inside: { title: "Open Spot in your browser", line: "You're viewing Spot inside another app, and that app blocks location. Copy the link and open it in Chrome or Safari." },
   off: { title: "This browser can't share your location", line: "Open Spot in Chrome or Safari on your phone." },
   denied: { title: "Location is blocked", line: "Spot runs on where you are, so it can't open without it." },
   lost: { title: "We couldn't find you", line: "Check that location is switched on in your phone's settings, then try again." },
   offline: { title: "No connection", line: "Check your internet and try again." },
 };
 export const locateText = (c: LocateCode) => (c in TEXT ? TEXT[c as keyof typeof TEXT] : LOC_TEXT[c as LocCode]);
+
+/** A page opened inside another app (a link tapped in Instagram, say) has no location switch of its own to turn on. */
+export const insideApp = (ua: string) => /Electron\/|Claude\/|Instagram|FBAN|FBAV|FB_IAB|Snapchat|LinkedInApp|Line\/|; wv\)/.test(ua);
+/** What a refusal means here: something to switch on, or the wrong place to be. */
+export const refused = (ua: string): LocateCode => (insideApp(ua) ? "inside" : "denied");
 
 export class LocateError extends Error {
   constructor(public code: LocateCode, message?: string) {
@@ -35,7 +41,7 @@ export function readPosition(): Promise<Fix> {
     if (typeof navigator === "undefined" || !("geolocation" in navigator)) return reject(new LocateError("off"));
     navigator.geolocation.getCurrentPosition(
       ({ coords: c }) => resolve({ lat: c.latitude, lng: c.longitude, accuracy: c.accuracy, tampered: tampered() }),
-      (e) => reject(new LocateError(e.code === e.PERMISSION_DENIED ? "denied" : "lost")),
+      (e) => reject(new LocateError(e.code === e.PERMISSION_DENIED ? refused(navigator.userAgent) : "lost")),
       { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 },
     );
   });

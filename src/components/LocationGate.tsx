@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
-import { LocateError, isHere, locateMe, type LocateCode } from "@/lib/locate";
+import { LocateError, isHere, locateMe, refused, type LocateCode } from "@/lib/locate";
 import { LogoPulse } from "./Logo";
 import { LocationNeeded } from "./LocationNeeded";
 
@@ -58,7 +58,7 @@ export function LocationGate({ children }: { children: React.ReactNode }) {
     const refresh = () => !document.hidden && isOpen.current && (due() || !isHere()) && check();
     const changed = () => {
       if (perm?.state === "denied") {
-        setCode("denied");
+        setCode(refused(navigator.userAgent));
         setPassed(false);
       } else if (perm?.state === "granted") check();
     };
@@ -88,7 +88,7 @@ export function LocationGate({ children }: { children: React.ReactNode }) {
         <div className="rise mt-12 w-full max-w-[360px]">
           <LocationNeeded code={code} busy={busy} onTry={check} />
           <nav className="mt-5 flex justify-center gap-6 text-[14px] font-semibold text-ink-soft">
-            <Link href="/settings" className="press py-2">Settings</Link>
+            <Link href="/settings" className="press py-2">Your Spot account</Link>
           </nav>
         </div>
       )}
