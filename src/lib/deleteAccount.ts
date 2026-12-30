@@ -22,7 +22,7 @@ const chunks = <T,>(xs: T[], n = 200) => Array.from({ length: Math.ceil(xs.lengt
  *  comments         theirs deleted, and the comment count of each post they commented on is set from what is left
  *  recaps           theirs deleted; their likes removed
  *  vibes            removed from participants, hostId removed; vibeMessages of theirs deleted
- *  convos/messages  a thread the other person never wrote in is deleted; otherwise it stays for them, closed and marked deleted, with DELETED_ID where the person was (members, lastFrom, closedBy, request.from, message fromId)
+ *  convos/messages  a thread the other person never wrote in is deleted; otherwise it stays for them, closed and marked deleted, with DELETED_ID where the person was (members, lastFrom, closedBy, request.from, message fromId), and their three answers removed
  *  waves, chats, chatMessages (older)   deleted
  *  friendships, follows                 deleted
  *  datingLikes, datingMatches           deleted either way round; closedIds/passedIds/blockedIds in other users' rows lose their id
@@ -126,6 +126,7 @@ export async function deleteAccount(d: Db, userId: string): Promise<void> {
           ...(c.lastFrom === userId ? { lastFrom: DELETED_ID } : {}),
           ...(c.request?.from === userId ? { "request.from": DELETED_ID } : {}),
         },
+        $unset: { [`three.${userId}`]: "" },
       },
     );
   }

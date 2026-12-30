@@ -9,6 +9,9 @@ import { allow } from "@/lib/rateLimit";
 import { cleanId } from "@/lib/ids";
 import { datingPhotoOf, photoOf } from "@/lib/photos";
 import { hiddenFor } from "@/lib/dating";
+import { eveningVenues, sideOf } from "@/lib/dateVenues";
+import { eveningById } from "@/lib/evenings";
+import { threeView } from "@/lib/firstThree";
 import { convoKey, publish } from "@/lib/liveBus";
 import { callState } from "@/lib/calls";
 import { convoFor, typedCounts } from "@/lib/chatAccess";
@@ -35,10 +38,17 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   // a person who deleted their account leaves the thread behind, closed
   const closed = Boolean(convo.closed) || !other || (convo.kind === "dating" && (!me.datingJoinedAt || !other?.datingJoinedAt));
 
+  // a new match starts from the evening they said yes to, and three questions you both answer
+  const dating = convo.kind === "dating" && !closed && other;
+  const match = dating && !messages.some((m) => m.date) ? await d.collection("datingMatches").findOne({ pair: [myId, otherId].sort() }) : null;
+  const evening = match?.evening ? eveningById(match.evening, sideOf(me), sideOf(other!), await eveningVenues(d, me.city)) : null;
+
   return NextResponse.json({
     meId: myId,
     kind: convo.kind,
     closed,
+    evening: evening ? { ...evening, both: Boolean(match!.both) } : null,
+    three: dating ? threeView(id, convo.three, myId, otherId) : null,
     deleted: !other || Boolean(convo.deleted),
     gate: await gateFor(d, me, convo),
     call: callState(mine, theirs, closed),

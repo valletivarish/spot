@@ -1,12 +1,12 @@
 // Sound effects, synthesised with Web Audio: no files to load, nothing to license.
-// Every haptic plays a matching sound; big moments (like, nope, super, match,
+// Every haptic plays a matching sound; big moments (like, nope, match,
 // switching worlds, send) have their own. Quiet by design, and on iOS they follow
 // the silent switch ("ambient" audio session) and mix with music instead of stopping it.
 // Users can turn sounds off in Settings (stored on this device).
 
 export type Sfx =
   | "tick" | "tab" | "tap" | "success" | "warning" | "heavy"
-  | "like" | "nope" | "super" | "match" | "send" | "toDating" | "toFriends" | "open";
+  | "like" | "nope" | "match" | "send" | "toDating" | "toFriends" | "open";
 
 const KEY = "spot:sound";
 let ctx: AudioContext | null = null;
@@ -126,11 +126,6 @@ const PLAY: Record<Sfx, () => void> = {
     swish(1800, 400, 0.02, 0.3, 0.14);
   },
   // a sparkling arpeggio that keeps climbing
-  super: () => {
-    [1047, 1319, 1568, 2093, 2637].forEach((f, k) => bell(f, k * 0.055, 0.55, 0.13));
-    note(262, 0, 0.5, { type: "triangle", vol: 0.18, f1: 523 });
-    swish(500, 6000, 0, 0.6, 0.1);
-  },
   // a bright chord that blooms, then a high answer
   match: () => {
     [523, 659, 784, 988].forEach((f, k) => bell(f, k * 0.07, 1.4, 0.16));

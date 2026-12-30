@@ -73,6 +73,7 @@ export interface User {
   films?: string[]; // up to five they'd watch again
   feed?: { from?: string; fields?: string[] }; // what they want Home to show
   fields?: string[];
+  datingToday?: import("./datingRank").Today; // the five people picked for today
   passedIds?: Id[]; // people passed in dating discover (kept out of the stack)
   blockedIds?: Id[]; // people this user blocked (hidden everywhere, both directions)
   createdAt: Date;

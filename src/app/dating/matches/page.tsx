@@ -4,7 +4,9 @@ import { useEffect, useState } from "react";
 import { AnimatePresence } from "framer-motion";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Heart, MessageCircle, CalendarHeart, ChevronRight, Star } from "lucide-react";
+import { Heart, MessageCircle, CalendarHeart, ChevronRight } from "lucide-react";
+import { placeOf } from "@/components/Evening";
+import type { Evening } from "@/lib/evenings";
 import { fmtWhen } from "@/components/DateInvite";
 import { Skeleton } from "@/components/Skeleton";
 import { haptic } from "@/lib/haptics";
@@ -21,7 +23,7 @@ type Match = {
 };
 // a deleted account keeps its whole label; there is no first name to cut
 const first = (n: string) => (n === "Deleted account" ? n : n.split(" ")[0]);
-type Liker = { id: string; name: string; age: number | null; photo: string; super?: boolean };
+type Liker = { id: string; name: string; age: number | null; photo: string; evening: Evening; /** they picked this one themselves */ asked: boolean };
 type DateRow = { convoId: string; name: string; photo: string; place: string; at: string; status: "accepted" | "pending" };
 
 // matched in the last two days: gets the rose ring and a "New" tag
@@ -51,7 +53,7 @@ export default function Matches() {
       const r = await fetch("/api/dating/discover", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ targetId: l.id, action: "like" }),
+        body: JSON.stringify({ targetId: l.id, action: "like", evening: l.evening.id }),
       });
       const d = await r.json().catch(() => ({}));
       if (r.status === 409) {
@@ -80,7 +82,19 @@ export default function Matches() {
     }
   }
 
-  async function openChat(targetId: string) {
+  /** A quiet no: they're never told. */
+  async function decline(l: Liker) {
+    if (busyId) return;
+    setBusyId(l.id);
+    setNote("");
+    const r = await fetch("/api/dating/discover", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ targetId: l.id, action: "pass" }) }).catch(() => null);
+    setBusyId("");
+    haptic(r?.ok ? "tick" : "warning");
+    if (!r?.ok) return setNote("Couldn't save that. Try again.");
+    setData((cur) => cur && { ...cur, likedMe: cur.likedMe.filter((x) => x.id !== l.id) });
+  }
+
+  async function openChat(targetId: string, plan = false) {
     if (busyId) return;
     setBusyId(targetId);
     setNote("");
@@ -91,7 +105,7 @@ export default function Matches() {
         body: JSON.stringify({ targetId, kind: "dating" }),
       });
       const d = await r.json().catch(() => ({}));
-      if (d.convoId) router.push(`/chat/${d.convoId}`);
+      if (d.convoId) router.push(`/chat/${d.convoId}${plan ? "?plan=1" : ""}`);
       else {
         setMatch(null); // the match screen would cover the message
         setNote(d.error || "Couldn't open the chat. Try again.");
@@ -182,7 +196,7 @@ export default function Matches() {
         <p className="mt-1.5 text-[13px] text-ink-faint">
           {data.matches.length > 0
             ? `${data.matches.length} ${data.matches.length === 1 ? "match" : "matches"}${fresh.length ? ` · ${fresh.length} new` : ""}`
-            : "When you both like each other, they show up here"}
+            : "When you both say yes, they show up here"}
         </p>
       </header>
 
@@ -218,37 +232,29 @@ export default function Matches() {
       {/* people who liked me first and are waiting on my answer: shown in full, no blur, no paywall */}
       {data.likedMe.length > 0 && (
         <section className="mb-6" aria-labelledby="liked-you">
-          <div className="mb-2.5 flex items-baseline justify-between">
-            <h2 id="liked-you" className="font-display text-[22px] font-semibold text-ink">Liked you</h2>
-            <span className="text-[12px] text-ink-faint">Tap to like back</span>
-          </div>
-          <div className="no-bar -mx-4 flex snap-x scroll-px-4 gap-3 overflow-x-auto px-4 pb-1">
+          <h2 id="liked-you" className="font-display text-[22px] font-semibold text-ink">They&apos;d go out with you</h2>
+          <ul className="mt-3 space-y-3">
             {data.likedMe.map((l) => (
-              <button
-                key={l.id}
-                onClick={() => likeBack(l)}
-                disabled={!!busyId}
-                aria-label={`Like back ${l.name}${l.age ? `, ${l.age}` : ""}${l.super ? ", super liked you" : ""}`}
-                className="press relative w-[112px] shrink-0 snap-start overflow-hidden rounded-2xl bg-surface-2 text-left disabled:opacity-70"
-                style={{ boxShadow: l.super ? "0 0 0 2px var(--ember), var(--shadow-card)" : "var(--shadow-card)" }}
-              >
-                <img src={l.photo} alt="" className="aspect-[3/4] w-full object-cover" />
-                <div className="absolute inset-0 bg-gradient-to-t from-[#0b0707]/90 via-transparent via-50% to-transparent" />
-                {l.super && (
-                  <span className="absolute left-2 top-2 flex items-center gap-1 rounded-full bg-ember px-2 py-1 text-[12px] font-semibold text-bg">
-                    <Star size={10} fill="currentColor" /> Super liked you
-                  </span>
-                )}
-                <span className="absolute right-2 top-2 grid size-7 place-items-center rounded-full bg-rose text-white" aria-hidden>
-                  <Heart size={13} fill="currentColor" />
-                </span>
-                <p className="absolute inset-x-0 bottom-0 flex items-baseline gap-1 p-2.5 font-display text-[17px] leading-none text-white">
-                  <span className="truncate">{first(l.name)}</span>
-                  {l.age != null && <span className="tnum text-[14px] font-normal text-white/80">{l.age}</span>}
-                </p>
-              </button>
+              <li key={l.id} className="flex overflow-hidden rounded-[24px] bg-surface">
+                <div className="relative w-[29%] shrink-0 bg-surface-2">
+                  <img src={l.photo} alt="" className="absolute inset-0 h-full w-full object-cover" />
+                </div>
+                <div className="min-w-0 flex-1 p-4">
+                  <p className="flex items-baseline gap-1.5 font-display text-[21px] font-semibold leading-none text-ink">
+                    <span className="truncate">{first(l.name)}</span>
+                    {l.age != null && <span className="tnum text-[16px] font-normal text-ink-soft">{l.age}</span>}
+                  </p>
+                  <p className="mt-2 text-[13px] text-ink-soft">{l.asked ? "Said yes to" : "You could start with"}</p>
+                  <p className="text-[15.5px] font-semibold leading-snug text-ink">{l.evening.title}</p>
+                  <p className="mt-1 text-[13px] leading-snug text-ink-soft">{l.evening.at ? `${fmtWhen(l.evening.at)}. ` : ""}{placeOf(l.evening)}</p>
+                  <div className="mt-3 flex gap-2">
+                    <button onClick={() => likeBack(l)} disabled={!!busyId} aria-label={`Say yes to ${l.name}`} className="press h-11 flex-1 whitespace-nowrap rounded-full bg-rose px-3 text-[14.5px] font-semibold text-white disabled:opacity-60">I&apos;d go too</button>
+                    <button onClick={() => decline(l)} disabled={!!busyId} aria-label={`Pass on ${l.name}`} className="press h-11 rounded-full border border-line-strong px-3.5 text-[14.5px] font-semibold text-ink-soft disabled:opacity-60">Pass</button>
+                  </div>
+                </div>
+              </li>
             ))}
-          </div>
+          </ul>
           {note && <p role="status" className="mt-2.5 text-[13px] text-ink-soft">{note}</p>}
         </section>
       )}
@@ -277,9 +283,9 @@ export default function Matches() {
             <Heart size={24} />
           </span>
           <h2 className="mt-4 font-display text-[22px] font-semibold text-ink">No matches yet</h2>
-          <p className="mt-1.5 max-w-[26ch] text-sm text-ink-soft">Like a few people on Discover and the mutual ones land here</p>
+          <p className="mt-1.5 max-w-[26ch] text-sm text-ink-soft">Say yes to an evening. When they say yes too, they land here</p>
           <Link href="/dating" className="press mt-5 rounded-full bg-gradient-to-r from-[#ff6a8b] to-rose-deep px-5 py-2.5 text-sm font-semibold text-white">
-            Start swiping
+            See today&apos;s five
           </Link>
         </div>
       ) : (
@@ -359,7 +365,7 @@ export default function Matches() {
               // they are a match now: refresh so they show up under Say hello
               fetch("/api/dating/matches").then((r) => r.json()).then((d) => setData((cur) => cur && { ...cur, matches: d.matches ?? cur.matches })).catch(() => {});
             }}
-            onChat={() => openChat(match.id)}
+            onChat={(plan) => openChat(match.id, plan)}
           />
         )}
       </AnimatePresence>

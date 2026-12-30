@@ -86,7 +86,7 @@ export function feetInches(cm: number): string {
 export function inCommon(
   me: { details?: DatingDetails; interests?: string[]; films?: string[] },
   them: { details?: DatingDetails; interests?: string[]; films?: string[] },
-  extra: { samePlans?: string[]; mutualFriends?: number } = {},
+  extra: { samePlans?: string[]; mutualFriends?: number; addaBoth?: number; addaSame?: number } = {},
   label: (interest: string) => string = (x) => x,
 ): string[] {
   const out: string[] = [];
@@ -94,6 +94,7 @@ export function inCommon(
   const b = them.details ?? {};
   if (extra.samePlans?.length) out.push(`You were both at ${extra.samePlans[0]}`);
   if (extra.mutualFriends) out.push(extra.mutualFriends === 1 ? "1 friend in common" : `${extra.mutualFriends} friends in common`);
+  if ((extra.addaBoth ?? 0) >= 3 && extra.addaSame! / extra.addaBoth! >= 0.5) out.push(`Same answer to ${extra.addaSame} of ${extra.addaBoth} Adda questions`);
   if (a.intent && a.intent === b.intent) out.push(`Both want ${intentOf(a.intent)!.label.toLowerCase()}`);
   const [film] = sharedFilms(me.films, them.films);
   if (film) out.push(`You'd both watch ${film} again`);

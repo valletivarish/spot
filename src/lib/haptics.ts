@@ -14,7 +14,7 @@ const PATTERN: Record<Haptic, number | number[]> = {
   tap: 12, // an action went through: like, send, swipe
   success: [12, 60, 20], // you're in, joined, posted, matched
   warning: [20, 50, 20, 50, 20], // something failed: wrong code, could not post
-  heavy: 26, // big gestures: super like, switching worlds
+  heavy: 26, // big gestures: switching worlds
 };
 
 const KEY = "spot:haptics";

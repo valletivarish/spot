@@ -1,19 +1,17 @@
 "use client";
 import { motion } from "framer-motion";
-import { Heart, Star, X } from "lucide-react";
+import { Heart, X } from "lucide-react";
 
-export type ReactionKind = "like" | "pass" | "super";
+export type ReactionKind = "like" | "pass";
 
 // Fixed offsets so server and client agree and every play looks the same.
 const FLOAT = [-70, -34, 4, 38, 72, -52, 56];
-const SPRAY = Array.from({ length: 12 }, (_, k) => (k / 12) * Math.PI * 2 + 0.2);
 
 /** One-shot reaction over the deck: plays once per key, then sits invisible. */
 export function Reaction({ kind }: { kind: ReactionKind }) {
   return (
     <div className="pointer-events-none absolute inset-0 z-20 grid place-items-center overflow-visible" aria-hidden>
       {kind === "like" && <Like />}
-      {kind === "super" && <Super />}
       {kind === "pass" && <Nope />}
     </div>
   );
@@ -42,45 +40,6 @@ function Like() {
           <Heart size={22} fill="currentColor" strokeWidth={0} />
         </motion.div>
       ))}
-    </>
-  );
-}
-
-function Super() {
-  return (
-    <>
-      {[0, 0.12].map((d) => (
-        <motion.div
-          key={d}
-          className="absolute size-40 rounded-full border-[3px] border-ember"
-          initial={{ scale: 0.4, opacity: 0.9 }}
-          animate={{ scale: 2.6, opacity: 0 }}
-          transition={{ duration: 0.8, delay: 0.1 + d, ease: [0.16, 1, 0.3, 1] }}
-        />
-      ))}
-      <motion.div
-        className="text-ember drop-shadow-[0_10px_34px_rgba(255,178,122,0.7)]"
-        initial={{ scale: 0.2, rotate: -90, opacity: 0 }}
-        animate={{ scale: [0.2, 1.35, 1, 1.2], rotate: [-90, 10, 0, 0], opacity: [0, 1, 1, 0], y: [0, 0, 0, -50] }}
-        transition={{ duration: 0.7, times: [0, 0.3, 0.62, 1], ease: "easeOut" }}
-      >
-        <Star size={124} fill="currentColor" strokeWidth={0} />
-      </motion.div>
-      {SPRAY.map((a, k) => {
-        const r = 130 + (k % 3) * 35;
-        const Icon = k % 2 ? Heart : Star;
-        return (
-          <motion.div
-            key={k}
-            className={`absolute ${k % 2 ? "text-rose" : "text-ember"}`}
-            initial={{ x: 0, y: 0, opacity: 0, scale: 0.3 }}
-            animate={{ x: Math.cos(a) * r, y: Math.sin(a) * r - 30, opacity: [0, 1, 0], scale: [0.3, 1, 0.6], rotate: k * 30 }}
-            transition={{ duration: 0.75, delay: 0.14, ease: [0.16, 1, 0.3, 1] }}
-          >
-            <Icon size={18 + (k % 3) * 5} fill="currentColor" strokeWidth={0} />
-          </motion.div>
-        );
-      })}
     </>
   );
 }
