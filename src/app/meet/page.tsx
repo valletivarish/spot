@@ -285,8 +285,8 @@ export default function Home() {
             )}
             {feed.length === 0 && !feedFailed && (
               <div className="rise mx-4 rounded-3xl border border-dashed border-line-strong bg-surface px-6 py-10 text-center">
-                <p className="font-display text-lg font-semibold text-ink">{pref.fields.length ? "Nothing from those fields yet" : pref.from === "everyone" ? "Nobody has shared their day yet" : pref.from === "friends" ? "Nothing from friends yet" : "Nothing from people you follow yet"}</p>
-                <p className="mt-1 text-[13px] text-ink-soft">{pref.from === "everyone" && !pref.fields.length ? "Post your morning chai, your run, your dinner. People nearby will see it." : "Switch to Nearby to see everyone, or find more people to follow."}</p>
+                <p className="font-display text-lg font-semibold text-ink">{pref.fields.length ? "Nothing from those fields yet" : pref.from === "everyone" ? "Nobody has shared their day yet" : pref.from === "friends" ? "Nothing from friends yet" : "Nothing from your people yet"}</p>
+                <p className="mt-1 text-[13px] text-ink-soft">{pref.from === "everyone" && !pref.fields.length ? "Post your morning chai, your run, your dinner. People nearby will see it." : "Switch to Nearby to see everyone, or make friends and follow people."}</p>
               </div>
             )}
             {feed.map((p, i) => (

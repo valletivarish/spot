@@ -150,6 +150,14 @@ select:focus-visible {
   outline: 2px solid color-mix(in srgb, var(--focus) 55%, transparent);
   outline-offset: -1px;
 }
+/* A field with no box of its own, inside a rounded one: the ring goes on the box you can see. */
+[class*="rounded-"]:has(> input.bg-transparent:focus-visible) {
+  outline: 2px solid color-mix(in srgb, var(--focus) 55%, transparent);
+  outline-offset: -1px;
+}
+[class*="rounded-"] > input.bg-transparent:focus-visible {
+  outline: none;
+}
 input:is([type="checkbox"], [type="radio"], [type="range"]):focus-visible,
 [role="slider"]:focus-visible,
 a:focus-visible,

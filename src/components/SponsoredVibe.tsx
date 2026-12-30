@@ -39,7 +39,7 @@ export function SponsoredVibe() {
         <span className="size-[72px] shrink-0 rounded-2xl bg-surface-2" />
       )}
       <div className="min-w-0 flex-1">
-        <p className="truncate pr-8 text-[12px] text-ink-faint">{adLabel(ad)}</p>
+        <p className="truncate pr-8 text-[12.5px] text-ink-soft">{adLabel(ad)}</p>
         <h3 className="mt-0.5 line-clamp-2 font-display text-[16px] font-semibold leading-snug text-ink">{ad.headline}</h3>
         <p className="mt-1 truncate text-[13px]"><span className="font-semibold text-ink-soft">{ad.business.name}</span> · <span className="font-semibold text-mint-deep">{ad.ctaLabel}</span></p>
       </div>

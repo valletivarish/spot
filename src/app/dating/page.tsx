@@ -13,9 +13,9 @@ import {
   useMotionValueEvent,
   type PanInfo,
 } from "framer-motion";
-import { Heart, X, BadgeCheck, MapPin, RotateCcw, RefreshCw, Sparkles, ChevronUp, Star, SlidersHorizontal, MessageCircle } from "lucide-react";
+import { ArrowRight, Heart, X, BadgeCheck, MapPin, RotateCcw, RefreshCw, Sparkles, ChevronUp, Star, SlidersHorizontal, MessageCircle } from "lucide-react";
 import type { FeedAd } from "@/components/SponsoredCard";
-import { adLabel, openAd } from "@/components/AdMeta";
+import { AdMenu, openAd } from "@/components/AdMeta";
 import { Skeleton } from "@/components/Skeleton";
 import { LikeBurst } from "@/components/LikeBurst";
 import { Reaction, type ReactionKind } from "@/components/Reaction";
@@ -245,27 +245,30 @@ function ProfileSheet({ card, onClose, onPass, onLike, likePaused }: { card: Car
 }
 
 
-function CardFace({ card, onCta, onInfo, bare }: { card: Card; onCta?: (ad: FeedAd) => void; onInfo?: (card: Card) => void; bare?: boolean }) {
+function CardFace({ card, onCta, onHide, onInfo, bare }: { card: Card; onCta?: (ad: FeedAd) => void; onHide?: () => void; onInfo?: (card: Card) => void; bare?: boolean }) {
   if (card.ad) {
     const ad = card.ad;
     return (
-      <div className="absolute inset-0 overflow-hidden rounded-[32px] bg-surface-2" style={{ boxShadow: "var(--shadow-card)" }}>
-        <img src={ad.cover} alt="" className="h-full w-full object-cover" draggable={false} />
-        <div className="photo-scrim absolute inset-0" />
-        <span className="absolute left-4 top-4 max-w-[80%] truncate rounded-full bg-white/15 px-3 py-1.5 text-[12px] font-semibold text-white backdrop-blur-md">{adLabel(ad)}</span>
-        <div className="absolute inset-x-0 bottom-0 p-5">
-          <p className="text-[12px] font-semibold text-white/80">{ad.business.name}</p>
-          <h2 className="mt-1 font-display text-[1.9rem] font-normal leading-tight text-white">{ad.headline}</h2>
-          {ad.body && <p className="mt-1.5 max-w-[34ch] text-[14px] leading-snug text-white/80">{ad.body}</p>}
-          {onCta && (
-            <button
-              onClick={(e) => { e.stopPropagation(); onCta(ad); }}
-              onPointerDown={(e) => e.stopPropagation()}
-              className="press mt-4 w-full rounded-full bg-white py-3 text-center text-[15px] font-semibold text-bg"
-            >
-              {ad.ctaLabel}
-            </button>
-          )}
+      // light paper with a wide photo: nothing about it should look like a person's card
+      <div className="theme-day absolute inset-0 flex flex-col overflow-hidden rounded-[32px] bg-surface text-ink" style={{ boxShadow: "var(--shadow-card)" }}>
+        <div className="flex shrink-0 items-center gap-2 py-3 pl-5 pr-3">
+          <span className="rounded-md bg-ink px-2 py-0.5 text-[12px] font-semibold text-bg">Ad</span>
+          <span className="min-w-0 flex-1 truncate text-[13.5px] font-semibold text-ink">{ad.business.name}</span>
+          {onHide ? <span onPointerDown={(e) => e.stopPropagation()}><AdMenu ad={ad} onHide={onHide} /></span> : <span className="size-8" />}
+        </div>
+        <img src={ad.cover} alt="" className="min-h-0 w-full flex-1 object-cover" draggable={false} />
+        <div className="shrink-0 p-5 [@media(max-height:700px)]:p-4">
+          <h2 className="font-display text-[24px] [@media(max-height:700px)]:line-clamp-1 [@media(max-height:700px)]:text-[20px] font-semibold leading-tight text-ink">{ad.headline}</h2>
+          {ad.body && <p className="mt-1.5 max-w-[34ch] text-[14.5px] leading-snug text-ink-soft [@media(max-height:700px)]:hidden">{ad.body}</p>}
+          {ad.reason && ad.reason !== "Sponsored" && <p className="mt-1.5 text-[13px] text-ink-soft [@media(max-height:700px)]:hidden">{ad.reason}</p>}
+          <button
+            tabIndex={onCta ? undefined : -1}
+            onClick={(e) => { e.stopPropagation(); onCta?.(ad); }}
+            onPointerDown={(e) => e.stopPropagation()}
+            className="press mt-4 h-12 w-full rounded-full bg-ink text-center [@media(max-height:700px)]:mt-3 [@media(max-height:700px)]:h-11 text-[15px] font-semibold text-bg"
+          >
+            {ad.ctaLabel}
+          </button>
         </div>
       </div>
     );
@@ -761,6 +764,15 @@ export default function DatingDiscover() {
     [router]
   );
 
+  /** "Hide this ad": take it out of the deck, and keep your place and what you can undo. */
+  function dropAd() {
+    const past = gone.current.slice(0, i).map((c, j) => ({ c, e: exits.current[j] })).filter((z) => !z.c.ad);
+    gone.current = past.map((z) => z.c);
+    exits.current = past.map((z) => z.e);
+    setAd(null);
+    setI(past.length);
+  }
+
   function onDragStart(e: PointerEvent | MouseEvent | TouchEvent) {
     dragging.current = true;
     stampOn.set(1);
@@ -1012,7 +1024,7 @@ export default function DatingDiscover() {
                 animate={{ scale: 1 }}
                 transition={{ type: "spring", stiffness: 400, damping: 32 }}
               >
-                <CardFace card={top} onCta={onAdCta} onInfo={() => setDetailOpen(true)} />
+                <CardFace card={top} onCta={onAdCta} onHide={dropAd} onInfo={() => setDetailOpen(true)} />
               </motion.div>
               {!top.ad && (
                 <>
@@ -1043,7 +1055,15 @@ export default function DatingDiscover() {
         )}
       </div>
 
-      {!done && (
+      {top?.ad && (
+        // no heart, no cross: you can't like or turn down an advert
+        <div className="relative mx-auto flex h-24 w-full max-w-[400px] shrink-0 items-center justify-center [@media(max-height:700px)]:h-[88px]">
+          <button onClick={() => fling(top, "pass", 0, true)} className="press flex h-12 items-center gap-2 rounded-full border border-line-strong px-7 text-[15px] font-semibold text-ink">
+            Skip ad <ArrowRight size={17} />
+          </button>
+        </div>
+      )}
+      {!done && !top.ad && (
         <div className="relative mx-auto flex w-full max-w-[400px] shrink-0 items-center justify-center gap-4 py-4 [@media(max-height:700px)]:py-3">
           <AnimatePresence>
             {pausedHint && (

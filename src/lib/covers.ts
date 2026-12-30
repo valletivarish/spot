@@ -28,13 +28,10 @@ export const BUSINESS_PHOTOS: Record<string, readonly string[]> = {
   delivery: ["1617347454431-f49d7ff5c3b1", "1607130232670-52123ba5be5c", "1727890193720-c1f19c60e966"],
 };
 
-/** Generic Indian neighbourhood-at-dusk fallbacks for unknown categories. */
+/** Indian streets at dusk for anything without its own photo. They stand in for any city, so no landmarks and nobody in close-up. */
 export const NEIGHBOURHOOD_PHOTOS: readonly string[] = [
   "1760782066513-efa92ad79646",
   "1589820745206-c6b6d3602361",
-  "1589820745312-e04227bf8843",
-  "1770021601385-af0bf0136762",
-  "1787044050216-19d30c0aeaf5",
 ];
 
 const url = (id: string, w: number) => `https://images.unsplash.com/photo-${id}?w=${w}&q=70&auto=format&fit=crop`;
@@ -59,6 +56,12 @@ export function coverFor(category: string, seed: string, w = 1200): string {
 /** Deterministic photo for a business or ad of `category` (bizType), keyed on a stable seed. */
 export function businessPhotoFor(category: string, seed: string, w = 800): string {
   return url(pick(BUSINESS_PHOTOS[category], seed), w);
+}
+
+/** An ad's photo: what the business is, else the activity it's about. Only then a street scene, which can have strangers in it. */
+export function adPhotoFor(category: string, interests: unknown, seed: string, w = 800): string {
+  const about = Array.isArray(interests) ? interests.find((x) => ACTIVITY_COVERS.has(x)) : undefined;
+  return !BUSINESS_PHOTOS[category] && about ? coverFor(about, seed, w) : businessPhotoFor(category, seed, w);
 }
 
 /** A cover URL from the API shrunk for a thumbnail: the 240px file for local covers, w=240 for stock photos. */
