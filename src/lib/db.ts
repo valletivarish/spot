@@ -68,6 +68,8 @@ function ensureIndexes(d: Db) {
     // one perk code per person per perk (also made by the seed), and no two people with the same code
     index("redemptions", { offerId: 1, userId: 1 }, { unique: true }),
     index("redemptions", { code: 1 }, { unique: true }),
+    index("locationFlags", { createdAt: 1 }, { expireAfterSeconds: 30 * 86400 }),
+    index("locationFlags", { userId: 1, createdAt: -1 }),
     index("rateLimits", { expireAt: 1 }, { expireAfterSeconds: 0 }),
   ]);
 }

@@ -37,6 +37,7 @@ const chunks = <T,>(xs: T[], n = 200) => Array.from({ length: Math.ceil(xs.lengt
  *  photos           all deleted
  *  flags            user-scoped rules for them removed
  *  customerContacts rows with their phone number deleted (and their opt-in ledger rows)
+ *  locationFlags    deleted
  *  rateLimits       their counters deleted
  *  audit            left alone (a record of what staff did, which holds the id only as a target)
  *  users            last
@@ -71,6 +72,7 @@ export async function deleteAccount(d: Db, userId: string): Promise<void> {
 
   // 3. Saturday Table
   await d.collection("tableSignups").deleteMany({ userId });
+  await d.collection("locationFlags").deleteMany({ userId });
   await d.collection("tables").updateMany({ memberIds: userId }, { $pull: { memberIds: userId } } as never);
 
   // 4. posts: theirs go with their comments and notifications; their marks on others' posts go

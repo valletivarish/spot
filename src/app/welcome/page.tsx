@@ -53,7 +53,7 @@ export default function Welcome() {
         return;
       }
       haptic("success");
-      router.push(d.complete ? takeNext("/") : "/onboarding");
+      router.push(d.complete ? takeNext("/meet") : "/onboarding");
     } catch {
       setError("No connection. Check your internet and try again");
     } finally { setBusy(false); }

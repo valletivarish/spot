@@ -2,7 +2,9 @@ import { cookies } from "next/headers";
 import { ObjectId } from "mongodb";
 import { db } from "./collections";
 import type { User } from "./types";
-import { SESSION_COOKIE as COOKIE, SESSION_DAYS, makeSession, readSession } from "./sessionToken";
+import { LOCATED_COOKIE, SESSION_COOKIE as COOKIE, SESSION_DAYS, makeLocated, makeSession, readSession } from "./sessionToken";
+import { LOCATED_MINS } from "./fix";
+import { HERE_COOKIE } from "./here";
 
 const versionOf = (u: User | null) => Number(u?.sessionVersion ?? 0);
 
@@ -33,9 +35,24 @@ export async function setSession(userId: string): Promise<void> {
     path: "/",
     maxAge: SESSION_DAYS * 86400,
   });
+  await clearLocated(); // whoever was signed in here before, this person shares their own
 }
 
 export async function clearSession(): Promise<void> {
   const jar = await cookies();
   jar.delete(COOKIE);
+  await clearLocated();
+}
+
+/** Their location was just checked: Friends and Dating open for a while. */
+export async function setLocated(userId: string): Promise<void> {
+  const jar = await cookies();
+  const opts = { sameSite: "lax", secure: process.env.NODE_ENV === "production", path: "/", maxAge: LOCATED_MINS * 60 } as const;
+  jar.set(LOCATED_COOKIE, makeLocated(userId.toLowerCase(), LOCATED_MINS), { ...opts, httpOnly: true });
+  jar.set(HERE_COOKIE, "1", opts);
+}
+export async function clearLocated(): Promise<void> {
+  const jar = await cookies();
+  jar.delete(LOCATED_COOKIE);
+  jar.delete(HERE_COOKIE);
 }

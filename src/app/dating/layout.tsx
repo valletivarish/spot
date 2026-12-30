@@ -7,6 +7,7 @@ import { motion } from "framer-motion";
 import { Flame, Heart, Loader2, User } from "lucide-react";
 import { haptic } from "@/lib/haptics";
 import { endStaleSession } from "@/lib/staleSession";
+import { LocationGate } from "@/components/LocationGate";
 import { TabIcon } from "@/components/TabIcon";
 import { WorldToggle } from "@/components/WorldToggle";
 import { RouteSkeleton, PendingFlag } from "@/components/RouteSkeleton";
@@ -18,6 +19,14 @@ const TABS = [
 ];
 
 export default function DatingLayout({ children }: { children: React.ReactNode }) {
+  return (
+    <LocationGate>
+      <Shell>{children}</Shell>
+    </LocationGate>
+  );
+}
+
+function Shell({ children }: { children: React.ReactNode }) {
   const path = usePathname();
   const [pending, setPending] = useState(false); // a tab was tapped and its screen is still on the way
   const router = useRouter();

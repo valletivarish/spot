@@ -5,7 +5,7 @@ import { dobLabel } from "@/lib/dob";
 import type { Field, WorkKind } from "@/lib/work";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Check, Loader2 } from "lucide-react";
+import { ArrowLeft, Check, Loader2, MapPin } from "lucide-react";
 import { DEFAULT_CATEGORIES } from "@/lib/config";
 import { Skeleton } from "@/components/Skeleton";
 import { haptic } from "@/lib/haptics";
@@ -14,14 +14,13 @@ import { Oops, errorOf, useOops } from "../../plans/oops";
 
 const cats = DEFAULT_CATEGORIES as { id: string; label: string }[];
 const MAX_INTERESTS = 8;
-type Form = { name: string; bio: string; neighborhood: string; interests: string[]; workKind: WorkKind | ""; fields: Field[] };
+type Form = { name: string; bio: string; interests: string[]; workKind: WorkKind | ""; fields: Field[] };
 
 export default function EditProfile() {
   const router = useRouter();
   const [f, setF] = useState<Form | null>(null);
-  const [areas, setAreas] = useState<string[]>([]);
   const [photo, setPhoto] = useState({ url: "", own: false });
-  const [born, setBorn] = useState({ dob: "" });
+  const [born, setBorn] = useState({ dob: "", place: "" });
   const [busy, setBusy] = useState(false);
   const [msg, oops] = useOops();
 
@@ -30,9 +29,8 @@ export default function EditProfile() {
       .then((r) => r.json())
       .then((d) => {
         if (d.error) return;
-        setF({ name: d.name ?? "", bio: d.bio ?? "", neighborhood: d.neighborhood ?? "", interests: d.interestIds ?? [], workKind: d.workKind ?? "", fields: d.fields ?? [] });
-        setBorn({ dob: d.dob ?? "" });
-        setAreas(d.areas ?? []);
+        setF({ name: d.name ?? "", bio: d.bio ?? "", interests: d.interestIds ?? [], workKind: d.workKind ?? "", fields: d.fields ?? [] });
+        setBorn({ dob: d.dob ?? "", place: [d.neighborhood, d.city].filter(Boolean).join(", ") });
         setPhoto({ url: d.photo ?? "", own: Boolean(d.hasPhoto) });
       })
       .catch(() => {});
@@ -45,8 +43,7 @@ export default function EditProfile() {
       const r = await fetch("/api/meet/me", {
         method: "PATCH",
         headers: { "content-type": "application/json" },
-        // only send the area when it is one the server knows, so an unlisted old value doesn't block saving
-        body: JSON.stringify({ ...f, neighborhood: areas.includes(f.neighborhood) ? f.neighborhood : undefined }),
+        body: JSON.stringify(f),
       });
       if (r.ok) {
         haptic("success");
@@ -105,18 +102,12 @@ export default function EditProfile() {
             />
           </label>
 
-          {areas.length > 0 && (
-            <label className="block">
-              <span className="mb-1.5 block text-[13px] font-semibold text-ink-faint">Neighbourhood</span>
-              <select value={f.neighborhood} onChange={(e) => setF({ ...f, neighborhood: e.target.value })} className={field}>
-                {!areas.includes(f.neighborhood) && <option value={f.neighborhood}>{f.neighborhood || "Pick one"}</option>}
-                {areas.map((a) => (
-                  <option key={a} value={a}>
-                    {a}
-                  </option>
-                ))}
-              </select>
-            </label>
+          {born.place && (
+            <div>
+              <span className="mb-1.5 block text-[13px] font-semibold text-ink-soft">Where you are</span>
+              <p className="flex items-center gap-2 rounded-2xl bg-surface-2 px-4 py-3.5 text-[15px] font-medium text-ink"><MapPin size={16} className="shrink-0 text-mint-deep" /> {born.place}</p>
+              <p className="mt-1.5 text-[12.5px] text-ink-soft">From your phone&apos;s location, so it&apos;s always real. It updates when you move.</p>
+            </div>
           )}
 
           {born.dob && (

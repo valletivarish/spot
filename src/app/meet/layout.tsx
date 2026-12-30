@@ -1,5 +1,6 @@
 "use client";
 
+import { LocationGate } from "@/components/LocationGate";
 import { DobGate } from "@/components/DobGate";
 import Link from "next/link";
 import { endStaleSession } from "@/lib/staleSession";
@@ -32,6 +33,14 @@ const TABS = [
 ];
 
 export default function MeetLayout({ children }: { children: React.ReactNode }) {
+  return (
+    <LocationGate>
+      <Shell>{children}</Shell>
+    </LocationGate>
+  );
+}
+
+function Shell({ children }: { children: React.ReactNode }) {
   const path = usePathname();
   // One ad per screen, never two: Home, Plans and Nearby carry theirs in the list,
   // so the slim strip above the tab bar is only on Inbox (and can be closed for the visit).

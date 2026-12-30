@@ -40,6 +40,9 @@ export interface User {
   neighborhood?: string; // e.g. "Gachibowli"
   city?: string; // e.g. "Hyderabad"
   location?: GeoPoint;
+  state?: string; // from their location
+  locatedAt?: Date; // when their location was last checked
+  locationHoldUntil?: Date; // too many fake locations: Friends and Dating are shut until then
   interests: string[]; // category ids
   skills: UserSkill[];
   availability?: string[]; // e.g. ["weekday-evening","weekend-morning"]
