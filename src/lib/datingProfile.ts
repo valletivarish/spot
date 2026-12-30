@@ -1,3 +1,5 @@
+import { sharedFilms } from "./films";
+
 // The extra details a Dating profile carries, what two people have in common, and filters.
 // Everything here is optional: people share what they're comfortable with.
 
@@ -36,7 +38,7 @@ export const HABITS = {
 export type HabitKey = keyof typeof HABITS;
 export const HABIT_KEYS = Object.keys(HABITS) as HabitKey[];
 
-export const LANGUAGES: readonly string[] = ["Telugu", "Hindi", "English", "Urdu", "Tamil", "Kannada", "Malayalam", "Marathi", "Bengali"];
+export const LANGUAGES: readonly string[] = ["Telugu", "Hindi", "English", "Urdu", "Tamil", "Kannada", "Malayalam", "Marathi", "Bengali", "Punjabi", "Gujarati", "Odia", "Assamese"];
 
 export type DatingDetails = {
   profession?: string; // an id from PROFESSIONS
@@ -82,8 +84,8 @@ export function feetInches(cm: number): string {
 
 /** Short lines for the card: what you and they share, strongest first, at most four. */
 export function inCommon(
-  me: { details?: DatingDetails; interests?: string[] },
-  them: { details?: DatingDetails; interests?: string[] },
+  me: { details?: DatingDetails; interests?: string[]; films?: string[] },
+  them: { details?: DatingDetails; interests?: string[]; films?: string[] },
   extra: { samePlans?: string[]; mutualFriends?: number } = {},
   label: (interest: string) => string = (x) => x,
 ): string[] {
@@ -93,6 +95,8 @@ export function inCommon(
   if (extra.samePlans?.length) out.push(`You were both at ${extra.samePlans[0]}`);
   if (extra.mutualFriends) out.push(extra.mutualFriends === 1 ? "1 friend in common" : `${extra.mutualFriends} friends in common`);
   if (a.intent && a.intent === b.intent) out.push(`Both want ${intentOf(a.intent)!.label.toLowerCase()}`);
+  const [film] = sharedFilms(me.films, them.films);
+  if (film) out.push(`You'd both watch ${film} again`);
   const shared = (me.interests ?? []).filter((i) => (them.interests ?? []).includes(i));
   if (shared.length) out.push(shared.length === 1 ? `Both into ${label(shared[0])}` : `Both into ${label(shared[0])} + ${shared.length - 1} more`);
   const langs = (a.languages ?? []).filter((l) => l !== "English" && (b.languages ?? []).includes(l));

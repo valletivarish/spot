@@ -69,6 +69,8 @@ export interface User {
   dob?: string; // YYYY-MM-DD, set once
   privacy?: "public" | "private"; // private approves followers, and keeps posts to friends and followers
   workKind?: string;
+  cinema?: string; // whose films they grew up with (lib/films)
+  films?: string[]; // up to five they'd watch again
   feed?: { from?: string; fields?: string[] }; // what they want Home to show
   fields?: string[];
   passedIds?: Id[]; // people passed in dating discover (kept out of the stack)

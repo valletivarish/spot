@@ -10,6 +10,8 @@ import { ConfirmSheet } from "@/components/ConfirmSheet";
 import { useDialog } from "@/components/useDialog";
 import { haptic } from "@/lib/haptics";
 import { momentLabel } from "@/lib/moments";
+import { createHref } from "@/components/Adda";
+import { talkOf, verdictLabel } from "@/lib/adda";
 import { first, type Comment, type Post } from "./types";
 
 const SPRING = { type: "spring", stiffness: 420, damping: 30 } as const;
@@ -29,6 +31,10 @@ export function PostCard({ post: p, mine, onDelete, onLike, onComments, onVote }
   const [copied, setCopied] = useState(false);
   const [asking, setAsking] = useState(false);
   const moment = momentLabel(p.moment);
+  const [shown, setShown] = useState(false);
+  const talk = p.talk ? talkOf(p.talk.kind) : null;
+  // someone else's spoilers stay covered until you ask
+  const covered = Boolean(p.talk?.spoiler) && !mine && !shown;
 
   const like = () => {
     if (!p.likedByMe) setBurst((n) => n + 1);
@@ -83,7 +89,21 @@ export function PostCard({ post: p, mine, onDelete, onLike, onComments, onVote }
         )}
       </AnimatePresence>
 
-      {p.image ? (
+      {p.talk && talk && (
+        <div className="mt-2.5 flex items-center justify-between gap-3 rounded-2xl bg-marigold px-4 py-2.5 text-[#2b1a02]">
+          <p className="min-w-0">
+            <span className="block text-[12px] font-semibold text-[#2b1a02]/75">{talk.label}</span>
+            <span className="block break-words font-display text-[17px] font-semibold leading-tight">{p.talk.about}</span>
+          </p>
+          {p.talk.verdict && <span className="shrink-0 rounded-full bg-white px-3 py-1 text-[12.5px] font-semibold">{verdictLabel(p.talk.verdict)}</span>}
+        </div>
+      )}
+      {covered ? (
+        <button onClick={() => { haptic("tick"); setShown(true); }} className="press mt-2.5 block w-full rounded-3xl bg-surface-2 px-5 py-7 text-center">
+          <span className="block font-display text-[19px] font-semibold text-ink">Spoilers inside</span>
+          <span className="mt-0.5 block text-[13.5px] text-ink-soft">Tap when you&apos;re ready</span>
+        </button>
+      ) : p.image ? (
         <div className="relative mt-2.5 select-none overflow-hidden rounded-3xl bg-surface-2" onDoubleClick={doubleTap}>
           <img src={p.image} alt="" loading="lazy" draggable={false} className="aspect-[4/5] w-full object-cover" />
           <AnimatePresence>
@@ -137,6 +157,11 @@ export function PostCard({ post: p, mine, onDelete, onLike, onComments, onVote }
             </motion.span>
           )}
         </AnimatePresence>
+        {p.talk && talk?.go && (
+          <Link href={createHref(talk.plan(p.talk.about))} className="press ml-auto inline-flex h-9 items-center rounded-full bg-mint-soft px-4 text-[13px] font-semibold text-mint-deep">
+            {talk.go}
+          </Link>
+        )}
       </div>
 
       {p.likeCount > 0 && (
@@ -155,7 +180,7 @@ export function PostCard({ post: p, mine, onDelete, onLike, onComments, onVote }
           )}
         </p>
       )}
-      {p.text && p.image && (
+      {p.text && p.image && !covered && (
         <p className="mt-0.5 break-words text-[14px] leading-snug text-ink">
           <span className="font-semibold">{first(p.author.name)}</span> {p.text}
         </p>
@@ -271,6 +296,7 @@ export function CommentsSheet({ post, mine, onClose, onAdded, onRemoved }: { pos
       >
         <div className="mx-auto mb-1 mt-2.5 h-1 w-10 rounded-full bg-line-strong" />
         <p className="border-b border-line pb-3 pt-1 text-center text-[15px] font-semibold text-ink">Comments</p>
+        {post.talk?.spoiler && <p className="px-4 pt-3 text-center text-[13px] font-medium text-ink-soft">Comments here may have spoilers</p>}
         <div className="min-h-[160px] flex-1 overflow-y-auto px-4 py-3">
           {rows === null ? (
             <p className="py-8 text-center text-[13px] text-ink-faint">Loading</p>

@@ -27,6 +27,7 @@
   --color-mint-deep: var(--mint-deep);
   --color-mint-soft: var(--mint-soft);
   --color-hero: var(--hero);
+  --color-marigold: #f7bd4a; /* Adda, and only Adda */
 
   --font-display: var(--font-fraunces), Georgia, serif;
   --font-sans: var(--font-instrument), ui-sans-serif, system-ui, sans-serif;

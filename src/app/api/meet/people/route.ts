@@ -1,3 +1,4 @@
+import { sharedFilms } from "@/lib/films";
 import { reachOf } from "@/lib/reach";
 import { NextResponse } from "next/server";
 import { isNewcomer } from "@/lib/newcomer";
@@ -62,13 +63,14 @@ export async function GET() {
         newHere: isNewcomer(u as { cityTenure?: unknown; createdAt?: Date }),
         shared: shared.map(pretty),
         sharedCount: shared.length,
+        film: sharedFilms(me.films, u.films)[0] ?? null,
         photo: photoOf(u),
         friend: mine.get(String(u._id)) ?? "none",
         mutual: mutualCount(myFriends, theirFriends.get(String(u._id))),
       };
     })
     // requests waiting on you first, then new people (most in common first; newcomers who share an interest lead the strangers), friends you already have last
-    .sort((a, b) => rank(a.friend) - rank(b.friend) || b.mutual - a.mutual || Number(!!b.samePlan) - Number(!!a.samePlan) || Number(b.newHere && b.sharedCount > 0) - Number(a.newHere && a.sharedCount > 0) || b.sharedCount - a.sharedCount || Number(b.sameArea) - Number(a.sameArea));
+    .sort((a, b) => rank(a.friend) - rank(b.friend) || b.mutual - a.mutual || Number(!!b.samePlan) - Number(!!a.samePlan) || Number(b.newHere && b.sharedCount > 0) - Number(a.newHere && a.sharedCount > 0) || Number(!!b.film) + b.sharedCount - Number(!!a.film) - a.sharedCount || Number(b.sameArea) - Number(a.sameArea));
   // 24 of everyone, and every friend and open request on top of that
   const top = new Set(ranked.slice(0, 24));
   const people = ranked.filter((p) => top.has(p) || p.friend !== "none");

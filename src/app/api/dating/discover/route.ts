@@ -1,3 +1,4 @@
+import { cleanFilms } from "@/lib/films";
 import { OPEN_TO_ALL } from "@/lib/audience";
 import { NextResponse } from "next/server";
 import { ObjectId } from "mongodb";
@@ -84,6 +85,7 @@ export async function GET() {
         age,
         details: (u.datingDetails as DatingDetails | undefined) ?? {},
         interestIds: (u.interests as string[] | undefined) ?? [],
+        films: cleanFilms(u.films),
         neighborhood: away ? `${u.neighborhood ?? "Somewhere"}, ${away}` : ((u.neighborhood as string) ?? "Nearby"),
         away,
         distanceKm: dist,
@@ -125,14 +127,14 @@ export async function GET() {
       .toArray(),
   ]);
   const mineF = graph.get(myId) ?? new Set<string>();
-  const meSide = { details: (me.datingDetails as DatingDetails | undefined) ?? {}, interests: (me.interests as string[] | undefined) ?? [] };
+  const meSide = { details: (me.datingDetails as DatingDetails | undefined) ?? {}, interests: (me.interests as string[] | undefined) ?? [], films: cleanFilms(me.films) };
   const fit = new Map<string, number>();
   const deckAll = cards.map(({ interestPics, interestIds, ...c }) => {
     const samePlans = together
       .filter((a) => ((a.rsvps as { userId: string; status: string }[]) ?? []).some((r) => r.userId === c.id && r.status === "in"))
       .map((a) => String(a.title));
     const mutualFriends = mutualCount(mineF, graph.get(c.id));
-    const common = inCommon(meSide, { details: c.details, interests: interestIds }, { samePlans, mutualFriends }, pretty);
+    const common = inCommon(meSide, { details: c.details, interests: interestIds, films: c.films }, { samePlans, mutualFriends }, pretty);
     fit.set(
       c.id,
       fitScore({

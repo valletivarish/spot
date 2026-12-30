@@ -44,6 +44,7 @@ type Card = {
   isNew?: boolean;
   prompts?: DatingPrompt[];
   details?: DatingDetails;
+  films?: string[];
   // what you two share: plans you were both at, mutual friends, then profile overlap
   common?: string[];
   // their own post photos first, then covers for what they're into
@@ -203,6 +204,15 @@ function ProfileSheet({ card, onClose, onPass, onLike, likePaused }: { card: Car
             <p className="mt-1.5 font-display text-[22px] leading-snug text-ink">{p.a}</p>
           </div>
         ))}
+
+        {!!card.films?.length && (
+          <div className="rounded-[24px] border border-white/[0.08] bg-white/[0.04] p-5">
+            <p className="text-[13px] font-semibold text-ink-faint">Would watch again</p>
+            <ul className="mt-1.5 space-y-1 font-display text-[20px] leading-snug text-ink">
+              {card.films.map((f) => <li key={f}>{f}</li>)}
+            </ul>
+          </div>
+        )}
 
         {card.bio && (
           <div className="rounded-[24px] border border-white/[0.08] bg-white/[0.04] p-5">

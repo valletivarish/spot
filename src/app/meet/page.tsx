@@ -17,6 +17,7 @@ import { AdCarousel } from "@/components/AdCarousel";
 import { PlanPerk } from "@/components/PlanPerk";
 import { FeedChoice, type FeedPref } from "@/components/feed/FeedChoice";
 import { TableCard } from "@/components/TableCard";
+import { AddaCard } from "@/components/Adda";
 import { Skeleton } from "@/components/Skeleton";
 import { Tick, Avatars, WhenChip, SectionHeader } from "@/components/ui";
 import { whenLabel } from "@/lib/when";
@@ -243,6 +244,8 @@ export default function Home() {
           <Link href="/meet/create" className="press mt-4 inline-flex h-11 items-center rounded-full bg-mint px-5 text-[14px] font-semibold text-white">Start a plan</Link>
         </div>
       )}
+
+      <AddaCard />
 
       {/* Then the people around you: friends' stories and the feed */}
       <h2 className="mt-9 px-4 font-display text-[21px] font-semibold text-ink">What people are up to</h2>

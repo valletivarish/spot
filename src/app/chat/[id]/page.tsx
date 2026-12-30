@@ -1,5 +1,6 @@
 "use client";
 
+import { filmOpener, filmyLines } from "@/lib/adda";
 import { useEffect, useRef, useState, useCallback, useSyncExternalStore } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
@@ -21,6 +22,7 @@ type Data = {
   closed?: boolean;
   gate?: Gate;
   opener?: string;
+  film?: string | null;
   call?: CallState;
   // deleted: their account is gone (the thread stays readable, nothing new can be sent)
   other: { id: string; name: string; neighborhood: string; photo: string; deleted?: boolean };
@@ -311,6 +313,8 @@ export default function ChatThread() {
   const last = data.messages[count - 1];
   // saying yes to a date is a reply too
   const theirTurn = !friends && !closed && count > 0 && last.fromId !== data.meId && last.date?.status !== "accepted";
+  // something to say first: a film you share, then (in Dating) a filmy line or two
+  const lines = closed || count > 0 ? [] : [...(data.film ? [filmOpener(data.film)] : []), ...(friends ? [] : filmyLines(id))].slice(0, 3);
   const opener = !friends && !closed && count === 0 ? data.opener : "";
 
   return (
@@ -392,6 +396,23 @@ export default function ChatThread() {
                   <span className="mt-1 block font-display text-[18px] leading-snug text-ink">{opener}</span>
                   <span className="mt-2 block text-[12px] text-ink-soft">Tap to answer it as your first message</span>
                 </button>
+              )}
+              {lines.length > 0 && (
+                <div className="mx-auto mt-5 grid max-w-[320px] gap-2" role="group" aria-label="Something to say first">
+                  {lines.map((l) => (
+                    <button
+                      key={l}
+                      onClick={() => {
+                        haptic("tap");
+                        setText(l);
+                        inputRef.current?.focus();
+                      }}
+                      className="press rounded-2xl border border-line-strong bg-surface px-4 py-2.5 text-left text-[14px] leading-snug text-ink"
+                    >
+                      {l}
+                    </button>
+                  ))}
+                </div>
               )}
             </div>
           </div>

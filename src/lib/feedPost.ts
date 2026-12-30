@@ -1,3 +1,4 @@
+import type { Talk } from "./adda";
 import { ObjectId, type Db, type Document } from "mongodb";
 import { audienceLabel } from "./audienceText";
 import { FACE_FIELDS, photoOf } from "./photos";
@@ -16,7 +17,7 @@ export function ago(d?: Date | string) {
 
 /** The $project stage for a post: counts and flags come from the row, so the photo's bytes are never loaded. */
 export const feedProject = (myId: string): Document => ({
-  authorId: 1, kind: 1, text: 1, moment: 1, photo: 1, venue: 1, neighborhood: 1, createdAt: 1, poll: 1, commentCount: 1, audience: 1,
+  authorId: 1, kind: 1, text: 1, moment: 1, photo: 1, venue: 1, neighborhood: 1, createdAt: 1, poll: 1, commentCount: 1, audience: 1, talk: 1,
   hasImage: { $gt: [{ $strLenCP: { $ifNull: ["$image", ""] } }, 0] },
   likeCount: { $size: { $ifNull: ["$likes", []] } },
   likedByMe: { $in: [myId, { $ifNull: ["$likes", []] }] },
@@ -64,5 +65,6 @@ export function feedItem(p: Document, myId: string, person: Person, hidden: Set<
     commentCount: (p.commentCount as number) ?? 0,
     ago: ago(p.createdAt as Date),
     audience: audienceLabel(p.audience),
+    talk: (p.talk as Talk | undefined) ?? null,
   };
 }

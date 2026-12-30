@@ -19,7 +19,7 @@ import { Oops, errorOf, useOops } from "../plans/oops";
 import { RetryCard } from "@/components/RetryCard";
 
 type Room = BaseRoom;
-type Person = { id: string; name: string; samePlan: string | null; neighborhood: string; sameArea: boolean; newHere?: boolean; shared: string[]; photo: string; friend: FriendStatus; mutual: number };
+type Person = { id: string; name: string; samePlan: string | null; neighborhood: string; sameArea: boolean; newHere?: boolean; shared: string[]; film?: string | null; photo: string; friend: FriendStatus; mutual: number };
 type Tab = "rooms" | "people";
 
 const EASE = [0.16, 1, 0.3, 1] as const;
@@ -277,6 +277,7 @@ function common(p: Person) {
   if (p.friend === "friends") return "Friends";
   if (p.mutual) return `${p.mutual} mutual ${p.mutual === 1 ? "friend" : "friends"}`;
   if (p.samePlan) return `Also going to ${p.samePlan}`;
+  if (p.film) return `Would also watch ${p.film} again`;
   if (p.newHere) return p.shared.length ? `New in town · into ${p.shared[0]}` : "New in town · say hi";
   if (p.shared.length) return `Also into ${p.shared.slice(0, 2).join(" and ")}${p.shared.length > 2 ? ` and ${p.shared.length - 2} more` : ""}`;
   return p.sameArea ? "Lives in your area" : "";

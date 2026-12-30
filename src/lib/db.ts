@@ -54,6 +54,10 @@ function ensureIndexes(d: Db) {
     index("ads", { status: 1 }),
     index("adEvents", { adId: 1, userId: 1, createdAt: -1 }),
     index("vibes", { city: 1 }),
+    index("vibes", { city: 1, slot: 1 }, { unique: true, partialFilterExpression: { slot: { $exists: true } } }), // one Film talk and one Match talk per city
+    index("addaVotes", { q: 1, city: 1, option: 1, createdAt: -1 }),
+    index("addaVotes", { userId: 1 }),
+    index("posts", { "talk.kind": 1, city: 1, createdAt: -1 }, { partialFilterExpression: { "talk.kind": { $exists: true } } }),
     index("groups", { city: 1 }),
     index("follows", { from: 1 }),
     index("follows", { to: 1 }),

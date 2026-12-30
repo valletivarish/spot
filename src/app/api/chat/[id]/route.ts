@@ -1,3 +1,4 @@
+import { sharedFilms } from "@/lib/films";
 import { claimSend, gateFor } from "@/lib/chatRequests";
 import { REQUEST_MAX } from "@/lib/gate";
 import { NextResponse } from "next/server";
@@ -43,6 +44,8 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
     call: callState(mine, theirs, closed),
     // the match's own opener, offered as a first line in a new dating chat
     opener: convo.kind === "dating" ? ((other?.openingQuestion as string | undefined) ?? "") : "",
+    // a film you'd both watch again is something to say first, in either world
+    film: sharedFilms(me.films, other?.films)[0] ?? null,
     other: {
       id: otherId,
       name: other ? (other.name ?? "Someone") : "Deleted account",
