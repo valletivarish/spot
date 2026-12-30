@@ -27,6 +27,7 @@ export function useAdda(rooms = false) {
   const [data, setData] = useState<AddaData | null | undefined>(undefined);
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState<number | null>(null);
+  const [fresh, setFresh] = useState(false); // answered just now, so your four arrive one by one instead of being there already
   const load = useCallback(
     () =>
       fetch(`/api/meet/adda${rooms ? "?rooms=1" : ""}`)
@@ -46,16 +47,17 @@ export function useAdda(rooms = false) {
     const r = await fetch("/api/meet/adda", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ q: data.question.id, option }) }).catch(() => null);
     const d = await r?.json().catch(() => null);
     setBusy(null);
+    if (r?.ok && d?.question) setFresh(true);
     if (r?.ok && d?.question) return setData((cur) => ({ ...d, rooms: cur?.rooms }));
     haptic("warning");
     setErr(typeof d?.error === "string" ? d.error : "Couldn't save that. Try again.");
     if (r?.status === 409) load(); // it turned midnight
   }
-  return { data, err, busy, answer, load, setData };
+  return { data, err, busy, fresh, answer, load, setData };
 }
 
 /** The question itself, cut like a cinema ticket. Answers turn into the result in place. */
-export function QuestionCard({ a, busy, err, onAnswer, compact = false }: { a: AddaData; busy: number | null; err: string; onAnswer: (i: number) => void; compact?: boolean }) {
+export function QuestionCard({ a, busy, err, onAnswer, fresh = false, compact = false }: { a: AddaData; busy: number | null; err: string; onAnswer: (i: number) => void; fresh?: boolean; compact?: boolean }) {
   const reduce = useReducedMotion();
   const { question: q, result: r } = a;
   return (
@@ -98,7 +100,7 @@ export function QuestionCard({ a, busy, err, onAnswer, compact = false }: { a: A
               })}
             </ul>
           )}
-          <YourFour a={a} />
+          <YourFour a={a} fresh={fresh} />
           {compact && <Link href="/meet/adda" className="press -mb-2 mt-1.5 flex h-10 items-center justify-center text-[13.5px] font-semibold">See all answers</Link>}
           {!compact && <p className="mt-3 text-[12.5px] text-[#2b1a02]/80">
             <span className="tnum">{r.total}</span> {r.total === 1 ? "answer" : "answers"} {r.local ? "near you" : "across India"}. New question at midnight.
@@ -118,8 +120,20 @@ export function QuestionCard({ a, busy, err, onAnswer, compact = false }: { a: A
   );
 }
 
+const SEAT_DELAY = 0.25;
+const SEAT_GAP = 0.32;
+
 /** What answering was for: one real person for each answer you didn't give, and something for the four of you to do. */
-function YourFour({ a }: { a: AddaData }) {
+function YourFour({ a, fresh }: { a: AddaData; fresh: boolean }) {
+  const reduce = useReducedMotion();
+  const seated = a.result!.four.filter((p) => "id" in p).length;
+  // each person lands with a touch and a small sound, and the last one completes the team
+  useEffect(() => {
+    if (!fresh || reduce) return;
+    const all = Array.from({ length: seated }, (_, i) => setTimeout(() => (i === seated - 1 ? haptic("success") : haptic("tick", "tab")), (SEAT_DELAY + i * SEAT_GAP + 0.16) * 1000));
+    return () => all.forEach(clearTimeout);
+  }, [fresh, reduce, seated]);
+  const land = (i: number) => (fresh && !reduce ? { initial: { opacity: 0, x: i % 2 ? 60 : -60, rotate: i % 2 ? 5 : -5 }, animate: { opacity: 1, x: 0, rotate: 0 }, transition: { type: "spring" as const, stiffness: 330, damping: 22, delay: SEAT_DELAY + i * SEAT_GAP } } : {});
   const { four, asked } = a.result!;
   const people = four.filter((p): p is Who => "id" in p);
   const { cta, title, category } = a.question.plan;
@@ -129,10 +143,10 @@ function YourFour({ a }: { a: AddaData }) {
     <div className="mt-3.5 rounded-[22px] bg-white p-4">
       <h3 className="font-display text-[21px] font-semibold leading-tight">{people.length === four.length ? "Here's your four" : "Your four so far"}</h3>
       <p className="mt-0.5 text-[13.5px] leading-snug text-[#2b1a02]/80">You, and one person near you for every other answer.</p>
-      <ul className="mt-3.5 grid gap-3">
-        {four.map((p) =>
+      <ul className="mt-3.5 grid gap-3 overflow-x-clip">
+        {four.map((p, i) =>
           "id" in p ? (
-            <li key={p.said}>
+            <motion.li key={p.said} {...land(i)}>
               <Link href={`/meet/people/${p.id}`} className="press flex items-center gap-3">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={p.photo} alt="" loading="lazy" className="size-12 shrink-0 rounded-full object-cover" />
@@ -142,15 +156,15 @@ function YourFour({ a }: { a: AddaData }) {
                 </span>
                 <ArrowRight size={17} className="shrink-0 text-[#2b1a02]/50" />
               </Link>
-            </li>
+            </motion.li>
           ) : (
-            <li key={p.said} className="flex items-center gap-3">
+            <motion.li key={p.said} {...land(i)} className="flex items-center gap-3">
               <span aria-hidden className="size-12 shrink-0 rounded-full border-2 border-dashed border-[#2b1a02]/30" />
               <span className="min-w-0 leading-snug">
                 <span className="block text-[15.5px] font-semibold">Nobody yet</span>
                 <span className="block text-[13.5px] text-[#2b1a02]/80">{p.said}</span>
               </span>
-            </li>
+            </motion.li>
           ),
         )}
       </ul>
@@ -168,7 +182,7 @@ function YourFour({ a }: { a: AddaData }) {
 
 /** Adda on Home: answer right there, or step in. */
 export function AddaCard() {
-  const { data, err, busy, answer } = useAdda();
+  const { data, err, busy, fresh, answer } = useAdda();
   if (data === null) return null;
   return (
     <section className="mt-9 px-4" aria-label="Adda">
@@ -176,7 +190,7 @@ export function AddaCard() {
         <h2 className="font-display text-[21px] font-semibold text-ink">Today at the Adda</h2>
         <Link href="/meet/adda" className="press -my-2 inline-flex min-h-10 items-center text-[13.5px] font-semibold text-mint-deep">Films, cricket, talk</Link>
       </div>
-      {data ? <QuestionCard a={data} busy={busy} err={err} onAnswer={answer} compact /> : <div aria-hidden className="skeleton h-[392px] rounded-[28px]" />}
+      {data ? <QuestionCard a={data} busy={busy} err={err} onAnswer={answer} fresh={fresh} compact /> : <div aria-hidden className="skeleton h-[392px] rounded-[28px]" />}
     </section>
   );
 }

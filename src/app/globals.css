@@ -330,6 +330,12 @@ img[data-ld="fade"] { animation: img-in 0.35s var(--ease-out); }
   }
 }
 
+/* Home's rooftops: a window comes on, a kite leans in the wind */
+@keyframes window-on { from { fill: #4a3a3a; } 60% { fill: #ffeebc; } }
+.window-on { animation: window-on 0.7s var(--ease-out) backwards; }
+@keyframes sway { from { transform: rotate(-5deg); } to { transform: rotate(6deg); } }
+.sway { animation: sway 3.4s ease-in-out 4 alternate; }
+
 .pulse-ring { animation: pulse-ring 1.8s var(--ease-out) infinite; }
 
 @keyframes pop-in {

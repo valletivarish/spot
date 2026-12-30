@@ -11,7 +11,7 @@ import { Composer } from "@/components/feed/Composer";
 import type { Post, Story } from "@/components/feed/types";
 import { CardSkeleton } from "@/components/Skeleton";
 import { useProfile } from "./profile";
-import { LocationPill } from "@/components/LocationPill";
+import { CityWindows } from "@/components/CityWindows";
 import type { FeedAd } from "@/components/SponsoredCard";
 import { AdCarousel } from "@/components/AdCarousel";
 import { PlanPerk } from "@/components/PlanPerk";
@@ -41,6 +41,7 @@ type Plan = {
   capacity: number;
   spotsLeft: number;
   imIn: boolean;
+  near: boolean; // inside your radius; plans you joined further away come back too
   categoryId: string;
 };
 
@@ -221,11 +222,8 @@ export default function Home() {
     <div className="pt-2">
       <h1 className="sr-only">Home</h1>
       <Oops msg={msg} />
-      {/* A hello in your city's own words */}
-      <div className="flex min-h-11 items-center justify-between gap-3 px-4">
-        {me ? <p className="rise min-w-0 font-display text-[24px] font-semibold leading-tight text-ink">{greeting(me.city, me.name, me.state)}</p> : <Skeleton className="h-6 w-40" />}
-        <LocationPill />
-      </div>
+      {/* A hello in your city's own words, over its rooftops. A lit window is a plan near you */}
+      {me ? <CityWindows hello={greeting(me.city, me.name, me.state)} plans={plans === null || plansFailed ? null : open.filter((p) => p.near).length} failed={plansFailed} /> : <Skeleton className="mx-4 h-[216px] w-auto! rounded-[28px]!" />}
 
       {/* What Spot is for, first: meet people this week. The Table, what you've said yes to, then plans to join. */}
       <TableCard />

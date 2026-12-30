@@ -18,7 +18,7 @@ import { useProfile } from "../profile";
 import { Oops, errorOf, useOops } from "../plans/oops";
 
 export default function AddaPage() {
-  const { data, err, busy, answer, load } = useAdda(true);
+  const { data, err, busy, fresh, answer, load } = useAdda(true);
   return (
     <div className="pb-6 pt-3">
       <header className="px-4">
@@ -29,7 +29,7 @@ export default function AddaPage() {
       {data === null && <RetryCard title="Couldn't load today's question" onRetry={load} className="mx-4 mt-5" />}
       {data && (
         <>
-          <div className="mt-5 px-4"><QuestionCard a={data} busy={busy} err={err} onAnswer={answer} /></div>
+          <div className="mt-5 px-4"><QuestionCard a={data} busy={busy} err={err} onAnswer={answer} fresh={fresh} /></div>
           {data.result && <Sides a={data} />}
           <p className="mx-4 mt-6 border-l-4 border-marigold py-1 pl-4 font-display text-[19px] leading-snug text-ink">{data.smile}</p>
           <YourFilms a={data} />

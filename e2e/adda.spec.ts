@@ -143,3 +143,12 @@ test("four answers make four people: they stay the same, it's the same four for 
   expect((await asks()).map((n) => String(n.userId)).sort()).toEqual(mine.map((p) => p.id!).sort());
   await db((d) => d.collection("activities").deleteMany({ title: "Four of us" }));
 });
+
+test("Home's rooftops light one window for each plan near you", async ({ browser }) => {
+  const page = await as(browser, TARUN, "/meet");
+  const city = page.getByRole("region", { name: "Your city now" });
+  await expect(city.getByText(/windows? lit/)).toBeVisible();
+  const n = await page.evaluate(() => fetch("/api/meet/plans").then((r) => r.json()).then((d) => d.plans.filter((p: { near: boolean; startAt: string; durationMins: number }) => p.near && +new Date(p.startAt) + p.durationMins * 6e4 > Date.now()).length));
+  await expect(city.locator(".window-on")).toHaveCount(n);
+  await expect(city.getByRole("link", { name: new RegExp(`${n}\\+? plans? near you`) })).toHaveAttribute("href", "/meet/plans?tab=explore");
+});
