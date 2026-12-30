@@ -16,11 +16,11 @@ export type AddaData = {
   answered: number;
   myVote: number | null;
   city: string;
-  result: { counts: number[]; total: number; local: boolean; same: Who[]; other: Who[] } | null;
+  result: { counts: number[]; total: number; local: boolean; same: Who[]; other: Who[]; /** one for each answer you didn't give; only `said` when nobody has yet */ four: (Who | { said: string })[]; asked: boolean } | null;
   rooms?: { id: string; slot: string; title: string; topic: string; live: number }[];
 };
 
-export const createHref = (p: { title: string; category: string }) => `/meet/create?${new URLSearchParams(p)}`;
+export const createHref = (p: { title: string; category: string; four?: string }) => `/meet/create?${new URLSearchParams(p)}`;
 
 /** Loads today's Adda and answers it. `data` is undefined while loading and null when it failed. */
 export function useAdda(rooms = false) {
@@ -73,31 +73,40 @@ export function QuestionCard({ a, busy, err, onAnswer, compact = false }: { a: A
       </div>
       {r ? (
         <div className="px-5 pb-5 pt-1">
-          <ul className="grid gap-3">
-            {q.options.map((o, i) => {
-              const pct = r.total ? Math.round((r.counts[i] / r.total) * 100) : 0;
-              const mine = a.myVote === i;
-              return (
-                <li key={o} aria-label={`${o}, ${pct} percent${mine ? ", your answer" : ""}`}>
-                  <span className="flex items-center justify-between gap-3 text-[14.5px] font-semibold leading-snug">
-                    <span className="flex min-w-0 items-center gap-1.5">{mine && <Check size={16} strokeWidth={3} className="shrink-0" />}{o}</span>
-                    <span className="tnum shrink-0 text-[13px]">{pct}%</span>
-                  </span>
-                  <span aria-hidden className="mt-1.5 block h-1.5 overflow-hidden rounded-full bg-white/45">
-                    <motion.span className={`block h-full origin-left rounded-full ${mine ? "bg-[#2b1a02]" : "bg-white"}`} initial={reduce ? false : { scaleX: 0 }} animate={{ scaleX: pct / 100 }} transition={{ duration: 0.5, ease: [0.23, 1, 0.32, 1], delay: i * 0.05 }} />
-                  </span>
-                </li>
-              );
-            })}
-          </ul>
-          {compact && <NextStep a={a} />}
-          <p className="mt-3 text-[12.5px] text-[#2b1a02]/80">
+          {/* Home says it in one line and gets to the people; every bar is on the Adda page */}
+          {compact && a.myVote !== null ? (
+            <p className="flex items-center gap-2 text-[15px] font-semibold leading-snug">
+              <Check size={17} strokeWidth={3} className="shrink-0" />
+              <span>{q.options[a.myVote]} <span className="font-medium text-[#2b1a02]/80">like <span className="tnum">{r.total ? Math.round((r.counts[a.myVote] / r.total) * 100) : 0}%</span> {r.local ? "near you" : "across India"}</span></span>
+            </p>
+          ) : (
+            <ul className="grid gap-3">
+              {q.options.map((o, i) => {
+                const pct = r.total ? Math.round((r.counts[i] / r.total) * 100) : 0;
+                const mine = a.myVote === i;
+                return (
+                  <li key={o} aria-label={`${o}, ${pct} percent${mine ? ", your answer" : ""}`}>
+                    <span className="flex items-center justify-between gap-3 text-[14.5px] font-semibold leading-snug">
+                      <span className="flex min-w-0 items-center gap-1.5">{mine && <Check size={16} strokeWidth={3} className="shrink-0" />}{o}</span>
+                      <span className="tnum shrink-0 text-[13px]">{pct}%</span>
+                    </span>
+                    <span aria-hidden className="mt-1.5 block h-1.5 overflow-hidden rounded-full bg-white/45">
+                      <motion.span className={`block h-full origin-left rounded-full ${mine ? "bg-[#2b1a02]" : "bg-white"}`} initial={reduce ? false : { scaleX: 0 }} animate={{ scaleX: pct / 100 }} transition={{ duration: 0.5, ease: [0.23, 1, 0.32, 1], delay: i * 0.05 }} />
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+          <YourFour a={a} />
+          {compact && <Link href="/meet/adda" className="press -mb-2 mt-1.5 flex h-10 items-center justify-center text-[13.5px] font-semibold">See all answers</Link>}
+          {!compact && <p className="mt-3 text-[12.5px] text-[#2b1a02]/80">
             <span className="tnum">{r.total}</span> {r.total === 1 ? "answer" : "answers"} {r.local ? "near you" : "across India"}. New question at midnight.
-          </p>
+          </p>}
         </div>
       ) : (
         <div className="grid gap-2 px-4 pb-4 pt-2">
-          <p className="px-1 pb-1 text-[13.5px] font-medium text-[#2b1a02]/85">Pick one to meet people near you who picked the same.</p>
+          <p className="px-1 pb-1 text-[13.5px] font-medium text-[#2b1a02]/85">Pick one. We&apos;ll find you a person near you for each of the others.</p>
           {q.options.map((o, i) => (
             <button key={o} onClick={() => onAnswer(i)} disabled={busy !== null} className={`press flex min-h-12 items-center rounded-2xl bg-white px-4 py-2.5 text-left text-[15px] font-semibold leading-snug disabled:cursor-default ${busy === i ? "opacity-70" : ""}`}>{o}</button>
           ))}
@@ -109,31 +118,50 @@ export function QuestionCard({ a, busy, err, onAnswer, compact = false }: { a: A
   );
 }
 
-/** What answering was for: the people who said the same, one tap away, and something to do with them. */
-function NextStep({ a }: { a: AddaData }) {
-  const { same, other } = a.result!;
-  const alone = !same.length;
-  const faces = (alone ? other : same).slice(0, 4);
+/** What answering was for: one real person for each answer you didn't give, and something for the four of you to do. */
+function YourFour({ a }: { a: AddaData }) {
+  const { four, asked } = a.result!;
+  const people = four.filter((p): p is Who => "id" in p);
   const { cta, title, category } = a.question.plan;
+  const names = people.map((p) => p.name);
+  const list = names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}` : names[0];
   return (
-    <div className="mt-5 rounded-[22px] bg-white p-4">
-      <h3 className="font-display text-[19px] font-semibold leading-tight">{!faces.length ? "You're the first one here" : alone ? "They'd argue with you" : "They said the same as you"}</h3>
-      <p className="mt-0.5 text-[13.5px] leading-snug text-[#2b1a02]/80">{faces.length ? "Tap someone to say hi, or make a plan and invite everyone." : "People show up here as they answer. Make a plan while you wait."}</p>
-      {faces.length > 0 && (
-        <ul className="mt-3 grid grid-cols-4 gap-2">
-          {faces.map((p) => (
-            <li key={p.id}>
-              <Link href={`/meet/people/${p.id}`} className="press block text-center">
+    <div className="mt-3.5 rounded-[22px] bg-white p-4">
+      <h3 className="font-display text-[21px] font-semibold leading-tight">{people.length === four.length ? "Here's your four" : "Your four so far"}</h3>
+      <p className="mt-0.5 text-[13.5px] leading-snug text-[#2b1a02]/80">You, and one person near you for every other answer.</p>
+      <ul className="mt-3.5 grid gap-3">
+        {four.map((p) =>
+          "id" in p ? (
+            <li key={p.said}>
+              <Link href={`/meet/people/${p.id}`} className="press flex items-center gap-3">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={p.photo} alt="" loading="lazy" className="mx-auto size-13 rounded-full object-cover" />
-                <span className="mt-1 block truncate text-[13px] font-semibold">{p.name}</span>
+                <img src={p.photo} alt="" loading="lazy" className="size-12 shrink-0 rounded-full object-cover" />
+                <span className="min-w-0 flex-1 leading-snug">
+                  <span className="block truncate text-[15.5px] font-semibold">{p.name}</span>
+                  <span className="block text-[13.5px] text-[#2b1a02]/80">{p.said}</span>
+                </span>
+                <ArrowRight size={17} className="shrink-0 text-[#2b1a02]/50" />
               </Link>
             </li>
-          ))}
-        </ul>
+          ) : (
+            <li key={p.said} className="flex items-center gap-3">
+              <span aria-hidden className="size-12 shrink-0 rounded-full border-2 border-dashed border-[#2b1a02]/30" />
+              <span className="min-w-0 leading-snug">
+                <span className="block text-[15.5px] font-semibold">Nobody yet</span>
+                <span className="block text-[13.5px] text-[#2b1a02]/80">{p.said}</span>
+              </span>
+            </li>
+          ),
+        )}
+      </ul>
+      {asked ? (
+        <p role="status" className="mt-4 rounded-2xl bg-mint-soft px-4 py-3 text-[14px] font-semibold text-mint-deep">You&apos;ve invited them. They&apos;ll show up on your plan when they join.</p>
+      ) : (
+        <>
+          <Link href={createHref({ title, category, ...(people.length ? { four: a.question.id } : {}) })} className="press mt-4 flex h-12 items-center justify-center gap-1.5 rounded-full bg-[#2b1a02] text-[15px] font-semibold text-white">{cta} <ArrowRight size={16} /></Link>
+          {people.length > 0 && <p className="mt-2 text-center text-[13px] text-[#2b1a02]/80">{list} get an invite once you post it</p>}
+        </>
       )}
-      <Link href={createHref({ title, category })} className="press mt-4 flex h-12 items-center justify-center gap-1.5 rounded-full bg-[#2b1a02] text-[15px] font-semibold text-white">{cta} <ArrowRight size={16} /></Link>
-      <Link href="/meet/adda" className="press mt-1 flex h-10 items-center justify-center text-[13.5px] font-semibold">See everyone who answered</Link>
     </div>
   );
 }

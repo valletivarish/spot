@@ -1,12 +1,14 @@
 import { ObjectId, type Db } from "mongodb";
 import { dayIST, questionFor, smileFor, type Question } from "./adda";
+import { askLine, fillSeats, type Candidate } from "./addaFour";
 import { viewerOf } from "./audience";
 import { cinemaFor, cleanFilms, type CinemaId } from "./films";
 import { FACE_FIELDS, photoOf } from "./photos";
+import { notify } from "./notify";
 import { reachOf } from "./reach";
 import type { User } from "./types";
 
-export type AddaVote = { _id: string; q: string; userId: string; option: number; city: string; createdAt: Date };
+export type AddaVote = { _id: string; q: string; userId: string; option: number; city: string; createdAt: Date; /** the three people in your four, once every seat is taken */ team?: string[]; /** your four were invited to a plan */ asked?: boolean };
 const votes = (d: Db) => d.collection<AddaVote>("addaVotes");
 export const voteId = (q: string, userId: string) => `${q}|${userId}`;
 
@@ -49,11 +51,47 @@ export async function addaFor(d: Db, me: User) {
     return rows.sort((a, b) => Number(known(a.userId)) - Number(known(b.userId))).slice(0, FACES);
   };
   const [same, other] = await Promise.all([side(mine.option), side({ $ne: mine.option })]);
-  const ids = [...same, ...other].map((r) => new ObjectId(r.userId));
+  const seats = await fourFor(d, mine, q.options.length, cities, new Set(shut), known);
+  const ids = [...same, ...other, ...seats].map((r) => new ObjectId(r.userId));
   const people = new Map((await d.collection("users").find({ _id: { $in: ids } }, { projection: { ...FACE_FIELDS } }).toArray()).map((u) => [String(u._id), u]));
-  const show = (rows: AddaVote[]) =>
+  const show = (rows: { userId: string; option: number }[]) =>
     rows.filter((r) => people.get(r.userId)?.name).map((r) => ({ id: r.userId, name: String(people.get(r.userId)!.name).split(" ")[0], photo: photoOf(people.get(r.userId)), said: q.options[r.option] }));
-  return { ...base, result: { counts, total: sum(counts), local, same: show(same), other: show(other) } };
+  return { ...base, result: { counts, total: sum(counts), local, same: show(same), other: show(other), asked: !!mine.asked, four: q.options.map((said, option) => (option === mine.option ? null : (show(seats.filter((x) => x.option === option))[0] ?? { said }))).filter((x) => x !== null) } };
+}
+
+/**
+ * The people in my four, besides me. If someone already has me in theirs, that's my four too, so it's the same team from
+ * every side. Once it's full it's saved and stays; a seat opens again only if someone leaves or one of you blocks the other.
+ */
+async function fourFor(d: Db, mine: AddaVote, options: number, cities: string[], shut: ReadonlySet<string>, known: (id: string) => boolean): Promise<Candidate[]> {
+  const rows = await votes(d).find({ q: mine.q, city: { $in: cities } }, { projection: { userId: 1, option: 1, team: 1 } }).sort({ createdAt: 1, _id: 1 }).limit(2000).toArray();
+  const taken = new Set(rows.flatMap((r) => (r.team ? [r.userId, ...r.team] : [])));
+  const candidates = rows.filter((r) => !shut.has(r.userId)).map((r) => ({ userId: r.userId, option: r.option, taken: taken.has(r.userId), known: known(r.userId) }));
+  const theirs = mine.team ? undefined : rows.find((r) => r.team?.includes(mine.userId) && !shut.has(r.userId));
+  const kept = mine.team ?? (theirs ? [theirs.userId, ...theirs.team!] : []);
+  const seats = fillSeats(mine.option, options, candidates, kept);
+  const team = seats.map((s) => s.userId);
+  if (seats.length === options - 1 && team.join() !== mine.team?.join()) await votes(d).updateOne({ _id: mine._id }, { $set: { team } });
+  return seats;
+}
+
+const ASKS_A_DAY = 2;
+/** Asks my four to a plan I just made. The server picks who, from my own saved four, and each question can do this once. */
+export async function askFour(d: Db, me: User, plan: { id: string; title: string; womenOnly: boolean }): Promise<number> {
+  const adda = await addaFor(d, me); // seats are checked again now, so nobody who left or blocked me is asked
+  const four = (adda.result?.four ?? []).filter((p): p is { id: string; name: string; photo: string; said: string } => "id" in p);
+  if (!four.length) return 0;
+  const once = await votes(d).updateOne({ _id: voteId(adda.question.id, String(me._id)), asked: { $ne: true } }, { $set: { asked: true } });
+  if (!once.modifiedCount) return 0;
+  let n = 0;
+  for (const p of four) {
+    const _id = new ObjectId(p.id);
+    if (plan.womenOnly && !(await d.collection("users").findOne({ _id, gender: "female" }, { projection: { _id: 1 } }))) continue;
+    if ((await d.collection("notifications").countDocuments({ userId: _id, kind: "adda", createdAt: { $gte: new Date(Date.now() - 864e5) } })) >= ASKS_A_DAY) continue;
+    await notify(p.id, "adda", askLine(String(me.name ?? "Someone").split(" ")[0], p.said, plan.title), `/meet/plans/${plan.id}`, String(me._id));
+    n++;
+  }
+  return n;
 }
 
 /** Saves an answer. One per person per question, and the first one stands. */

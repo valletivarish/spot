@@ -16,18 +16,19 @@ test("today's question: answers stay hidden until you answer, once, then you see
   expect(before.answered).toBeGreaterThan(5);
   const card = page.getByRole("region", { name: "Today's question" });
   await card.getByRole("button", { name: before.question.options[1], exact: true }).click();
-  await expect(card.getByRole("listitem", { name: /your answer/ })).toHaveCount(1);
+  await expect(card.getByText(/like \d+% near you/)).toBeVisible();
   // what to do next is right there: people to meet and a plan to make
-  await expect(card.getByRole("link", { name: before.question.plan.cta })).toBeVisible();
+  await expect(card.getByRole("heading", { name: "Here's your four" })).toBeVisible();
   const after = await get(page);
   expect(after.myVote).toBe(1);
   expect(after.result!.same.length + after.result!.other.length).toBeGreaterThan(3);
   // the first answer stands
   await send(page, "POST", "/api/meet/adda", { q: before.question.id, option: 2 });
   expect((await get(page)).myVote).toBe(1);
-  await card.getByRole("link", { name: "See everyone who answered" }).click();
+  await card.getByRole("link", { name: "See all answers" }).click();
   await expect(page.getByRole("heading", { name: "Adda", exact: true })).toBeVisible();
   await expect(page.getByText("They'd argue with you")).toBeVisible();
+  await expect(page.getByRole("listitem", { name: /your answer/ })).toHaveCount(1);
   await expect(page.getByRole("link", { name: /Film talk/ })).toBeVisible();
 });
 
@@ -111,4 +112,34 @@ test("films you'd watch again show on your profile and give a match something to
   await expect(lines.getByRole("button")).toHaveCount(3);
   await lines.getByRole("button", { name: /Mayabazar/ }).click();
   await expect(page.getByRole("textbox")).toHaveValue(/Mayabazar/);
+});
+
+test("four answers make four people: they stay the same, it's the same four for them, and one plan invites them once", async ({ browser }) => {
+  type Four = { result: { asked: boolean; four: { id?: string; said: string }[] } };
+  const page = await as(browser, TARUN, "/meet/adda");
+  const q = await get(page);
+  await send(page, "POST", "/api/meet/adda", { q: q.question.id, option: 1 });
+  const four = async (p: Page) => ((await get(p)) as unknown as Four).result.four;
+  const mine = await four(page);
+  expect(mine).toHaveLength(3);
+  expect(new Set(mine.map((p) => p.said)).size).toBe(3);
+  expect(mine.every((p) => p.id && p.id !== TARUN)).toBe(true);
+  expect(await four(page)).toEqual(mine);
+  // the first of them opens Spot, and has the same team
+  const her = mine[0].id!;
+  await user(her, { privacy: "public" });
+  const theirs = await four(await as(browser, her, "/meet"));
+  expect(new Set([her, ...theirs.map((p) => p.id)])).toEqual(new Set([TARUN, ...mine.map((p) => p.id)]));
+
+  await page.reload();
+  await page.getByRole("region", { name: "Today's question" }).getByRole("link", { name: q.question.plan.cta }).click();
+  await expect(page.getByText(/will get an invite\. They can say no/)).toBeVisible();
+  const asks = () => db((d) => d.collection("notifications").find({ kind: "adda", actorId: new ObjectId(TARUN) }).toArray());
+  const plan = (h: number, extra = {}) => ({ title: "Four of us", category: "cafe", startAt: new Date(Date.now() + h * 3600e3).toISOString(), four: true, ...extra });
+  // a plan they couldn't see invites nobody
+  expect((await send(page, "POST", "/api/meet/plans", plan(24 * 40, { audience: { who: "friends" } }))).body.asked).toBe(0);
+  expect((await send(page, "POST", "/api/meet/plans", plan(24 * 50))).body.asked).toBe(3);
+  expect((await send(page, "POST", "/api/meet/plans", plan(24 * 60))).body.asked).toBe(0);
+  expect((await asks()).map((n) => String(n.userId)).sort()).toEqual(mine.map((p) => p.id!).sort());
+  await db((d) => d.collection("activities").deleteMany({ title: "Four of us" }));
 });

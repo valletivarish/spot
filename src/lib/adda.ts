@@ -11,14 +11,20 @@ export const dayIST = (at: number | Date = Date.now()) => Math.floor((+at + 5.5 
 /** 0 = Sunday */
 const weekday = (day: number) => (((day + 4) % 7) + 7) % 7;
 
-type Ask = [text: string, options: string[]];
+type Ask = [text: string, options: string[], plan?: Question["plan"]];
+
+// what to do about it together. It has to follow from the question: one about playing leads to a game, one about watching to a match
+const PLAY = { cta: "Plan a cricket game", title: "Box cricket, all welcome", category: "box-cricket" };
+const WATCH = { cta: "Plan to watch a match", title: "Watch the match together", category: "cafe" };
+const CHAI = { cta: "Plan a chai meetup", title: "Chai with new people", category: "cafe" };
+const CINEMA = { cta: "Plan a film outing", title: "Film this weekend, who's in?", category: "movie" };
 
 const CRICKET: Ask[] = [
-  ["Your side needs 20 off the last over. You?", ["We win this", "I can't look", "Nobody move from your seat", "Already switched it off"]],
-  ["Which lane cricket rule did you grow up with?", ["One bounce, one hand is out", "Over the wall is out", "Whoever hits it, fetches it", "My bat, so I bat first"]],
-  ["Best way to watch a big match?", ["At home, with family commentary", "At a friend's place", "In a cafe full of strangers", "On my phone, in a meeting"]],
-  ["What makes a match worth your evening?", ["A last-over chase", "A slow Test on day five", "A local final with one good bat", "The snacks"]],
-  ["Your colony starts a team. You are?", ["Captain, obviously", "All-rounder, in theory", "The umpire with opinions", "In charge of food"]],
+  ["Your side needs 20 off the last over. You?", ["We win this", "I can't look", "Nobody move from your seat", "Already switched it off"], WATCH],
+  ["Which lane cricket rule did you grow up with?", ["One bounce, one hand is out", "Over the wall is out", "Whoever hits it, fetches it", "My bat, so I bat first"], PLAY],
+  ["Best way to watch a big match?", ["At home, with family commentary", "At a friend's place", "In a cafe full of strangers", "On my phone, in a meeting"], WATCH],
+  ["What makes a match worth your evening?", ["A last-over chase", "A slow Test on day five", "A local final with one good bat", "The snacks"], WATCH],
+  ["Your colony starts a team. You are?", ["Captain, obviously", "All-rounder, in theory", "The umpire with opinions", "In charge of food"], PLAY],
 ];
 const APPS: Ask[] = [
   ["Everyone's talking about a new app. You?", ["Had it on day one", "When a friend makes me", "After I read the reviews", "My storage is full"]],
@@ -59,24 +65,22 @@ function four(cinema: CinemaId, mood: Mood, week: number): string[] {
   return [...picked].sort((a, b) => a - b).map((i) => pool[i].title);
 }
 
-const CHAI = { cta: "Settle it over chai", category: "cafe" };
-
 /** Today's question for someone whose films are `cinema`. Everyone in that group gets the same one. */
 export function questionFor(day: number, cinema: CinemaId): Question {
   const week = Math.floor((day + 4) / 7);
   const pick = <T,>(l: readonly T[], n = week) => l[((n % l.length) + l.length) % l.length];
-  const of = (tag: string, [text, options]: Ask, plan: Question["plan"]): Question => ({ id: `${day}`, tag, text, options, plan });
+  const of = (tag: string, [text, options, plan = CHAI]: Ask): Question => ({ id: `${day}`, tag, text, options, plan });
   const film = (mood: Mood, tag: string): Question => ({
     id: `${day}:${cinema}`, tag, text: pick(FILM[mood]), options: four(cinema, mood, week),
-    plan: { cta: "Settle it over chai", title: "Chai and a film argument", category: "cafe" },
+    plan: { ...CHAI, title: "Chai and a film argument" },
   });
   switch (weekday(day)) {
-    case 0: return of("Cricket", pick(CRICKET), { cta: "Get a game going", title: "Sunday box cricket, all welcome", category: "box-cricket" });
-    case 1: return of("Everyday", pick(LIFE), { ...CHAI, title: "Monday chai with new people" });
+    case 0: return of("Cricket", pick(CRICKET));
+    case 1: return of("Everyday", pick(LIFE));
     case 2: return film("friends", "Films about friends");
-    case 3: return week % 2 ? of("Apps", pick(APPS, Math.floor(week / 2)), { ...CHAI, title: "Chai and phone talk" }) : of("Cricket", pick(CRICKET, Math.floor(week / 2) + 2), { cta: "Watch the next one together", title: "Watch the match together", category: "cafe" });
+    case 3: return week % 2 ? of("Apps", pick(APPS, Math.floor(week / 2))) : of("Cricket", pick(CRICKET, Math.floor(week / 2) + 2));
     case 4: return film("love", "Love stories");
-    case 5: return of("Friday films", pick(FRIDAY), { cta: "Find people to go with", title: "Film this weekend, who's in?", category: "movie" });
+    case 5: return of("Friday films", [pick(FRIDAY)[0], pick(FRIDAY)[1], CINEMA]);
     default: return week % 2 ? film("big", "Big screen") : film("laugh", "Comedies");
   }
 }

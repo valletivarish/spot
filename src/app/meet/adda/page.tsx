@@ -3,8 +3,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { AnimatePresence } from "framer-motion";
-import { ArrowRight, ChevronRight } from "lucide-react";
-import { QuestionCard, createHref, useAdda, type AddaData } from "@/components/Adda";
+import { ChevronRight } from "lucide-react";
+import { QuestionCard, useAdda, type AddaData } from "@/components/Adda";
 import { CommentsSheet, PostCard } from "@/components/feed/PostCard";
 import { TalkComposer } from "@/components/feed/TalkComposer";
 import type { Post } from "@/components/feed/types";
@@ -23,7 +23,7 @@ export default function AddaPage() {
     <div className="pb-6 pt-3">
       <header className="px-4">
         <h1 className="font-display text-[34px] font-semibold leading-none text-ink">Adda</h1>
-        <p className="mt-2 text-[14.5px] text-ink-soft">Films, cricket and a good argument. Then chai.</p>
+        <p className="mt-2 text-[14.5px] text-ink-soft">One question a day. Four answers, four people, one plan.</p>
       </header>
       {data === undefined && <div role="status" aria-label="Loading" className="skeleton mx-4 mt-5 h-[392px] rounded-[28px]" />}
       {data === null && <RetryCard title="Couldn't load today's question" onRetry={load} className="mx-4 mt-5" />}
@@ -62,7 +62,6 @@ export default function AddaPage() {
 /** Who said the same, who said otherwise, and a way to meet both. */
 function Sides({ a }: { a: AddaData }) {
   const { same, other } = a.result!;
-  const plan = a.question.plan;
   const row = (title: string, who: typeof same, said: boolean) =>
     who.length > 0 && (
       <div className="mt-5">
@@ -83,13 +82,10 @@ function Sides({ a }: { a: AddaData }) {
     );
   return (
     <section aria-label="Who answered">
-      {(same.length > 0 || other.length > 0) && <p className="mx-4 mt-6 text-[14.5px] text-ink-soft">Tap someone to say hi, or make a plan and invite everyone.</p>}
+      {(same.length > 0 || other.length > 0) && <p className="mx-4 mt-6 text-[14.5px] text-ink-soft">Everyone else who answered. Tap someone to say hi.</p>}
       {row("They said the same as you", same, false)}
       {row("They'd argue with you", other, true)}
       {!same.length && !other.length && <p className="mx-4 mt-5 text-[14px] text-ink-soft">You&apos;re early. As people near you answer, they show up here.</p>}
-      <Link href={createHref(plan)} className="press mx-4 mt-5 flex h-12 items-center justify-center gap-1.5 rounded-full bg-mint text-[15px] font-semibold text-white">
-        {plan.cta} <ArrowRight size={17} />
-      </Link>
     </section>
   );
 }

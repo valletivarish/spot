@@ -5,7 +5,7 @@ import Link from "next/link";
 import { Suspense, useCallback, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { MessageCircle, Bell, Heart, MessageSquare, CalendarCheck, UserPlus, Hand, Sparkles } from "lucide-react";
+import { MessageCircle, Bell, Heart, MessageSquare, CalendarCheck, UserPlus, Hand, Sparkles, Users } from "lucide-react";
 import { Skeleton } from "@/components/Skeleton";
 import { groupByDay } from "@/lib/when";
 import type { Gate } from "@/lib/gate";
@@ -37,6 +37,7 @@ const EASE = [0.16, 1, 0.3, 1] as const;
 
 // What happened, as a small badge on the actor's face.
 const KIND: Record<string, { Icon: typeof Heart; cls: string }> = {
+  adda: { Icon: Users, cls: "bg-marigold text-[#2b1a02]" },
   like: { Icon: Heart, cls: "bg-rose text-white" },
   match: { Icon: Heart, cls: "bg-rose text-white" },
   comment: { Icon: MessageSquare, cls: "bg-ink text-bg" },

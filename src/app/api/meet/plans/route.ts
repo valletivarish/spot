@@ -1,3 +1,4 @@
+import { askFour } from "@/lib/addaVotes";
 import { NOT_CANCELLED, cleanAudience, plansFor, viewerOf } from "@/lib/audience";
 import { NextResponse } from "next/server";
 import { ObjectId } from "mongodb";
@@ -176,5 +177,8 @@ export async function POST(req: Request) {
     groupId: group?._id ?? null,
   };
   const r = await d.collection("activities").insertOne(doc);
-  return NextResponse.json({ id: String(r.insertedId) });
+  // made from today's question: ask the people in your four, if this plan is one they're allowed to see
+  const open = doc.audience.who === "everyone" && !doc.audience.kinds.length && !doc.audience.fields.length;
+  const asked = b.four === true && open ? await askFour(d, me, { id: String(r.insertedId), title, womenOnly }) : 0;
+  return NextResponse.json({ id: String(r.insertedId), asked });
 }

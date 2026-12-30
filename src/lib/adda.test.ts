@@ -69,3 +69,14 @@ it("a new match gets three different filmy lines, the same ones each time", () =
     expect(filmyLines(id)).toEqual(filmyLines(id));
   }
 });
+
+describe("what to do about it", () => {
+  it("follows from the question: playing leads to a game, watching to a match", () => {
+    const seen = new Map(Array.from({ length: 400 }, (_, i) => questionFor(20800 + i, "telugu")).map((q) => [q.text, q.plan]));
+    expect(seen.get("Your colony starts a team. You are?")?.category).toBe("box-cricket");
+    expect(seen.get("Which lane cricket rule did you grow up with?")?.category).toBe("box-cricket");
+    expect(seen.get("Best way to watch a big match?")?.title).toBe("Watch the match together");
+    expect(seen.get("New film this weekend. What's your plan?")?.category).toBe("movie");
+    for (const p of seen.values()) expect(p.cta).toMatch(/^Plan /);
+  });
+});
